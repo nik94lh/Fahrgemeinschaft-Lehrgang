@@ -41,6 +41,8 @@
     .ride-card-inquiry-no { --inquiry-count-bg: #f6d9dc; --inquiry-count-ink: #79343c; }
     .ride-card-inquiry-unavailable { margin-block-start: .4rem; }
     .ride-card-inquiry-form button { width: auto; margin: 0; padding: .47rem .75rem; }
+    .ride-card-inquiry-form button:disabled { color: var(--muted); background: #eef3fa; cursor: not-allowed; }
+    .ride-card-inquiry-hint { margin-block-start: .3rem; color: var(--muted); font-size: .87rem; }
     .ride-empty .quiet { margin-block-start: .35rem; }
     .ride-match-help { margin-block-start: 1rem; }
     .ride-match-help .ride-page-actions { margin-block-start: .65rem; }
@@ -141,7 +143,7 @@
         {% elif ride_cards %}
             <ul class="ride-grid" role="list">
                 {% for row in ride_cards %}
-                    <li>{% include "workspace/ride_card.html" with item=row.case mediation=row.mediation detail_query=detail_query inquiry=row.inquiry can_start_inquiry=row.can_start_inquiry csrf_token=csrf_token only %}</li>
+                    <li>{% include "workspace/ride_card.html" with item=row.case mediation=row.mediation detail_query=detail_query inquiry=row.inquiry show_start_inquiry=row.show_start_inquiry inquiry_blocker=row.inquiry_blocker outbound_settings_url=outbound_settings_url csrf_token=csrf_token only %}</li>
                 {% endfor %}
             </ul>
             {% include "workspace/pagination.html" %}

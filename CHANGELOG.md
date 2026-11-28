@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.25.1
+
+- Auf Fahrgemeinschaftskacheln bleibt der manuelle Abfragestart bei ausgeschalteter Automatik sichtbar. Falls der E-Mail-Versand gesperrt ist oder das Teilnahmeportal fehlt, zeigt die Kachel den Grund direkt an der Schaltfläche.
+
 ## 0.25.0
 
 - Der Fahrgemeinschaftsabgleich teilt Präsenzlehrgänge an dazwischenliegenden vollen Wochenenden in einzelne Fahrabschnitte auf. Jeder Abschnitt kann zu anderen bestätigten Buchungen derselben Schule passen.

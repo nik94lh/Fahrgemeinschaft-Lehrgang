@@ -89,6 +89,8 @@ Unter **Verlauf** stehen Vorschläge ab dem Terminbeginn sowie abgeschlossene Vo
 
 Jeder Vorschlag erscheint als Kachel mit Schule, Anzahl der Personen und den Daten für Hin- und Rückfahrt. **Standby** zeigt das Datum, ab dem der Vorschlag **Bereit zur Vermittlung** ist. Wer Fahrgemeinschaften bearbeiten darf, kann den Vorlauf im Reiter **Einstellungen** festlegen. BMS zählt standardmäßig 14 Kalendertage ab dem Tag der Hinfahrt zurück. Nach dem Abfragestart zeigen Farbe und Text den Stand der Rückmeldungen. Grün kennzeichnet mindestens zwei gültige Kontaktfreigaben.
 
+Bei ausgeschalteter **Automatik** steht **Abfrage starten** direkt auf der Kachel, solange Personen eingeladen werden können. Ist der E-Mail-Versand ausgeschaltet oder das Teilnahmeportal fehlt, steht der Grund unter der ausgegrauten Schaltfläche.
+
 Mit **Teilnehmerabfrage testen** startest du eine persönliche Simulation mit drei fiktiven Personen. Sie zeigt Einladung, einmalige Antwort und den Stand der Zusagen in einer eigenen Kachel. Die Simulation verwendet keine Teilnehmerprofile und löst keinen Versand aus.
 
 ## Dokumentation
