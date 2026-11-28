@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from bookings.models import RideMailDelivery
 from mailimport.models import OutboundMailConfiguration
-from mailimport.outbound import SMTPDeliveryError, encrypt_smtp_password, outbound_enabled
+from mailimport.outbound import SMTPConnectionError, SMTPDeliveryError, SMTPFailureStage, encrypt_smtp_password, outbound_enabled
 from tests.test_ride_mail import make_notice
 from tests.workspace_client import WorkspaceTestCase
 
@@ -46,6 +46,24 @@ class OutboundProbeWebTests(WorkspaceTestCase):
         account.encrypted_password = ""
         account.save(update_fields=["encrypted_password"])
         self.assertNotContains(self.client.get(SETTINGS_URL, secure=True), "Verbindung prüfen")
+
+    def test_probe_reports_its_failure_stage_without_exposing_provider_details(self):
+        self.save_account()
+        outcomes = (
+            (SMTPFailureStage.DNS, "Der SMTP-Hostname konnte nicht aufgelöst"),
+            (SMTPFailureStage.CONNECTION, "Der SMTP-Server ist von BMS aus nicht erreichbar."),
+            (SMTPFailureStage.TLS, "Der verschlüsselte Verbindungsaufbau ist fehlgeschlagen."),
+            (SMTPFailureStage.AUTHENTICATION, "Der SMTP-Server hat die Anmeldung abgelehnt."),
+        )
+        for stage, description in outcomes:
+            with self.subTest(stage=stage), patch(PROBE, side_effect=SMTPConnectionError(stage, SMTP_PASSWORD)):
+                response = self.client.post(reverse("outbound_probe"), secure=True)
+                self.assertRedirects(response, f"{SETTINGS_URL}?verbindung=fehlgeschlagen", fetch_redirect_response=False)
+                page = self.client.get(response.url, secure=True)
+                self.assertContains(page, description)
+                self.assertNotContains(page, SMTP_PASSWORD)
+                self.assertNotContains(self.client.get(response.url, secure=True), description)
+        self.assertFalse(outbound_enabled())
 
     def test_probe_is_https_admin_post_only_and_csrf_protected(self):
         self.save_account()

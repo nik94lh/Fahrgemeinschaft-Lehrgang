@@ -87,17 +87,29 @@ class OutboundProbeTests(TestCase):
         with (
             patch("mailimport.imap_network.socket.getaddrinfo", return_value=addresses),
             patch("mailimport.outbound._SMTPConnection") as connect,
-            self.assertRaisesMessage(outbound.SMTPDeliveryError, "DNS-Prüfung"),
+            self.assertRaisesMessage(outbound.SMTPConnectionError, "DNS-Prüfung") as failure,
         ):
             outbound.probe_outbound_connection()
         connect.assert_not_called()
+        self.assertEqual(failure.exception.stage, outbound.SMTPFailureStage.DNS)
+
+    def test_connection_failure_has_its_own_stage(self):
+        with (
+            patch("mailimport.outbound.resolve_public_host", return_value=ADDRESSES),
+            patch("mailimport.outbound._SMTPConnection", side_effect=ConnectionRefusedError(PASSWORD)),
+            self.assertRaises(outbound.SMTPConnectionError) as failure,
+        ):
+            outbound.probe_outbound_connection()
+        self.assertEqual(failure.exception.stage, outbound.SMTPFailureStage.CONNECTION)
+        self.assertNotIn(PASSWORD, str(failure.exception))
 
     def test_tls_and_authentication_failures_are_sanitized_and_close_connection(self):
         failures = (
-            ("starttls", ssl.SSLCertVerificationError(PASSWORD), "TLS"),
-            ("login", smtplib.SMTPAuthenticationError(535, PASSWORD.encode()), "SMTP-Anmeldung"),
+            ("starttls", ssl.SSLCertVerificationError(PASSWORD), outbound.SMTPFailureStage.TLS),
+            ("login", smtplib.SMTPAuthenticationError(535, PASSWORD.encode()), outbound.SMTPFailureStage.AUTHENTICATION),
+            ("login", smtplib.SMTPServerDisconnected(PASSWORD), outbound.SMTPFailureStage.LOGIN),
         )
-        for method, error, hint in failures:
+        for method, error, stage in failures:
             with (
                 self.subTest(method=method),
                 patch("mailimport.outbound.resolve_public_host", return_value=ADDRESSES),
@@ -105,9 +117,10 @@ class OutboundProbeTests(TestCase):
             ):
                 smtp = connect.return_value
                 getattr(smtp, method).side_effect = error
-                with self.assertRaisesMessage(outbound.SMTPDeliveryError, hint) as failure:
+                with self.assertRaises(outbound.SMTPConnectionError) as failure:
                     outbound.probe_outbound_connection()
 
+                self.assertEqual(failure.exception.stage, stage)
                 self.assertNotIn(PASSWORD, str(failure.exception))
                 self.assertIsNone(failure.exception.__cause__)
                 smtp.close.assert_called_once_with()

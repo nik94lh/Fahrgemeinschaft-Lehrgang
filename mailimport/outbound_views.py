@@ -15,10 +15,21 @@ from bookings.models import RideMailDelivery
 
 from .models import OutboundMailConfiguration
 from .outbound import (
-    SMTPDeliveryError, effective_release_mode, outbound_enabled, outbound_probe_available,
+    SMTPConnectionError, SMTPDeliveryError, SMTPFailureStage, effective_release_mode, outbound_enabled, outbound_probe_available,
     pilot_ride_recipients, probe_outbound_connection,
 )
 from .outbound_forms import OUTBOUND_FIELDS, OutboundMailForm, ReleaseMode
+
+
+_PROBE_ERRORS = {
+    SMTPFailureStage.CONFIGURATION: "Speichere zuerst ein vollständiges Versandkonto mit gültigen Zugangsdaten.",
+    SMTPFailureStage.DNS: "Der SMTP-Hostname konnte nicht aufgelöst oder bestätigt werden. Prüfe den Servernamen.",
+    SMTPFailureStage.CONNECTION: "Der SMTP-Server ist von BMS aus nicht erreichbar. Prüfe den Port und die ausgehende Netzwerkverbindung.",
+    SMTPFailureStage.TLS: "Der verschlüsselte Verbindungsaufbau ist fehlgeschlagen. Prüfe Port und Verschlüsselung anhand der Angaben deines Mailanbieters.",
+    SMTPFailureStage.AUTHENTICATION: "Der SMTP-Server hat die Anmeldung abgelehnt. Prüfe die vollständige Postfachadresse und das Postfachpasswort.",
+    SMTPFailureStage.LOGIN: "Die SMTP-Anmeldung konnte nicht abgeschlossen werden. Prüfe, ob dein Mailanbieter SMTP-Anmeldungen für das Postfach erlaubt.",
+    "fehlgeschlagen": "SMTP-Verbindung oder Anmeldung fehlgeschlagen. Prüfe Server, Port, TLS-Einstellung und Zugangsdaten.",
+}
 
 
 def _require_outbound_admin(request):
@@ -68,6 +79,7 @@ def outbound_settings(request):
         "smtp_enabled": outbound_enabled(),
         "probe_available": outbound_probe_available(),
         "probe_result": probe_result,
+        "probe_error": _PROBE_ERRORS.get(probe_result),
         "pending_ride_mail_count": pending.count(),
         "pilot_recipient_count": len(pilot) if pilot is not None else None,
         "pilot_held_count": pending.alias(
@@ -82,13 +94,15 @@ def outbound_settings(request):
 @csrf_protect
 def outbound_probe(request):
     _require_outbound_admin(request)
-    result = "fehlgeschlagen"
+    result = SMTPFailureStage.CONFIGURATION.value
     if outbound_probe_available():
         try:
             probe_outbound_connection()
+        except SMTPConnectionError as error:
+            result = error.stage.value
         except SMTPDeliveryError:
-            pass
+            result = "fehlgeschlagen"
         else:
             result = "ok"
     request.session["outbound_probe_result"] = result
-    return redirect(reverse("outbound_settings", query={"verbindung": result}))
+    return redirect(reverse("outbound_settings", query={"verbindung": "ok" if result == "ok" else "fehlgeschlagen"}))

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.28.1
+
+- Die SMTP-Verbindungsprüfung zeigt, ob der Hostname, die Netzwerkverbindung, der TLS-Aufbau oder die Anmeldung fehlgeschlagen ist.
+
 ## 0.28.0
 
 - Administratoren richten das Versandkonto und die Versandfreigabe unter **Einstellungen → Postfach → Versandkonto einrichten** ein. Der Pilotversand beschränkt die Empfänger auf die dort hinterlegten Adressen und startet Abfragen nur manuell.
