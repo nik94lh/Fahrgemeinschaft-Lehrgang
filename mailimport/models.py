@@ -116,6 +116,11 @@ class OutboundMailConfiguration(models.Model):
         STARTTLS = "starttls", "STARTTLS"
         TLS = "tls", "Direktes TLS"
 
+    class ReleaseMode(models.TextChoices):
+        OFF = "off", "Aus"
+        PILOT = "pilot", "Pilotversand"
+        REGULAR = "regular", "Regulärer Versand"
+
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     sender_source = models.CharField(max_length=8, choices=SenderSource.choices, default=SenderSource.SEPARATE)
     host = models.CharField(max_length=253)
@@ -126,6 +131,8 @@ class OutboundMailConfiguration(models.Model):
     encrypted_password = models.TextField(blank=True)
     linked_identity = models.CharField(max_length=64, blank=True)
     enabled = models.BooleanField(default=False)
+    release_mode = models.CharField(max_length=7, choices=ReleaseMode.choices, blank=True, default="", db_default="")
+    pilot_recipient_addresses = models.TextField(blank=True, default="", db_default="")
     allow_automatic_inquiries = models.BooleanField(default=False)
 
     class Meta:

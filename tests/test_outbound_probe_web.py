@@ -80,7 +80,7 @@ class OutboundProbeWebTests(WorkspaceTestCase):
         config_before = OutboundMailConfiguration.objects.values().get(pk=account.pk)
         strict = self.authenticated_client(enforce_csrf_checks=True)
         page = strict.get(SETTINGS_URL, secure=True)
-        self.assertContains(page, "Vorgemerkte Fahrgemeinschaftsmails")
+        self.assertContains(page, "Vorgemerkte E-Mails")
         self.assertEqual(page.context["pending_ride_mail_count"], 1)
 
         with patch(PROBE) as probe:

@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models.functions import Lower, Trim
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -14,9 +15,10 @@ from bookings.models import RideMailDelivery
 
 from .models import OutboundMailConfiguration
 from .outbound import (
-    SMTPDeliveryError, outbound_enabled, outbound_probe_available, pilot_ride_recipients, probe_outbound_connection,
+    SMTPDeliveryError, effective_release_mode, outbound_enabled, outbound_probe_available,
+    pilot_ride_recipients, probe_outbound_connection,
 )
-from .outbound_forms import OUTBOUND_FIELDS, OutboundMailForm
+from .outbound_forms import OUTBOUND_FIELDS, OutboundMailForm, ReleaseMode
 
 
 def _require_outbound_admin(request):
@@ -26,7 +28,7 @@ def _require_outbound_admin(request):
         raise PermissionDenied
 
 
-@sensitive_post_parameters("password")
+@sensitive_post_parameters("password", "pilot_recipient_addresses")
 @sensitive_variables()
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -55,19 +57,23 @@ def outbound_settings(request):
     pending = RideMailDelivery.objects.filter(
         status=RideMailDelivery.Status.PENDING, notice__participation__case__is_test=False,
     )
-    pilot = pilot_ride_recipients()
+    mode = effective_release_mode(record)
+    pilot = pilot_ride_recipients(record) if mode == ReleaseMode.PILOT else None
     return render(request, "mailimport/outbound_settings.html", {
         "section": "mailbox",
         "form": form,
         "saved": request.method == "GET" and request.GET.get("gespeichert") == "1",
-        "smtp_server_allowed": getattr(settings, "BMS_SMTP_ENABLED", False),
+        "smtp_release_mode": mode,
+        "smtp_release_label": mode.label,
         "smtp_enabled": outbound_enabled(),
-        "smtp_opted_in": bool(record and record.enabled),
         "probe_available": outbound_probe_available(),
         "probe_result": probe_result,
         "pending_ride_mail_count": pending.count(),
         "pilot_recipient_count": len(pilot) if pilot is not None else None,
-        "pilot_held_count": pending.exclude(notice__participation__email__in=pilot).count() if pilot is not None else 0,
+        "pilot_held_count": pending.alias(
+            recipient=Lower(Trim("notice__participation__email")),
+        ).exclude(recipient__in=pilot).count() if pilot is not None else 0,
+        "legacy_pilot_addresses": mode == ReleaseMode.PILOT and not record.release_mode,
     }, status=400 if form.is_bound else 200)
 
 
