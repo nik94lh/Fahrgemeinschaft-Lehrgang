@@ -39,8 +39,14 @@
         <p class="note">Die Prüfung verwendet das gespeicherte Konto und endet nach der SMTP-Anmeldung.</p>
         <dl class="details">
             <div><dt>Vorgemerkte Fahrgemeinschaftsmails</dt><dd>{{ pending_ride_mail_count }}</dd></div>
+            {% if pilot_recipient_count is not None %}
+                <div><dt>Pilotversand</dt><dd>{% if pilot_recipient_count %}{{ pilot_recipient_count }} freigegebene Adressen{% else %}Gesperrt{% endif %}</dd></div>
+                <div><dt>Für den Pilotversand zurückgehalten</dt><dd>{{ pilot_held_count }}</dd></div>
+            {% endif %}
         </dl>
-        {% if pending_ride_mail_count %}
+        {% if pilot_recipient_count == 0 %}
+            <p class="errorlist" role="alert">Die Pilotliste ist ungültig. Prüfe die Serverkonfiguration.</p>
+        {% elif pending_ride_mail_count and pilot_recipient_count is None %}
             <p class="note">Vorgemerkte Nachrichten können nach der Versandfreigabe verarbeitet werden.</p>
         {% endif %}
         {% if probe_available %}

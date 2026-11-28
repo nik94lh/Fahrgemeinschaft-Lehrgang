@@ -43,6 +43,10 @@ class SMTPDeliveryUncertain(SMTPDeliveryError):
     """The connection was lost before the result of sending was known."""
 
 
+class SMTPPilotRecipientBlocked(SMTPDeliveryError):
+    """The recipient is outside the configured pilot allowlist."""
+
+
 @dataclass(frozen=True, slots=True)
 class SenderCredentials:
     username: str
@@ -158,7 +162,27 @@ def outbound_enabled() -> bool:
 
 
 def outbound_automation_enabled() -> bool:
-    return _configured_sender(automatic=True) is not None
+    return pilot_ride_recipients() is None and _configured_sender(automatic=True) is not None
+
+
+def _ride_recipient(value):
+    address = normalize_contact_email(value)
+    return address if address and not address.rpartition("@")[2].endswith(".invalid") else None
+
+
+@sensitive_variables()
+def pilot_ride_recipients() -> frozenset[str] | None:
+    """A missing list is unrestricted. An invalid list blocks every recipient."""
+    raw = getattr(settings, "BMS_SMTP_PILOT_RECIPIENTS", "").strip()
+    if not raw:
+        return None
+    recipients = set()
+    for value in raw.split(","):
+        address = _ride_recipient(value)
+        if address is None:
+            return frozenset()
+        recipients.add(address)
+    return frozenset(recipients)
 
 
 def _probe_sender():
@@ -272,9 +296,12 @@ def send_ride_mail(*, recipient: str, subject: str, body: str, message_id: str) 
     sender = _configured_sender()
     if sender is None:
         raise SMTPDeliveryError("Der SMTP-Versand ist deaktiviert oder die Zugangsdaten sind nicht verfügbar.")
-    recipient = normalize_contact_email(recipient)
-    if not recipient or recipient.rpartition("@")[2].endswith(".invalid"):
+    recipient = _ride_recipient(recipient)
+    if not recipient:
         raise SMTPDeliveryError("Die Empfängeradresse ist für den SMTP-Versand ungültig.")
+    pilot = pilot_ride_recipients()
+    if pilot is not None and recipient not in pilot:
+        raise SMTPPilotRecipientBlocked("Die Empfängeradresse ist für den Pilotversand nicht freigegeben.")
     if not _MESSAGE_ID.fullmatch(message_id):
         raise SMTPDeliveryError("Die Nachrichtenkennung ist ungültig.")
 

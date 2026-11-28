@@ -35,6 +35,8 @@ from mailimport.outbound_views import outbound_probe, outbound_settings
 from mailimport.receipt_views import mail_receipt, mail_receipt_recheck, mail_receipts
 from mailimport.views import manual_import, preview, sample_eml
 
+from .legal_pages import legal_notice, privacy_notice
+
 
 @require_safe
 def health(request):
@@ -62,6 +64,8 @@ def favicon(request):
 
 
 urlpatterns = [
+    path("impressum/", legal_notice, name="legal_notice"),
+    path("datenschutz/", privacy_notice, name="privacy_notice"),
     path("teilnahme/", ride_portal, name="ride_portal"),
     path("teilnahme/antwort/", ride_portal_reply, name="ride_portal_reply"),
     path("teilnahme/code.js", ride_portal_script, name="ride_portal_script"),

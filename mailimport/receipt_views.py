@@ -17,6 +17,7 @@ from accounts.access import can_edit, can_view
 from bookings.models import EmailEvent, School
 from bookings.participant_views import _receipt_address
 from bookings.services import ACTIVATION_EVENTS, ACTIVE_STATUSES
+from bookings.visibility import visible_event_condition, visible_events
 
 from .contact_replay import ACTIVE_STATES, ContactReplayError, queue_receipt_contact_replay
 from .imap_sync import ImapSyncError, configuration_for_source, load_configuration, load_second_configuration
@@ -42,11 +43,11 @@ def mail_receipts(request):
     if mailbox_slot not in ("1", "2"):
         mailbox_slot = ""
     if archive:
-        records = EmailEvent.objects.filter(mail_receipts__isnull=True).select_related(
+        records = visible_events().filter(mail_receipts__isnull=True).select_related(
             "seat__participant", "seat__session__course",
         ).order_by("-imported_at", "-pk")
     else:
-        records = MailReceipt.objects.order_by("-observed_at", "-pk")
+        records = MailReceipt.objects.filter(visible_event_condition("event__")).order_by("-observed_at", "-pk")
         if mailbox_slot:
             records = records.filter(mailbox_slot=int(mailbox_slot))
         if query:
@@ -98,7 +99,8 @@ def _mailbox_statuses():
 
 
 def _get_mail_receipt(receipt_id):
-    return get_object_or_404(MailReceipt.objects.select_related("event__seat__participant"), pk=receipt_id)
+    receipts = MailReceipt.objects.filter(visible_event_condition("event__"))
+    return get_object_or_404(receipts.select_related("event__seat__participant"), pk=receipt_id)
 
 
 def _can_recheck(receipt, seat, config):

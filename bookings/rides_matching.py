@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -14,12 +15,22 @@ from .booking_state import booking_missing_fields
 from .models import IN_PERSON_SCHOOL_CHOICES, BookingStatus, CourseSeat, EmailEvent, RideCase
 from .ride_segments import BERLIN, ride_segments
 from .services import _lock_import, _normalized_name
+from .visibility import production_mode, visible_seat_condition
 
 
 _MATCH_FIELDS = [
     "currently_matches", "earliest", "latest", "return_earliest", "return_latest",
     "departure_time_unknown", "return_time_unknown",
 ]
+
+
+def ride_scope() -> Q:
+    """Select visible proposals, including regular history with no remaining seat links."""
+    if not production_mode():
+        return Q()
+    links = RideCase.seats.through.objects.filter(ridecase_id=OuterRef("pk"))
+    visible_links = links.filter(visible_seat_condition("courseseat__"))
+    return Q(is_test=False) & (Q(Exists(visible_links)) | Q(~Exists(links)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +109,7 @@ def _open_review_exclusions():
 
 def _round_trip_matches(now: datetime):
     seats = CourseSeat.objects.filter(
+        visible_seat_condition(),
         session__ends_at__gt=now,
         participant__isnull=False,
         session__school__in=[code for code, _ in IN_PERSON_SCHOOL_CHOICES],
@@ -227,7 +239,7 @@ def sync_ride_cases(*, now: datetime | None = None, match_keys: set[str] | None 
         if links[case.pk] != match.seat_ids:
             case.seats.set(match.seat_ids)
 
-    obsolete = RideCase.objects.filter(currently_matches=True).exclude(match_key__in=matches)
+    obsolete = RideCase.objects.filter(ride_scope(), currently_matches=True).exclude(match_key__in=matches)
     if match_keys is not None:
         obsolete = obsolete.filter(match_key__in=match_keys)
     obsolete.update(currently_matches=False)
@@ -238,7 +250,7 @@ def sync_ride_cases(*, now: datetime | None = None, match_keys: set[str] | None 
 def remove_ride_case(case_id: int, *, now: datetime | None = None) -> RideCase:
     """Pause the proposal and invitations while keeping its previous state."""
     _lock_import()
-    case = RideCase.objects.select_for_update().filter(pk=case_id).first()
+    case = RideCase.objects.select_for_update().filter(ride_scope(), pk=case_id).first()
     if case is None:
         raise ValueError("Dieser Fahrgemeinschaftsvorschlag ist nicht mehr vorhanden.")
     if case.removed_at is None:
@@ -252,7 +264,7 @@ def remove_ride_case(case_id: int, *, now: datetime | None = None) -> RideCase:
 def restore_ride_case(case_id: int, *, now: datetime | None = None) -> RideCase:
     """Restore normal matching for a proposal, preserving its identity and history."""
     _lock_import()
-    case = RideCase.objects.select_for_update().filter(pk=case_id).first()
+    case = RideCase.objects.select_for_update().filter(ride_scope(), pk=case_id).first()
     if case is None:
         raise ValueError("Dieser Fahrgemeinschaftsvorschlag ist nicht mehr vorhanden.")
     if case.removed_at is None:
@@ -275,7 +287,7 @@ def restore_ride_case(case_id: int, *, now: datetime | None = None) -> RideCase:
 @transaction.atomic
 def set_ride_confirmed(case_id: int, confirmed: bool, *, now: datetime | None = None) -> RideCase:
     """Record whether the proposed round trip actually took place."""
-    case = RideCase.objects.select_for_update().filter(pk=case_id).first()
+    case = RideCase.objects.select_for_update().filter(ride_scope(), pk=case_id).first()
     now = now or timezone.now()
     if (
         case is None or case.removed_at is not None or case.direction != RideCase.ROUND_TRIP
@@ -293,7 +305,7 @@ def set_ride_case_status(case_id: int, status: str, *, expected_status: str) -> 
     """Apply an operator's decision only if the workflow state is still current."""
     if status not in RideCase.Status.values:
         raise ValueError("Wähle einen gültigen Bearbeitungsstand.")
-    case = RideCase.objects.select_for_update().filter(pk=case_id).first()
+    case = RideCase.objects.select_for_update().filter(ride_scope(), pk=case_id).first()
     if case is None or case.removed_at is not None or case.status != expected_status:
         raise ValueError("Der Bearbeitungsstand hat sich geändert. Lade die Seite neu.")
     if case.status != status:

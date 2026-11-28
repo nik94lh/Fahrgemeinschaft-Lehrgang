@@ -6,7 +6,7 @@
     {# Same-origin form requests need an Origin or Referer for Django's HTTPS CSRF check. #}
     <meta name="referrer" content="same-origin">
     <title>Teilnahme an einer Fahrgemeinschaft · BMS</title>
-    <style>{% include "ride_portal/style.css" %}</style>
+    <style>{% include "ride_portal/style.css" %}{% if legal_links_available %}{% include "legal/style.css" %}{% endif %}</style>
     <script src="{% url 'ride_portal_script' %}" defer></script>
 </head>
 <body>
@@ -86,6 +86,7 @@
                         <div class="portal-consent">
                             <label for="{{ reply_form.consent.id_for_label }}">{{ reply_form.consent }} <span>{{ reply_form.consent.label }}</span></label>
                             {{ reply_form.consent.errors }}
+                            {% if legal_links_available %}<p class="portal-note"><a href="{% url 'privacy_notice' %}">Datenschutzhinweise zur Teilnahme</a></p>{% endif %}
                         </div>
                     </div>
                     <button type="submit">Rückmeldung speichern</button>
@@ -128,5 +129,6 @@
             </section>
         {% endif %}
     </main>
+    {% include "legal/footer.html" %}
 </body>
 </html>

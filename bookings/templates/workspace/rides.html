@@ -58,7 +58,7 @@
         <div class="page-heading"><h1 id="ride-cases">Frühere Einzelstrecken</h1></div>
     {% else %}
         <h1 id="ride-cases" class="visually-hidden">Fahrgemeinschaftsvorschläge</h1>
-        {% if workspace_edit.rides %}
+        {% if workspace_edit.rides and ride_simulation_available %}
             <div class="page-heading page-heading--actions">
                 <a class="button-link" href="{% url 'ride_simulation' %}">Teilnehmerabfrage testen</a>
             </div>

@@ -111,6 +111,39 @@ class RideMailTests(TestCase):
             ride_mail.queue_ride_resend(notice.pk)
         self.transport.assert_not_called()
 
+    def test_pilot_queue_skips_older_unapproved_job_and_retains_it_for_later(self):
+        blocked, approved = make_notice(), make_notice(sequence=2)
+        ride_mail.queue_ride_notices([blocked, approved])
+
+        with override_settings(BMS_SMTP_PILOT_RECIPIENTS="RIDE-2-1@example.com"):
+            self.assertEqual(ride_mail.deliver_ride_mail(limit=1), 1)
+
+        self.assertEqual(blocked.deliveries.get().status, RideMailDelivery.Status.PENDING)
+        self.assertEqual(approved.deliveries.get().status, RideMailDelivery.Status.SENT)
+        self.assertEqual(self.transport.call_args.kwargs["recipient"], approved.participation.email)
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        self.assertEqual(blocked.deliveries.get().status, RideMailDelivery.Status.SENT)
+
+    @override_settings(BMS_SMTP_PILOT_RECIPIENTS="different@example.com")
+    def test_resend_cannot_queue_address_outside_the_pilot(self):
+        notice = make_notice()
+        self.assertFalse(ride_mail.can_resend_ride_notice(notice))
+        with self.assertRaises(ValueError):
+            ride_mail.queue_ride_resend(notice.pk)
+        self.assertFalse(notice.deliveries.exists())
+
+    def test_late_transport_pilot_refusal_releases_claim_without_failing_job(self):
+        notice = make_notice()
+        ride_mail.queue_ride_notices([notice])
+        self.transport.side_effect = outbound.SMTPPilotRecipientBlocked()
+
+        self.assertEqual(ride_mail.deliver_ride_mail(), 0)
+
+        delivery = notice.deliveries.get()
+        self.assertEqual(delivery.status, RideMailDelivery.Status.PENDING)
+        self.assertIsNone(delivery.claimed_at)
+        self.assertIsNone(delivery.finished_at)
+
     def test_abandoned_claim_is_shown_as_uncertain_and_is_never_replayed(self):
         notice = make_notice()
         ride_mail.queue_ride_notices([notice])

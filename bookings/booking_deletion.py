@@ -9,6 +9,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.debug import sensitive_variables
 
 from .models import CourseSeat, EmailEvent
+from .visibility import visible_seats
 from .rides_matching import sync_ride_cases
 from .services import _lock_import
 
@@ -56,7 +57,7 @@ def deletion_token(seat: CourseSeat) -> str:
 def delete_booking(seat_id: int, snapshot: str) -> BookingDeletionResult:
     """Delete the selected booking after its signed confirmation is revalidated."""
     _lock_import()
-    seat = CourseSeat.objects.select_for_update().filter(pk=seat_id).first()
+    seat = visible_seats().select_for_update(of=("self",)).filter(pk=seat_id).first()
     if seat is None:
         return BookingDeletionResult.MISSING
     if not isinstance(snapshot, str) or not constant_time_compare(snapshot, deletion_token(seat)):

@@ -16,17 +16,18 @@ from .booking_delete_view import BOOKING_DELETED_SESSION_KEY
 from .booking_search import booking_filters, booking_id_query
 from .booking_state import booking_missing_fields
 from .booking_status import booking_status_cards, booking_status_prefetches
-from .models import BookingStatus, CourseSeat, CourseSession, EmailEvent, RideCase, School
+from .models import BookingStatus, EmailEvent, RideCase, School
 from .review_actions import _recognized
 from .rides import ride_phase_filters
 from .ride_settings import get_ride_lead_days
+from .visibility import production_mode, visible_events, visible_seats, visible_sessions
 
 
 PENDING_BOOKING_STATUSES = (BookingStatus.APPROVED, BookingStatus.AWAITING_CONFIRMATION)
 
 
 def _seats():
-    return CourseSeat.objects.select_related("session__course", "participant").order_by(
+    return visible_seats().select_related("session__course", "participant").order_by(
         "session__starts_at", "session__course__name", "pk"
     )
 
@@ -35,12 +36,12 @@ def _seats():
 @require_safe
 def overview(request):
     now = timezone.now()
-    seats = CourseSeat.objects.aggregate(
+    seats = visible_seats().aggregate(
         total=Count("pk"),
         confirmed=Count("pk", filter=Q(status=BookingStatus.CONFIRMED)),
         pending=Count("pk", filter=Q(status__in=PENDING_BOOKING_STATUSES)),
     )
-    upcoming_sessions = CourseSession.objects.filter(starts_at__gte=now).select_related(
+    upcoming_sessions = visible_sessions().filter(starts_at__gte=now).select_related(
         "course",
     ).order_by("starts_at", "pk")[:6]
     ride_overview = None
@@ -50,7 +51,8 @@ def overview(request):
             ready=Count("pk", filter=phases["ready"]),
             standby=Count("pk", filter=phases["standby"]),
         )
-    review_count = EmailEvent.objects.filter(state=EmailEvent.State.NEEDS_REVIEW).count()
+    events = visible_events()
+    review_count = events.filter(state=EmailEvent.State.NEEDS_REVIEW).count()
     booking_url = reverse("bookings") if can_view(request.user, "bookings") else ""
     review_url = reverse("review") if can_view(request.user, "review") else ""
     dashboard_metrics = (
@@ -72,7 +74,7 @@ def overview(request):
         "dashboard_metrics": dashboard_metrics,
         "ride_overview": ride_overview,
         "upcoming_sessions": upcoming_sessions,
-        "recent_events": EmailEvent.objects.select_related("seat__session__course", "seat__participant").order_by("-imported_at", "-pk")[:8],
+        "recent_events": events.select_related("seat__session__course", "seat__participant").order_by("-imported_at", "-pk")[:8],
     })
 
 
@@ -113,7 +115,7 @@ def bookings(request):
     detail_params = filters.copy()
     if page_obj.number > 1:
         detail_params["list_page"] = page_obj.number
-    imported = request.GET.get("importiert") == "1"
+    imported = not production_mode() and request.GET.get("importiert") == "1"
     pagination_params = filters | {"importiert": "1"} if imported else filters
     functional_addresses = set(get_functional_addresses()) if page_obj else set()
     booking_rows = [
@@ -143,7 +145,7 @@ def bookings(request):
 @never_cache
 @require_safe
 def review(request):
-    events = EmailEvent.objects.filter(state=EmailEvent.State.NEEDS_REVIEW).order_by("-imported_at", "-pk")
+    events = visible_events().filter(state=EmailEvent.State.NEEDS_REVIEW).order_by("-imported_at", "-pk")
     reason = request.GET.get("grund", "")
     if reason not in EmailEvent.ReviewReason.values:
         reason = ""

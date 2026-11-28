@@ -1,0 +1,8 @@
+.legal-footer {
+    max-inline-size: var(--workspace-max, 42rem);
+    margin-inline: auto;
+    padding: .65rem var(--workspace-gutter, 1rem) 1.25rem;
+}
+.legal-footer nav { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+.legal-footer a { color: var(--accent, var(--portal-accent)); }
+.legal-text p + p { margin-block-start: 1rem; }

@@ -26,7 +26,7 @@
             {{ form.snapshot }}
             {% if form.snapshot.errors %}<p class="warnings" role="alert">Lade das Formular erneut, um die Buchung zu bearbeiten.</p>{% endif %}
             {% if edit_seat.is_test %}<p class="booking-create-mode"><span class="status-label">Testbuchung</span></p>{% endif %}
-        {% else %}
+        {% elif form.is_test %}
         <div class="booking-create-mode">
             <label class="booking-create-check">{{ form.is_test }} <strong>{{ form.is_test.label }}</strong></label>
             <p class="note" id="{{ form.is_test.id_for_label }}_helptext">{{ form.is_test.help_text }}</p>

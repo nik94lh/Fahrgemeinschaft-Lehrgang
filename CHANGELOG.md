@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.26.0
+
+- Im Produktivmodus sind Simulation, Testbuchungen, Testabfragen und der speichernde Testmail-Import aus der Oberfläche und den entsprechenden Zugriffen entfernt. Markierte Testdaten bleiben getrennt erhalten.
+- Impressum und Datenschutzhinweise lassen sich mit Texten des Betreibers auf dem Verwaltungs- und Teilnahmeportal veröffentlichen.
+- Der Teilnahmezugang begrenzt Codeversuche. Für den Pilotversand kann der Betreiber genau die erlaubten Empfängeradressen hinterlegen.
+
 ## 0.25.2
 
 - Administratoren können unter **Postfach → Versandkonto einrichten** die SMTP-Verbindung und Anmeldung schon vor der Versandfreigabe prüfen. Die Seite zeigt, wie viele reguläre Fahrgemeinschaftsmails bereits vorgemerkt sind.

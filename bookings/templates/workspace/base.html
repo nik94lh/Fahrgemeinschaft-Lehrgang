@@ -10,6 +10,7 @@
         {% include "mailimport/preview.css" %}
         {% include "workspace/workspace.css" %}
         {% include "workspace/workspace_chrome.css" %}
+        {% if legal_links_available %}{% include "legal/style.css" %}{% endif %}
         {% block page_styles %}{% endblock %}
     </style>
     {% if request.user.is_authenticated and section != "preview" %}
@@ -27,7 +28,7 @@
             <a class="workspace-chrome-brand" href="{{ workspace_home }}"><strong>BMS</strong><span>Lehrgangsverwaltung</span></a>
             <div class="workspace-chrome-actions">
                 <div class="workspace-chrome-environment">
-                    <span>Testbetrieb</span>
+                    {% if not bms_production %}<span>Testbetrieb</span>{% endif %}
                     <span class="version">Version {{ bms_version }}</span>
                 </div>
                 {% if request.user.is_authenticated %}
@@ -50,7 +51,7 @@
                                 <button type="submit">Abmelden</button>
                             </form>
                             <div class="workspace-account-environment">
-                                <span>Testbetrieb</span>
+                                {% if not bms_production %}<span>Testbetrieb</span>{% endif %}
                                 <span class="version">Version {{ bms_version }}</span>
                             </div>
                         </div>
@@ -66,6 +67,7 @@
         {% block content %}{% endblock %}
     </main>
 {% if request.method != "GET" or request.META.HTTP_X_BMS_LIVE != "1" %}
+    {% include "legal/footer.html" %}
 </body>
 </html>
 {% endif %}

@@ -13,7 +13,9 @@ from accounts.access import is_workspace_admin
 from bookings.models import RideMailDelivery
 
 from .models import OutboundMailConfiguration
-from .outbound import SMTPDeliveryError, outbound_enabled, outbound_probe_available, probe_outbound_connection
+from .outbound import (
+    SMTPDeliveryError, outbound_enabled, outbound_probe_available, pilot_ride_recipients, probe_outbound_connection,
+)
 from .outbound_forms import OUTBOUND_FIELDS, OutboundMailForm
 
 
@@ -50,6 +52,10 @@ def outbound_settings(request):
     probe_result = None
     if request.method == "GET" and request.GET.get("verbindung") in {"ok", "fehlgeschlagen"}:
         probe_result = request.session.pop("outbound_probe_result", None)
+    pending = RideMailDelivery.objects.filter(
+        status=RideMailDelivery.Status.PENDING, notice__participation__case__is_test=False,
+    )
+    pilot = pilot_ride_recipients()
     return render(request, "mailimport/outbound_settings.html", {
         "section": "mailbox",
         "form": form,
@@ -59,9 +65,9 @@ def outbound_settings(request):
         "smtp_opted_in": bool(record and record.enabled),
         "probe_available": outbound_probe_available(),
         "probe_result": probe_result,
-        "pending_ride_mail_count": RideMailDelivery.objects.filter(
-            status=RideMailDelivery.Status.PENDING, notice__participation__case__is_test=False,
-        ).count(),
+        "pending_ride_mail_count": pending.count(),
+        "pilot_recipient_count": len(pilot) if pilot is not None else None,
+        "pilot_held_count": pending.exclude(notice__participation__email__in=pilot).count() if pilot is not None else 0,
     }, status=400 if form.is_bound else 200)
 
 

@@ -12,7 +12,8 @@ from django.views.decorators.http import require_safe
 
 from accounts.access import can_view
 
-from .models import BookingStatus, CourseSeat, Participant
+from .models import BookingStatus
+from .visibility import visible_participants, visible_seat_condition, visible_seats
 
 
 @never_cache
@@ -20,7 +21,7 @@ from .models import BookingStatus, CourseSeat, Participant
 def people(request):
     query = request.GET.get("q", "").strip()[:100]
     show_bookings = can_view(request.user, "bookings")
-    participants = Participant.objects.order_by(Lower("name"), "pk")
+    participants = visible_participants().order_by(Lower("name"), "pk")
     if query:
         participants = participants.filter(Q(name__icontains=query) | Q(email__icontains=query))
     if show_bookings:
@@ -28,10 +29,10 @@ def people(request):
             Q(session__starts_at__gte=timezone.now()) & ~Q(status=BookingStatus.CANCELLED),
             then=F("session__starts_at"),
         ))
-        featured = CourseSeat.objects.select_related("session__course").order_by(
+        featured = visible_seats().select_related("session__course").order_by(
             upcoming.asc(nulls_last=True), "-session__starts_at", "pk",
         )[:1]
-        participants = participants.annotate(booking_count=Count("seats")).prefetch_related(
+        participants = participants.annotate(booking_count=Count("seats", filter=visible_seat_condition("seats__"))).prefetch_related(
             Prefetch("seats", queryset=featured, to_attr="featured_bookings"),
         )
 
