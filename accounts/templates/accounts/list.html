@@ -44,13 +44,13 @@
                                 {% else %}
                                     <div class="account-list-actions">
                                         {% if not account.is_superuser %}
-                                            <a href="{% url 'account_edit' account.pk %}" aria-label="Konto {{ account.get_username }} bearbeiten">Bearbeiten</a>
-                                            <a href="{% url 'account_password_reset' account.pk %}" aria-label="Passwort für {{ account.get_username }} zurücksetzen">Passwort zurücksetzen</a>
+                                            <a class="button-link button-link--compact" href="{% url 'account_edit' account.pk %}" aria-label="Konto {{ account.get_username }} bearbeiten">Bearbeiten</a>
+                                            <a class="button-link button-link--compact" href="{% url 'account_password_reset' account.pk %}" aria-label="Passwort für {{ account.get_username }} zurücksetzen">Passwort zurücksetzen</a>
                                         {% endif %}
                                         {% if account.is_superuser %}
-                                            <a href="{% url 'account_admin_role' account.pk %}" aria-label="Admin-Recht für {{ account.get_username }} entziehen">Admin-Recht entziehen</a>
+                                            <a class="button-link button-link--compact" href="{% url 'account_admin_role' account.pk %}" aria-label="Admin-Recht für {{ account.get_username }} entziehen">Admin-Recht entziehen</a>
                                         {% elif account.is_active %}
-                                            <a href="{% url 'account_admin_role' account.pk %}" aria-label="Admin-Recht an {{ account.get_username }} vergeben">Admin-Recht vergeben</a>
+                                            <a class="button-link button-link--compact" href="{% url 'account_admin_role' account.pk %}" aria-label="Admin-Recht an {{ account.get_username }} vergeben">Admin-Recht vergeben</a>
                                         {% endif %}
                                     </div>
                                 {% endif %}

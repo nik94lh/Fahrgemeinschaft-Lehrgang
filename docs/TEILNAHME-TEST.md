@@ -2,33 +2,11 @@
 
 Die Testabfrage verwendet fiktive Buchungen und bereitet Einladungen und Benachrichtigungen als Mailvorschauen vor. Das Teilnahmeportal ist über einen separaten HTTPS-Host erreichbar. Testbuchungen verwenden E-Mail-Adressen mit der Endung `.invalid` und fiktive Telefonnummern wie `000 000 001`.
 
-## Testbetrieb auf dem Server einschalten
+## Getrennte Entwicklungsumgebung verwenden
 
-Nach der Bereitstellung die Variable `BMS_RIDE_PORTAL_HOST=mitfahren.bms-ab.de` in der BMS-Umgebung ergänzen und Webdienst und Postfach-Worker mit der bestehenden Compose-Konfiguration neu erstellen. BMS erlaubt diesen Host für das Teilnahmeportal. In `BMS_ALLOWED_HOSTS` stehen die Hostnamen der Verwaltung.
+Das Server-Overlay aktiviert den Produktivmodus. Für die Simulation genügt der lokale Start mit `compose.dev.yaml`. Unter **Fahrgemeinschaften → Teilnehmerabfrage testen** lässt sich der Ablauf ohne angeschlossenes Postfach im Arbeitsbereich durchspielen.
 
-Im Caddyfile nur den vorhandenen Site-Block für `mitfahren.bms-ab.de` durch diesen ersetzen:
-
-```caddyfile
-mitfahren.bms-ab.de {
-    redir / /teilnahme/ 302
-    @teilnahme path /teilnahme/ /teilnahme/antwort/ /teilnahme/code.js /impressum/ /datenschutz/
-    handle @teilnahme {
-        reverse_proxy bms-web:8000 {
-            header_up -Authorization
-        }
-    }
-    handle {
-        respond 404
-    }
-}
-```
-
-Die Caddy-Konfiguration im Container prüfen und erst dann neu laden:
-
-```bash
-sudo docker exec proxy-caddy-1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile &&
-sudo docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-```
+Für die folgenden Schritte mit getrenntem Teilnahmeportal brauchst du eine isolierte HTTPS-Entwicklungsinstanz mit eigener Datenbank und eigenen Hostnamen. Setze `BMS_HTTPS=1` und `BMS_PRODUCTION=0` und verwende einen separaten `BMS_RIDE_PORTAL_HOST`. Verwende im Caddy-Hostblock die Entwicklungs-Hostnamen und die Adresse des isolierten Webdienstes, wie sie aus dem Proxy erreichbar ist. [Server- und Proxy-Konfiguration](ARCHITEKTUR.md#bereitstellung-auf-dem-server)
 
 ## Rückmeldungen und Widerruf durchspielen
 

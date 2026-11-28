@@ -1,0 +1,37 @@
+<section class="panel legal-settings-panel" id="rechtliche-angaben" aria-labelledby="legal-settings-title">
+    <div class="legal-settings-heading">
+        <h2 id="legal-settings-title">Rechtliche Angaben</h2>
+        <div class="legal-settings-status">
+            {% if legal_source == 'published' %}
+                <span class="status-label status-confirmed">Veröffentlicht</span>
+                {% if legal_published_at %}<time datetime="{{ legal_published_at|date:'c' }}">{{ legal_published_at|date:"d.m.Y, H:i" }} Uhr</time>{% endif %}
+            {% elif legal_source == 'env' %}
+                <span class="status-label status-confirmed">Veröffentlicht über Serverkonfiguration</span>
+            {% else %}
+                <span class="status-label">Noch nicht veröffentlicht</span>
+            {% endif %}
+            {% if legal_has_draft and legal_draft_changed %}<span class="status-label status-in_review">Unveröffentlichter Entwurf</span>{% endif %}
+        </div>
+    </div>
+    {% if legal_result == 'gespeichert' and legal_has_draft %}<p class="notice" role="status">Entwurf gespeichert.</p>{% endif %}
+    {% if legal_result == 'veroeffentlicht' and legal_source == 'published' %}<p class="notice" role="status">Rechtliche Angaben veröffentlicht.</p>{% endif %}
+    <p class="quiet">Speichere Zwischenstände als Entwurf. Veröffentlichen schaltet beide Texte für Besucher frei.</p>
+    {% if legal_source != 'none' %}
+        <nav class="legal-settings-public" aria-label="Veröffentlichte rechtliche Angaben">
+            <a class="button-link button-link--compact" href="{% url 'legal_notice' %}">Impressum ansehen</a>
+            <a class="button-link button-link--compact" href="{% url 'privacy_notice' %}">Datenschutzhinweise ansehen</a>
+        </nav>
+    {% endif %}
+    <form class="legal-settings-form" method="post" action="{% url 'legal_settings_save' %}#rechtliche-angaben">
+        {% csrf_token %}
+        {{ legal_form.non_field_errors }}
+        {% for field in legal_form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+        <div class="legal-settings-fields">
+            {% for field in legal_form.visible_fields %}<div>{{ field.as_field_group }}</div>{% endfor %}
+        </div>
+        <div class="legal-settings-actions">
+            <button type="submit" class="secondary-button" name="action" value="save">Entwurf speichern</button>
+            <button type="submit" name="action" value="publish">Veröffentlichen</button>
+        </div>
+    </form>
+</section>

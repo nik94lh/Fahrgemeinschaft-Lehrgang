@@ -2,7 +2,7 @@
 
 LFM verwaltet Lehrgänge und Buchungen für die Feuerwehren eines Landkreises. Die Anwendung enthält eine Buchungsübersicht, einen Kalender, eine EML-Vorschau und einen optionalen lesenden IMAP-Import. Aus bestätigten Buchungen ermittelt sie Fahrgemeinschaftsvorschläge für gemeinsame Hin- und Rückfahrten. Das Teilnahmeportal nimmt Antworten entgegen und zeigt nach Einwilligung die freigegebenen Kontaktdaten. [Versand einrichten](docs/MAILIMPORT.md#teilnahme-e-mails-per-smtp)
 
-Der BMS-Arbeitsbereich verwendet persönliche Konten. Administratoren legen unter **Benutzer** weitere Konten an und wählen je Reiter **Kein Zugriff**, **Ansehen** oder **Bearbeiten**. Unter **Mein Konto** kannst du dein Passwort ändern. Die Einrichtung des ersten Administrators und der Wechsel vom gemeinsamen Testzugang sind in der [Architektur-Dokumentation](docs/ARCHITEKTUR.md#persönliche-konten-für-den-testserver) beschrieben.
+Der BMS-Arbeitsbereich verwendet persönliche Konten. Administratoren legen unter **Benutzer** weitere Konten an und wählen je Reiter **Kein Zugriff**, **Ansehen** oder **Bearbeiten**. Unter **Mein Konto** kannst du dein Passwort ändern. Impressum und Datenschutzhinweise stehen für Administratoren unter **Einstellungen → Rechtliche Angaben**. [Erstes Administratorkonto einrichten](docs/ARCHITEKTUR.md#persönliche-konten)
 
 ## Lokaler Start mit Docker Compose
 
@@ -85,13 +85,13 @@ BMS behandelt dazwischenliegende vollständige Wochenenden bei Präsenzlehrgäng
 
 Der Hintergrunddienst gleicht die Buchungen standardmäßig alle zwei Minuten ab. Mit **Abgleich starten** kannst du die Prüfung manuell auslösen. Die Übersicht **Fahrgemeinschaften** zeigt bevorstehende Vorschläge mit mindestens zwei passenden Personen. Sinkt die Zahl unter zwei, verschwindet der Vorschlag beim Abgleich. Ist der Abschnitt später wieder passend, erscheint dieselbe Vorschlags-ID. In den Details kannst du einen Vorschlag manuell entfernen und ihn unter **Verlauf → Entfernte** wiederherstellen. Wochenabschnitte erhalten eigene Vorschläge und Bearbeitungsstände. Frühere Vorschläge für einen Gesamtzeitraum behalten ihren gespeicherten Stand.
 
-Unter **Verlauf** stehen Vorschläge ab dem Terminbeginn sowie abgeschlossene Vorschläge. Der Verlauf zählt Personen mit dokumentierter Kontaktfreigabe und ausdrücklich bestätigte Fahrten. Nach der Rückfahrt kannst du in den Details bestätigen, dass die Fahrt zustande gekommen ist. Die Filter **Regulär**, **Test** und **Entfernte** trennen die jeweiligen Vorschläge und Zahlen.
+Unter **Verlauf** stehen Vorschläge ab dem Terminbeginn sowie abgeschlossene Vorschläge. Der Verlauf zählt Personen mit dokumentierter Kontaktfreigabe und ausdrücklich bestätigte Fahrten. Nach der Rückfahrt kannst du in den Details bestätigen, dass die Fahrt zustande gekommen ist. Entfernte Vorschläge sind unter **Entfernte** getrennt abrufbar.
 
 Jeder Vorschlag erscheint als Kachel mit Schule, Anzahl der Personen und den Daten für Hin- und Rückfahrt. **Standby** zeigt das Datum, ab dem der Vorschlag **Bereit zur Vermittlung** ist. Wer Fahrgemeinschaften bearbeiten darf, kann den Vorlauf im Reiter **Einstellungen** festlegen. BMS zählt standardmäßig 14 Kalendertage ab dem Tag der Hinfahrt zurück. Nach dem Abfragestart zeigen Farbe und Text den Stand der Rückmeldungen. Grün kennzeichnet mindestens zwei gültige Kontaktfreigaben.
 
 Bei ausgeschalteter **Automatik** steht **Abfrage starten** direkt auf der Kachel, solange Personen eingeladen werden können. Ist der E-Mail-Versand ausgeschaltet oder das Teilnahmeportal fehlt, steht der Grund unter der ausgegrauten Schaltfläche.
 
-Mit **Teilnehmerabfrage testen** startest du eine persönliche Simulation mit drei fiktiven Personen. Sie zeigt Einladung, einmalige Antwort und den Stand der Zusagen in einer eigenen Kachel. Die Simulation verwendet keine Teilnehmerprofile und löst keinen Versand aus.
+Lokal steht für die Entwicklung eine Simulation mit fiktiven Personen und lokalen Mailvorschauen zur Verfügung. [Teilnehmerabfrage lokal testen](docs/TEILNAHME-TEST.md)
 
 ## Dokumentation
 
@@ -102,9 +102,9 @@ Mit **Teilnehmerabfrage testen** startest du eine persönliche Simulation mit dr
 - Entwicklungsphasen und Prüfkriterien [Roadmap](docs/ROADMAP.md)
 - Verbindliche Entwicklungs- und Sicherheitsregeln [AGENTS.md](AGENTS.md)
 
-## Versionen und Testbereitstellung
+## Versionen und Bereitstellung
 
-Entwicklungsänderungen gehen per Pull Request nach `main`. Der FFP-Testserver verfolgt `feat/bms-foundation`. Für eine Testbereitstellung wird dieser Branch per Fast-Forward auf den geprüften Commit von `main` gesetzt. Der beim Einrichten konfigurierte systemd-Timer plant den nächsten Deployment-Lauf zwei Minuten nach Ende des letzten Laufs ein. Findet ein Lauf einen neuen Stand, holt der Server die Änderungen, baut das Image, migriert die Datenbank und startet Webdienst und Postfachdienst. Build, Migration und Neustart dauern zusätzlich zur Wartezeit.
+Entwicklungsänderungen gehen per Pull Request nach `main`. Der BMS-Server verfolgt `feat/bms-foundation`. Für eine Bereitstellung wird dieser Branch per Fast-Forward auf den geprüften Commit von `main` gesetzt. Der systemd-Timer plant den nächsten Deployment-Lauf zwei Minuten nach Ende des letzten Laufs ein. Findet ein Lauf einen neuen Stand, holt der Server die Änderungen, baut das Image, migriert die Datenbank und startet Webdienst und Postfachdienst. Build, Migration und Neustart dauern zusätzlich zur Wartezeit.
 
 Für eine sofortige Bereitstellung den eingerichteten Dienst auf dem FFP-Server manuell starten. Anschließend den installierten Commit im Protokoll mit dem erwarteten Commit vergleichen und die BMS-Seite neu öffnen.
 

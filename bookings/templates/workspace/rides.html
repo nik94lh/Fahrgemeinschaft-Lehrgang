@@ -150,9 +150,9 @@
         {% elif archived %}
             <p class="quiet">{% if selected_status %}Keine früheren Einzelstrecken mit diesem Bearbeitungsstand.{% else %}Keine früheren Einzelstrecken vorhanden.{% endif %}</p>
         {% elif selected_phase %}
-            <p class="quiet">Keine Vorschläge passen zu den gewählten Filtern. <a href="{% url 'rides' %}">Filter zurücksetzen</a></p>
+            <p class="quiet ride-page-actions">Keine Vorschläge passen zu den gewählten Filtern. <a class="button-link button-link--compact" href="{% url 'rides' %}">Filter zurücksetzen</a></p>
         {% elif selected_status %}
-            <p class="quiet">Keine Vorschläge mit diesem Bearbeitungsstand. <a href="{% url 'rides' %}">Filter zurücksetzen</a></p>
+            <p class="quiet ride-page-actions">Keine Vorschläge mit diesem Bearbeitungsstand. <a class="button-link button-link--compact" href="{% url 'rides' %}">Filter zurücksetzen</a></p>
         {% else %}
             <p>Noch keine Fahrgemeinschaftsvorschläge.</p>
         {% endif %}
@@ -169,7 +169,7 @@
             </div>
         {% endif %}
         {% if not archived %}
-            <p class="ride-history-link"><a href="{% url 'ride_history' %}">Verlauf ansehen</a></p>
+            <p class="ride-history-link"><a class="button-link button-link--compact" href="{% url 'ride_history' %}">Verlauf ansehen</a></p>
         {% endif %}
     </section>
 {% endblock %}

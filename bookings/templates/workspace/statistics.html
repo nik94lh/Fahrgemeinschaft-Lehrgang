@@ -105,7 +105,7 @@
                 <div><dt>Aktuelle Vorschläge</dt><dd>{{ ride_counts.active }}</dd></div>
                 <div><dt>Abgeschlossene Vorschläge</dt><dd>{{ ride_counts.closed }}</dd></div>
             </dl>
-            {% if workspace_view.rides %}<a class="statistics-source" href="{% url 'rides' %}">Fahrgemeinschaften öffnen</a>{% endif %}
+            {% if workspace_view.rides %}<a class="button-link button-link--compact" href="{% url 'rides' %}">Fahrgemeinschaften öffnen</a>{% endif %}
         </section>
         {% if review_count != None %}
             <section class="panel" aria-labelledby="statistics-review">
@@ -115,7 +115,7 @@
                     <div><dt>Offene Fälle</dt><dd>{{ review_count }}</dd></div>
                     {% for row in review_reasons %}<div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>{% endfor %}
                 </dl>
-                <a class="statistics-source" href="{% url 'review' %}">Klärung öffnen</a>
+                <a class="button-link button-link--compact" href="{% url 'review' %}">Klärung öffnen</a>
             </section>
         {% endif %}
         {% if mail_counts %}
@@ -126,7 +126,7 @@
                     <div><dt>Nachrichten insgesamt</dt><dd>{{ mail_counts.total }}</dd></div>
                     {% for row in mail_counts.outcomes %}<div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>{% endfor %}
                 </dl>
-                <a class="statistics-source" href="{% url 'mail_receipts' %}">Mail-Eingang öffnen</a>
+                <a class="button-link button-link--compact" href="{% url 'mail_receipts' %}">Mail-Eingang öffnen</a>
             </section>
         {% endif %}
     </div>

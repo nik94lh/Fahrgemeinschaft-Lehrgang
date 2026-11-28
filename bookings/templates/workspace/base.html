@@ -28,7 +28,6 @@
             <a class="workspace-chrome-brand" href="{{ workspace_home }}"><strong>BMS</strong><span>Lehrgangsverwaltung</span></a>
             <div class="workspace-chrome-actions">
                 <div class="workspace-chrome-environment">
-                    {% if not bms_production %}<span>Testbetrieb</span>{% endif %}
                     <span class="version">Version {{ bms_version }}</span>
                 </div>
                 {% if request.user.is_authenticated %}
@@ -51,7 +50,6 @@
                                 <button type="submit">Abmelden</button>
                             </form>
                             <div class="workspace-account-environment">
-                                {% if not bms_production %}<span>Testbetrieb</span>{% endif %}
                                 <span class="version">Version {{ bms_version }}</span>
                             </div>
                         </div>

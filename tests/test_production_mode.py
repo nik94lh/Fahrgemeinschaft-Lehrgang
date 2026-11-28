@@ -27,4 +27,4 @@ class ProductionModeTests(WorkspaceTestCase):
         self.assertNotContains(page, "Testmail importieren")
         self.assertNotContains(page, "Beispiel-EML herunterladen")
         self.assertNotContains(page, "Testbetrieb")
-        self.assertNotContains(self.client.get(reverse("bookings"), {"importiert": "1"}), "Die Testmail")
+        self.assertNotContains(self.client.get(reverse("bookings"), {"importiert": "1"}), "Die E-Mail wurde ausgewertet.")

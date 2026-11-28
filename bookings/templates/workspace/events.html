@@ -16,7 +16,7 @@
                                 <span>Zuordnung offen</span>
                             {% endif %}
                         </td>
-                        <td data-label="Bearbeitung"><span>{% if event.state == 'needs_review' and can_review %}<a href="{% url 'review_detail' event.pk %}">Fall klären</a>{% else %}{{ event.get_state_display }}{% endif %}{% if event.state == 'needs_review' %}<br><small>{{ event.get_review_reason_display }}</small>{% endif %}</span></td>
+                        <td data-label="Bearbeitung"><span>{% if event.state == 'needs_review' and can_review %}<a class="button-link button-link--compact" href="{% url 'review_detail' event.pk %}">Fall klären</a>{% else %}{{ event.get_state_display }}{% endif %}{% if event.state == 'needs_review' %}<br><small>{{ event.get_review_reason_display }}</small>{% endif %}</span></td>
                     </tr>
                 {% endfor %}
             </tbody>

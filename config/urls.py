@@ -35,7 +35,7 @@ from mailimport.outbound_views import outbound_probe, outbound_settings
 from mailimport.receipt_views import mail_receipt, mail_receipt_recheck, mail_receipts
 from mailimport.views import manual_import, preview, sample_eml
 
-from .legal_pages import legal_draft, legal_notice, privacy_notice
+from .legal_pages import legal_draft, legal_notice, legal_settings_save, privacy_notice
 
 
 @require_safe
@@ -92,6 +92,7 @@ urlpatterns = [
     path("personen/", people, name="people"),
     path("statistik/", statistics, name="statistics"),
     path("einstellungen/", workspace_settings, name="workspace_settings"),
+    path("einstellungen/rechtliches/", legal_settings_save, name="legal_settings_save"),
     path("einstellungen/impressum-entwurf/", legal_draft, name="legal_draft"),
     path("kalender/", calendar, name="calendar"),
     path("kalender/<int:session_id>/", calendar_detail, name="calendar_detail"),

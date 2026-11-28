@@ -22,7 +22,6 @@
 .statistics-tally > div { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding-block: .4rem; }
 .statistics-tally > div + div { border-block-start: 1px solid var(--rule); }
 .statistics-tally dd { margin: 0; font-weight: 720; }
-.statistics-source { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-weight: 650; }
 
 @media (max-width: 700px) {
     .statistics-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

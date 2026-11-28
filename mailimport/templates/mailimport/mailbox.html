@@ -28,8 +28,8 @@
 {% if workspace_admin %}{% url 'outbound_settings' as outbound_settings_url %}{% endif %}
 {% if workspace_view.mail_receipts or outbound_settings_url %}
   <div class="page-heading page-heading--actions">
-    {% if workspace_view.mail_receipts %}<a class="button-link" href="{% url 'mail_receipts' %}">Zum Mail-Eingang</a>{% endif %}
-    {% if outbound_settings_url %}<a class="button-link" href="{{ outbound_settings_url }}">Versandkonto einrichten</a>{% endif %}
+    {% if workspace_view.mail_receipts %}<a class="button-link button-link--compact" href="{% url 'mail_receipts' %}">Zum Mail-Eingang</a>{% endif %}
+    {% if outbound_settings_url %}<a class="button-link button-link--compact" href="{{ outbound_settings_url }}">Versandkonto einrichten</a>{% endif %}
   </div>
 {% endif %}
 <div class="mailbox-inputs">

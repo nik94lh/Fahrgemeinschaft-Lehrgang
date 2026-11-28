@@ -65,7 +65,7 @@
                 {% if not has_recognized_data %}
                     <p>Keine Angaben für diesen Import gespeichert. Suche die Originalnachricht im Postfach anhand des Abrufzeitpunkts.</p>
                 {% endif %}
-                {% if receipt_id and workspace_view.mail_receipts %}<p class="detail-note"><a href="{% url 'mail_receipt' receipt_id %}">Mail-Eingang ansehen →</a></p>{% endif %}
+                {% if receipt_id and workspace_view.mail_receipts %}<p class="detail-note"><a class="button-link button-link--compact" href="{% url 'mail_receipt' receipt_id %}">Mail-Eingang ansehen</a></p>{% endif %}
             </section>
 
             {% if workspace_view.bookings %}
@@ -84,7 +84,7 @@
                         <div><dt>Ende</dt><dd>{{ comparison_seat.session.ends_at|date:"d.m.Y H:i" }}</dd></div>
                     </dl>
                     {% if address_conflict and comparison_seat.participant_id %}
-                        <p class="detail-note"><a href="{% url 'booking_participant' comparison_seat.pk %}">Teilnehmerprofil ansehen →</a></p>
+                        <p class="detail-note"><a class="button-link button-link--compact" href="{% url 'booking_participant' comparison_seat.pk %}">Teilnehmerprofil ansehen</a></p>
                     {% endif %}
                     {% if actions and event.seat_id and comparison_seat.status == "confirmed" %}
                         <p class="quiet review-info">Eine bestätigte Buchung kann nach Abschluss aller zugeordneten Klärungsfälle wieder für Fahrgemeinschaften berücksichtigt werden.</p>

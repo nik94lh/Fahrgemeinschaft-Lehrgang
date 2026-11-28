@@ -35,3 +35,17 @@ class AccountSessionRevision(models.Model):
 
     class Meta:
         default_permissions = ()
+
+
+class LegalNoticeSettings(models.Model):
+    """Private draft and independently published public legal texts."""
+
+    draft_impressum = models.TextField(blank=True)
+    draft_datenschutz = models.TextField(blank=True)
+    draft_saved_at = models.DateTimeField(null=True, editable=False)
+    published_impressum = models.TextField(blank=True)
+    published_datenschutz = models.TextField(blank=True)
+    published_at = models.DateTimeField(null=True, editable=False)
+
+    class Meta:
+        default_permissions = ()

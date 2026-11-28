@@ -2,27 +2,38 @@
 {% block main_layout %} class="workspace-main-wide"{% endblock %}
 {% block title %}Einstellungen{% endblock %}
 {% block page_styles %}
-    .ride-settings-panel { max-width: 32rem; }
+    .workspace-settings-top { max-inline-size: 72rem; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-block-end: 1rem; }
+    .workspace-settings-top > .panel { flex: 1 1 22rem; min-inline-size: 0; }
+    .workspace-settings-top > .panel:only-child { max-inline-size: 32rem; }
     .ride-settings-panel .helptext { display: block; margin-block-start: .45rem; color: var(--muted); }
     .ride-settings-panel button { width: auto; margin-block-end: 0; }
-    .ride-settings-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-block-start: 1rem; }
+    .settings-mail-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; }
+    {% include "workspace/legal_settings.css" %}
 {% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Einstellungen</h1>
     {% if saved %}<p class="notice" role="status">Der Vermittlungsvorlauf wurde gespeichert.</p>{% endif %}
-    <section class="panel ride-settings-panel" aria-labelledby="ride-settings-title">
-        <h2 id="ride-settings-title">Fahrgemeinschaften</h2>
-        <form method="post" action="{% url 'workspace_settings' %}">
-            {% csrf_token %}
-            {{ form.as_p }}
-            <button type="submit">Speichern</button>
-        </form>
-    </section>
-    {% if workspace_admin and workspace_secure %}
-        <nav class="ride-settings-links" aria-label="Weitere Einstellungen">
-            <a href="{% url 'outbound_settings' %}">Versandkonto einrichten</a>
-            <a href="{% url 'legal_draft' %}">Impressum-Entwurf</a>
-        </nav>
+    <div class="workspace-settings-top">
+        <section class="panel ride-settings-panel" aria-labelledby="ride-settings-title">
+            <h2 id="ride-settings-title">Fahrgemeinschaften</h2>
+            <form method="post" action="{% url 'workspace_settings' %}">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button type="submit">Speichern</button>
+            </form>
+        </section>
+        {% if workspace_admin and workspace_secure %}
+            <section class="panel" aria-labelledby="mail-settings-title">
+                <h2 id="mail-settings-title">Postfach</h2>
+                <div class="settings-mail-actions">
+                    <a class="button-link" href="{% url 'mailbox' %}">Postfach öffnen</a>
+                    <a class="button-link" href="{% url 'outbound_settings' %}">Versandkonto einrichten</a>
+                </div>
+            </section>
+        {% endif %}
+    </div>
+    {% if workspace_admin and workspace_secure and legal_form %}
+        {% include "workspace/legal_settings_panel.html" %}
     {% endif %}
 {% endblock %}
