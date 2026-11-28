@@ -7,13 +7,21 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.access import is_workspace_admin
+from bookings.models import RideMailDelivery
 
 from .models import OutboundMailConfiguration
-from .outbound import outbound_enabled
+from .outbound import SMTPDeliveryError, outbound_enabled, outbound_probe_available, probe_outbound_connection
 from .outbound_forms import OUTBOUND_FIELDS, OutboundMailForm
+
+
+def _require_outbound_admin(request):
+    if not settings.HTTPS or not request.is_secure():
+        raise Http404
+    if not is_workspace_admin(request.user):
+        raise PermissionDenied
 
 
 @sensitive_post_parameters("password")
@@ -22,10 +30,7 @@ from .outbound_forms import OUTBOUND_FIELDS, OutboundMailForm
 @require_http_methods(["GET", "HEAD", "POST"])
 @csrf_protect
 def outbound_settings(request):
-    if not settings.HTTPS or not request.is_secure():
-        raise Http404
-    if not is_workspace_admin(request.user):
-        raise PermissionDenied
+    _require_outbound_admin(request)
 
     records = OutboundMailConfiguration.objects.filter(pk=1)
     if request.method == "POST":
@@ -42,6 +47,9 @@ def outbound_settings(request):
         record = records.first()
         form = OutboundMailForm(configuration=record)
 
+    probe_result = None
+    if request.method == "GET" and request.GET.get("verbindung") in {"ok", "fehlgeschlagen"}:
+        probe_result = request.session.pop("outbound_probe_result", None)
     return render(request, "mailimport/outbound_settings.html", {
         "section": "mailbox",
         "form": form,
@@ -49,4 +57,26 @@ def outbound_settings(request):
         "smtp_server_allowed": getattr(settings, "BMS_SMTP_ENABLED", False),
         "smtp_enabled": outbound_enabled(),
         "smtp_opted_in": bool(record and record.enabled),
+        "probe_available": outbound_probe_available(),
+        "probe_result": probe_result,
+        "pending_ride_mail_count": RideMailDelivery.objects.filter(
+            status=RideMailDelivery.Status.PENDING, notice__participation__case__is_test=False,
+        ).count(),
     }, status=400 if form.is_bound else 200)
+
+
+@never_cache
+@require_POST
+@csrf_protect
+def outbound_probe(request):
+    _require_outbound_admin(request)
+    result = "fehlgeschlagen"
+    if outbound_probe_available():
+        try:
+            probe_outbound_connection()
+        except SMTPDeliveryError:
+            pass
+        else:
+            result = "ok"
+    request.session["outbound_probe_result"] = result
+    return redirect(reverse("outbound_settings", query={"verbindung": result}))

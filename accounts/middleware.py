@@ -18,7 +18,7 @@ RIDE_PORTAL_ROUTES = frozenset({"ride_portal", "ride_portal_reply", "ride_portal
 ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout"})
 ADMIN_ROUTES = frozenset({
     "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role", "ride_automation",
-    "outbound_settings",
+    "outbound_settings", "outbound_probe",
 })
 VIEW_ROUTES = {
     "overview": "overview",

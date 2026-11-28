@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.25.2
+
+- Administratoren können unter **Postfach → Versandkonto einrichten** die SMTP-Verbindung und Anmeldung schon vor der Versandfreigabe prüfen. Die Seite zeigt, wie viele reguläre Fahrgemeinschaftsmails bereits vorgemerkt sind.
+
 ## 0.25.1
 
 - Auf Fahrgemeinschaftskacheln bleibt der manuelle Abfragestart bei ausgeschalteter Automatik sichtbar. Falls der E-Mail-Versand gesperrt ist oder das Teilnahmeportal fehlt, zeigt die Kachel den Grund direkt an der Schaltfläche.

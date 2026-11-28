@@ -58,7 +58,11 @@ BMS ordnet eine erneut gelesene Mail anhand von Importpostfach, IMAP-Ordnergener
 
 ## Teilnahme-E-Mails per SMTP
 
-Der Versand ist standardmäßig aus. Nach Freigabe setzt der Serverbetreiber `BMS_SMTP_ENABLED=1` und startet die Dienste mit der neuen Konfiguration. Ein Administrator richtet unter **Postfach → Versandkonto einrichten** den SMTP-Server, Port, die TLS-Verbindungsart und die vom Anbieter freigegebene Absenderadresse ein. Als Zugang kann er Eingang A, Eingang B oder ein separates SMTP-Konto auswählen. Wenn ein bereits gespeicherter IMAP-Zugang für SMTP verwendet wird und die Servernamen unterschiedlich sind, muss der SMTP-Hostname zuvor in `BMS_SMTP_LINKED_HOSTS` als genau passender Name freigegeben werden. Mehrere zulässige Namen werden durch Kommas getrennt.
+Der Versand ist standardmäßig aus. Ein Administrator richtet unter **Postfach → Versandkonto einrichten** den SMTP-Server, Port, die TLS-Verbindungsart und die vom Anbieter freigegebene Absenderadresse ein. Als Zugang kann er Eingang A, Eingang B oder ein separates SMTP-Konto auswählen. Wenn ein bereits gespeicherter IMAP-Zugang für SMTP verwendet wird und die Servernamen unterschiedlich sind, muss der SMTP-Hostname zuvor in `BMS_SMTP_LINKED_HOSTS` als genau passender Name freigegeben werden. Mehrere zulässige Namen werden durch Kommas getrennt.
+
+Speichere das Konto zunächst bei ausgeschaltetem Versand und wähle **Verbindung prüfen**. Die Prüfung endet nach der SMTP-Anmeldung. Unter **Vorgemerkte Fahrgemeinschaftsmails** steht, wie viele Aufträge nach der Freigabe verarbeitet werden können. Für einen Einzelversuch sollte diese Zahl vor der Freigabe null sein.
+
+Nach Freigabe setzt der Serverbetreiber `BMS_SMTP_ENABLED=1` und startet die Dienste mit der neuen Konfiguration. Anschließend aktiviert ein Administrator den Versand im gespeicherten Konto.
 
 Bei ausgeschalteter **Automatik** können Bearbeitungsberechtigte über **Abfrage starten** auf der passenden Fahrgemeinschaftskachel die Einladungen vormerken. Für automatische Abfragen regulärer Buchungen muss zusätzlich **Automatische Teilnahmeabfragen für echte Buchungen erlauben** in den SMTP-Einstellungen gesetzt sein. Abfragen für Testbuchungen und Simulationen erzeugen weiterhin lokale Vorschauen.
 
