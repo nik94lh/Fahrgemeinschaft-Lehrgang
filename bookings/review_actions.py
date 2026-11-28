@@ -21,6 +21,7 @@ from mailimport.email_address import normalize_contact_email
 
 from .booking_search import booking_id_query, positive_integer
 from .models import BookingHistory, BookingStatus, CourseSeat, EmailEvent, ImportLock, Participant, School
+from .visibility import visible_events, visible_participants, visible_seats
 from .services import ACTIVE_STATUSES, CANCELLATION_EVENTS, _cancellation_snapshot, _normalized_name, _uses_other_booking_mode
 
 
@@ -126,7 +127,7 @@ class ReviewForm(forms.Form):
         self.fields["action"].choices = [(key, details[0]) for key, details in actions.items()]
         self.fields["seat"].queryset = _seats().filter(pk__in=seat_ids)
         if event.kind == EmailEvent.Kind.REASSIGNMENT:
-            participants = Participant.objects.order_by("name", "pk")
+            participants = visible_participants().order_by("name", "pk")
             self.fields["previous_participant"].queryset = participants
             self.fields["replacement"].queryset = participants
         else:
@@ -160,7 +161,7 @@ def _actions(event, can_keep_address, can_apply_cancellation):
 
 
 def _seats():
-    return CourseSeat.objects.filter(is_test=False).select_related("participant", "session__course").order_by(
+    return visible_seats().filter(is_test=False).select_related("participant", "session__course").order_by(
         "-session__starts_at", "pk",
     )
 
@@ -392,13 +393,13 @@ def _current_cancellation_snapshot(event, seat):
 @require_http_methods(["GET", "HEAD", "POST"])
 @csrf_protect
 def review_detail(request, event_id):
-    cases = EmailEvent.objects.filter(state__in=[
+    cases = visible_events().filter(state__in=[
         EmailEvent.State.NEEDS_REVIEW, EmailEvent.State.REVIEWED, EmailEvent.State.DISMISSED,
     ])
     if request.method == "POST":
         with transaction.atomic():
             ImportLock.objects.select_for_update().get_or_create(pk=1)
-            event = get_object_or_404(cases.select_for_update(), pk=event_id)
+            event = get_object_or_404(cases.select_for_update(of=("self",)), pk=event_id)
             context = _context(request, event)
             if event.state != EmailEvent.State.NEEDS_REVIEW:
                 return render(request, "workspace/review_detail.html", context, status=409)
@@ -420,7 +421,7 @@ def _apply_decision(form, event):
     else:
         fixed_seat = action in (ReviewForm.KEEP_ADDRESS, ReviewForm.APPLY_CANCELLATION)
         seat_id = event.seat_id if fixed_seat else data["seat"].pk
-        seat = CourseSeat.objects.select_for_update().filter(pk=seat_id, is_test=False).first()
+        seat = visible_seats().select_for_update(of=("self",)).filter(pk=seat_id, is_test=False).first()
         if seat is None:
             field = None if fixed_seat else "seat"
             form.add_error(field, "Der Lehrgangsplatz ist nicht mehr vorhanden.")

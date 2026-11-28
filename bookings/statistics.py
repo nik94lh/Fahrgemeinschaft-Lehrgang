@@ -14,7 +14,9 @@ from django.views.decorators.http import require_safe
 from accounts.access import can_view
 from mailimport.models import MailReceipt
 
-from .models import BookingStatus, CourseSession, EmailEvent, RideCase, School
+from .models import BookingStatus, EmailEvent, RideCase, School
+from .rides_matching import ride_scope
+from .visibility import visible_event_condition, visible_events, visible_seat_condition, visible_sessions
 
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -39,20 +41,21 @@ def _midnight(day):
 def _session_counts():
     return {
         "sessions": Count("pk", distinct=True),
-        "bookings": Count("seats"),
+        "bookings": Count("seats", filter=visible_seat_condition("seats__")),
         "online_sessions": Count("pk", filter=ONLINE, distinct=True),
     }
 
 
 def _booking_metrics(sessions):
-    assigned = Q(seats__participant__isnull=False) & ~Q(seats__status=BookingStatus.CANCELLED)
+    visible = visible_seat_condition("seats__")
+    assigned = visible & Q(seats__participant__isnull=False) & ~Q(seats__status=BookingStatus.CANCELLED)
     metrics = sessions.aggregate(
         courses=Count("course_id", distinct=True),
         people=Count("seats__participant_id", filter=assigned, distinct=True),
         people_with_email=Count("seats__participant_id", filter=assigned & ~Q(seats__participant__email=""), distinct=True),
         brigades=Count("seats__participant__home_brigade_id", filter=assigned, distinct=True),
         **_session_counts(),
-        **{status: Count("seats", filter=Q(seats__status=status)) for status in BookingStatus.values},
+        **{status: Count("seats", filter=visible & Q(seats__status=status)) for status in BookingStatus.values},
     )
     statuses = [
         {"status": status, "label": label, "count": metrics.pop(status)}
@@ -82,7 +85,7 @@ def _course_breakdown(sessions):
 
 def _year_trend(sessions, year):
     grouped = sessions.values(month_number=ExtractMonth("starts_at", tzinfo=BERLIN)).annotate(
-        sessions=Count("pk", distinct=True), bookings=Count("seats"),
+        sessions=Count("pk", distinct=True), bookings=Count("seats", filter=visible_seat_condition("seats__")),
     ).order_by("month_number")
     by_month = {row["month_number"]: (row["sessions"], row["bookings"]) for row in grouped}
     trend = []
@@ -96,6 +99,7 @@ def _ride_counts(start, stop, school, now):
     if school == School.ONLINE:
         return {"total": 0, "active": 0, "closed": 0}
     cases = RideCase.objects.filter(
+        ride_scope(),
         direction=RideCase.ROUND_TRIP, removed_at__isnull=True, travel_date__gte=start, travel_date__lt=stop,
     )
     if school:
@@ -109,7 +113,9 @@ def _ride_counts(start, stop, school, now):
 
 
 def _mail_counts(start, stop):
-    counts = MailReceipt.objects.filter(observed_at__gte=start, observed_at__lt=stop).aggregate(
+    counts = MailReceipt.objects.filter(
+        visible_event_condition("event__"), observed_at__gte=start, observed_at__lt=stop,
+    ).aggregate(
         total=Count("pk"),
         **{outcome: Count("pk", filter=Q(outcome=outcome)) for outcome in MailReceipt.Outcome.values},
     )
@@ -123,7 +129,7 @@ def _mail_counts(start, stop):
 
 
 def _review_reasons(start, stop):
-    rows = EmailEvent.objects.filter(
+    rows = visible_events().filter(
         imported_at__gte=start, imported_at__lt=stop, state=EmailEvent.State.NEEDS_REVIEW,
     ).values("review_reason").annotate(count=Count("pk")).order_by("-count", "review_reason")
     labels = dict(EmailEvent.ReviewReason.choices)
@@ -151,7 +157,7 @@ def statistics(request):
         stop = date(year, month + 1, 1) if month < 12 else year_stop
     starts_at, stops_at = _midnight(start), _midnight(stop)
 
-    year_sessions = CourseSession.objects.filter(
+    year_sessions = visible_sessions().filter(
         starts_at__gte=_midnight(year_start), starts_at__lt=_midnight(year_stop), school__in=School.values,
     )
     if school == School.ONLINE:

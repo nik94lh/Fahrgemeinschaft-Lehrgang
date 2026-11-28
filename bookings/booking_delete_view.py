@@ -11,7 +11,7 @@ from django.views.decorators.http import require_http_methods
 
 from .booking_deletion import BookingDeletionResult, delete_booking, deletion_token
 from .booking_search import booking_list_navigation
-from .models import CourseSeat
+from .visibility import visible_seats
 
 
 BOOKING_DELETED_SESSION_KEY = "booking_deleted_id"
@@ -44,7 +44,7 @@ def _fresh_form(seat):
 @require_http_methods(["GET", "HEAD", "POST"])
 @csrf_protect
 def booking_delete(request, seat_id):
-    seats = CourseSeat.objects.select_related("participant", "session__course")
+    seats = visible_seats().select_related("participant", "session__course")
     seat = get_object_or_404(seats, pk=seat_id)
     bookings_url, detail_params = booking_list_navigation(request.GET)
     status, error = 200, ""

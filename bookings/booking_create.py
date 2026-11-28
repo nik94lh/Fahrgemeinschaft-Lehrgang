@@ -16,6 +16,7 @@ from mailimport.participant_settings import get_functional_addresses
 from .models import BookingHistory, BookingStatus, Course, CourseSeat, CourseSession, EmailEvent, Participant, School
 from .rides_matching import sync_ride_cases
 from .services import _IdentityConflict, _lock_import, _normalized_name, _participant_with_email
+from .visibility import production_mode
 
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -65,8 +66,18 @@ class BookingCreateForm(BookingDetailsForm):
         help_text="Verwende für eine Testbuchung eine Beispieladresse mit der Endung .invalid.",
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if production_mode():
+            self.fields.pop("is_test")
+
     def clean(self):
         data = super().clean()
+        if "is_test" not in self.fields:
+            widget = self.base_fields["is_test"].widget
+            if widget.value_from_datadict(self.data, self.files, self.add_prefix("is_test")):
+                raise forms.ValidationError("Im Produktionsbetrieb können nur reguläre Buchungen angelegt werden.")
+            data["is_test"] = False
         self.validate_test_address(data.get("is_test"))
         return data
 

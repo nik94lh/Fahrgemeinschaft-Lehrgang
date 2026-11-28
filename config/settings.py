@@ -9,11 +9,16 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = os.environ.get("BMS_DEBUG") == "1"
 HTTPS = os.environ.get("BMS_HTTPS") == "1"
+BMS_PRODUCTION = os.environ.get("BMS_PRODUCTION") == "1"
+BMS_LEGAL_NOTICE_JSON = os.environ.get("BMS_LEGAL_NOTICE_JSON", "")
 BMS_SMTP_ENABLED = os.environ.get("BMS_SMTP_ENABLED") == "1"
+BMS_SMTP_PILOT_RECIPIENTS = os.environ.get("BMS_SMTP_PILOT_RECIPIENTS", "")
 BMS_SMTP_LINKED_HOSTS = tuple(
     host.strip().lower().rstrip(".") for host in os.environ.get("BMS_SMTP_LINKED_HOSTS", "").split(",") if host.strip()
 )
 SECRET_KEY = os.environ.get("BMS_SECRET_KEY", "")
+if BMS_PRODUCTION and not HTTPS:
+    raise ImproperlyConfigured("Production mode requires HTTPS.")
 if HTTPS and (DEBUG or len(SECRET_KEY) < 50 or SECRET_KEY.startswith("local-")):
     raise ImproperlyConfigured("HTTPS requires debug off and a non-default secret of at least 50 characters.")
 if not SECRET_KEY:
@@ -40,6 +45,7 @@ TEMPLATES = [
             "django.template.context_processors.request",
             "accounts.access.workspace_permissions",
             "bookings.ride_inquiry_views.ride_automation_header",
+            "config.legal_pages.legal_links",
             "config.version.version_context",
         ]},
     },

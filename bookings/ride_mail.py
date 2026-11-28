@@ -35,6 +35,9 @@ def queue_ride_notices(notices):
 def can_resend_ride_notice(notice, *, now=None):
     if not outbound.outbound_enabled():
         return False
+    pilot = outbound.pilot_ride_recipients()
+    if pilot is not None and notice.participation.email not in pilot:
+        return False
     latest = next(iter(notice.deliveries.all()), None)
     return (
         (latest is None or latest.status not in ACTIVE_DELIVERIES)
@@ -58,6 +61,12 @@ def _claim_delivery(delivery_id):
     )
 
 
+def _release_claim(delivery):
+    delivery.status = Status.PENDING
+    delivery.claimed_at = None
+    delivery.save(update_fields=["status", "claimed_at"])
+
+
 @sensitive_variables("payload")
 @transaction.atomic
 def _send_claimed_delivery(delivery_id):
@@ -65,9 +74,7 @@ def _send_claimed_delivery(delivery_id):
     if delivery is None:
         return False
     if not outbound.outbound_enabled():
-        delivery.status = Status.PENDING
-        delivery.claimed_at = None
-        delivery.save(update_fields=["status", "claimed_at"])
+        _release_claim(delivery)
         return False
 
     payload = ride_mail_payload(delivery.notice, now=timezone.now())
@@ -81,6 +88,9 @@ def _send_claimed_delivery(delivery_id):
             )
         except outbound.SMTPDeliveryUncertain:
             delivery.status = Status.UNCERTAIN
+        except outbound.SMTPPilotRecipientBlocked:
+            _release_claim(delivery)
+            return False
         except outbound.SMTPDeliveryError:
             delivery.status = Status.FAILED
         else:
@@ -98,7 +108,9 @@ def deliver_ride_mail(*, limit=25):
     RideMailDelivery.objects.filter(status=Status.SENDING, claimed_at__lte=now - CLAIM_TIMEOUT).update(
         status=Status.UNCERTAIN, finished_at=now,
     )
-    pending_ids = list(RideMailDelivery.objects.filter(status=Status.PENDING).order_by("pk").values_list(
-        "pk", flat=True,
-    )[:limit])
+    pending = RideMailDelivery.objects.filter(status=Status.PENDING)
+    pilot = outbound.pilot_ride_recipients()
+    if pilot is not None:
+        pending = pending.filter(notice__participation__email__in=pilot)
+    pending_ids = list(pending.order_by("pk").values_list("pk", flat=True)[:limit])
     return sum(_send_claimed_delivery(pk) for pk in pending_ids if _claim_delivery(pk))

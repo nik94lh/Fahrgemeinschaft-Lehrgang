@@ -10,17 +10,17 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .booking_search import positive_integer
 from .models import RideCase
-from .ride_history import HISTORY_MODES
-from .rides_matching import remove_ride_case, restore_ride_case, set_ride_confirmed
+from .ride_history import ride_history_modes
+from .rides_matching import remove_ride_case, restore_ride_case, ride_scope, set_ride_confirmed
 
 
 def _round_trip(case_id):
-    return get_object_or_404(RideCase, pk=case_id, direction=RideCase.ROUND_TRIP)
+    return get_object_or_404(RideCase, ride_scope(), pk=case_id, direction=RideCase.ROUND_TRIP)
 
 
 def _origin(params):
     mode = params.get("verlauf")
-    if mode not in HISTORY_MODES:
+    if mode not in ride_history_modes():
         return {}
     origin = {"verlauf": mode}
     page = positive_integer(params.get("page"))

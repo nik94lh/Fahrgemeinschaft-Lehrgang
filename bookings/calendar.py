@@ -13,7 +13,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
-from .models import BookingStatus, CourseSession, School
+from .models import BookingStatus, School
+from .visibility import visible_seat_condition, visible_sessions
 
 
 DAY = timedelta(days=1)
@@ -224,7 +225,7 @@ def _timeline_rows(sessions, period, starts, ends):
 
 
 def _overlapping_sessions(starts, ends, school):
-    sessions = CourseSession.objects.filter(
+    sessions = visible_sessions().filter(
         starts_at__lt=ends, ends_at__gt=starts, school__in=School.values,
     )
     if school == School.ONLINE:
@@ -235,7 +236,8 @@ def _overlapping_sessions(starts, ends, school):
 def _calendar_sessions(sessions):
     return sessions.annotate(
         participant_count=Count(
-            "seats__participant_id", filter=~Q(seats__status=BookingStatus.CANCELLED), distinct=True,
+            "seats__participant_id",
+            filter=visible_seat_condition("seats__") & ~Q(seats__status=BookingStatus.CANCELLED), distinct=True,
         ),
     ).filter(participant_count__gt=0)
 
@@ -260,9 +262,9 @@ def calendar(request):
     if period.view == "year":
         sessions = list(sessions.only("starts_at", "ends_at").order_by("starts_at", "pk"))
     else:
-        sessions = list(sessions.select_related("course").annotate(seat_count=Count("seats")).order_by(
-            "starts_at", "course__name", "pk",
-        ))
+        sessions = list(sessions.select_related("course").annotate(
+            seat_count=Count("seats", filter=visible_seat_condition("seats__")),
+        ).order_by("starts_at", "course__name", "pk"))
 
     month_anchor = period.start
     week_anchor = period.start
@@ -334,12 +336,12 @@ def calendar(request):
 @never_cache
 @require_safe
 def calendar_detail(request, session_id):
-    session = get_object_or_404(CourseSession.objects.select_related("course"), pk=session_id)
+    session = get_object_or_404(visible_sessions().select_related("course"), pk=session_id)
     period = _selected_period(request.GET, timezone.localdate())
     back_query = _query_string(period.view, period.start, _selected_school(request.GET))
     return render(request, "workspace/calendar_detail.html", {
         "section": "calendar",
         "session": session,
-        "seats": session.seats.select_related("participant").order_by("participant__name", "pk"),
+        "seats": session.seats.filter(visible_seat_condition()).select_related("participant").order_by("participant__name", "pk"),
         "back_href": f"{reverse('calendar')}?{back_query}",
     })

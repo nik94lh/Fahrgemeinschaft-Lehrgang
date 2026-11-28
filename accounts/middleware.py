@@ -15,10 +15,15 @@ PUBLIC_ROUTES = frozenset({
     "health", "live_script", "workspace_chrome_script", "favicon", "login",
 })
 RIDE_PORTAL_ROUTES = frozenset({"ride_portal", "ride_portal_reply", "ride_portal_script"})
+PUBLIC_LEGAL_ROUTES = frozenset({"legal_notice", "privacy_notice"})
+TEST_ONLY_ROUTES = frozenset({
+    "manual_import", "sample_eml", "ride_inquiry_start", "ride_simulation", "ride_simulation_open",
+    "ride_simulation_response", "ride_simulation_script",
+})
 ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout"})
 ADMIN_ROUTES = frozenset({
     "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role", "ride_automation",
-    "outbound_settings",
+    "outbound_settings", "outbound_probe", "legal_draft",
 })
 VIEW_ROUTES = {
     "overview": "overview",
@@ -99,13 +104,15 @@ class WorkspaceAccessMiddleware:
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         route = request.resolver_match.view_name
+        if settings.BMS_PRODUCTION and route in TEST_ONLY_ROUTES:
+            raise Http404
         if is_ride_portal_host(request):
-            if settings.HTTPS and request.is_secure() and route in RIDE_PORTAL_ROUTES:
+            if settings.HTTPS and request.is_secure() and route in (RIDE_PORTAL_ROUTES | PUBLIC_LEGAL_ROUTES):
                 return None
             raise Http404
         if route in RIDE_PORTAL_ROUTES:
             raise Http404
-        if route in PUBLIC_ROUTES and route != "login":
+        if route in PUBLIC_LEGAL_ROUTES or (route in PUBLIC_ROUTES and route != "login"):
             return None
         if is_active_user(request.user) and not session_revision_is_current(request, request.user):
             logout(request)

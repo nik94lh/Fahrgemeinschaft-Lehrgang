@@ -26,8 +26,9 @@ from .models import (
 )
 from .ride_codes import code_digest, compact_code_v1, display_code, legacy_code, normalize_code
 from .ride_segments import ride_segments
-from .rides_matching import BERLIN
+from .rides_matching import BERLIN, ride_scope
 from .services import _lock_import
+from .visibility import visible_seat_condition
 
 
 CONTACT_CHANNELS = (("email", "E-Mail"), ("whatsapp", "WhatsApp"), ("call", "Anruf"))
@@ -35,6 +36,10 @@ _CHANNEL_LABELS = dict(CONTACT_CHANNELS)
 _PHONE_CHANNELS = {"whatsapp", "call"}
 _TEST_PHONE = re.compile(r"000(?:[ -]?[0-9]){3,12}")
 _PHONE = re.compile(r"\+?[0-9][0-9 ()/.-]*[0-9]")
+
+
+class RideInquiryPilotRestricted(ValueError):
+    """The participant group is outside the pilot recipient list."""
 
 
 def portal_enabled():
@@ -60,6 +65,8 @@ def _matching_ride_period(seat, case, *, allow_legacy=False):
     if seat.is_test != case.is_test or seat.status != BookingStatus.CONFIRMED or seat.participant is None:
         return None
     session = seat.session
+    if settings.BMS_PRODUCTION and session.is_test:
+        return None
     email = normalize_contact_email(seat.participant.email)
     if not email or _test_email(email) != case.is_test or session.is_online or session.school != case.school:
         return None
@@ -84,6 +91,7 @@ def _open_ride_case(case):
     return (
         case.removed_at is None and case.direction == RideCase.ROUND_TRIP
         and case.status != RideCase.Status.CLOSED
+        and not (settings.BMS_PRODUCTION and case.is_test)
     )
 
 
@@ -99,10 +107,21 @@ def with_case_membership(queryset):
     return queryset.annotate(is_case_member=Exists(seat_links), invitation_issued=Exists(issued_invitations))
 
 
+def visible_ride_participation_condition(prefix="") -> Q:
+    if not settings.BMS_PRODUCTION:
+        return Q()
+    # A retained regular invitation can outlive a deleted booking.
+    visible_booking = visible_seat_condition(f"{prefix}seat__") | Q(**{f"{prefix}seat__isnull": True})
+    return visible_booking & ~Q(**{f"{prefix}session__is_test": True})
+
+
 def _entries():
-    return with_case_membership(RideParticipation.objects.select_related(
+    entries = RideParticipation.objects.filter(visible_ride_participation_condition()).select_related(
         "case", "participant", "seat__participant", "seat__session__course",
-    ))
+    )
+    if settings.BMS_PRODUCTION:
+        entries = entries.filter(case__is_test=False)
+    return with_case_membership(entries)
 
 
 def _accessible_ride_period(entry, now, *, functional_addresses=None):
@@ -166,7 +185,7 @@ def uninvited_participants():
         case_id=OuterRef("ridecase_id"), participant_id=OuterRef("courseseat__participant_id"),
     )
     return Exists(RideCase.seats.through.objects.filter(
-        ridecase_id=OuterRef("pk"), courseseat__participant_id__isnull=False,
+        visible_seat_condition("courseseat__"), ridecase_id=OuterRef("pk"), courseseat__participant_id__isnull=False,
     ).filter(~Exists(invitations)))
 
 
@@ -186,7 +205,7 @@ def start_ride_inquiry(case_id, *, automatic=False, now=None):
         raise ValueError("Der Zugang zum Teilnahmeportal ist noch nicht eingerichtet.")
     _lock_import()
     now = now or timezone.now()
-    case = RideCase.objects.select_for_update().filter(pk=case_id).first()
+    case = RideCase.objects.select_for_update().filter(ride_scope(), pk=case_id).first()
     if case is None or not _open_ride_case(case) or not case.currently_matches or case.earliest <= now:
         raise ValueError("Für diesen Vorschlag ist derzeit keine Abfrage möglich.")
     if not case.is_test and not (outbound.outbound_automation_enabled() if automatic else outbound.outbound_enabled()):
@@ -201,7 +220,7 @@ def start_ride_inquiry(case_id, *, automatic=False, now=None):
             return 0
     seats = {}
     excluded = set() if case.is_test else set(get_functional_addresses())
-    for seat in case.seats.select_related("participant", "session").order_by("pk"):
+    for seat in case.seats.filter(visible_seat_condition()).select_related("participant", "session").order_by("pk"):
         period = _matching_ride_period(seat, case)
         if period is None:
             continue
@@ -209,6 +228,10 @@ def start_ride_inquiry(case_id, *, automatic=False, now=None):
             seats.setdefault(seat.participant_id, (seat, period.ends_at))
     if len(seats) < 2:
         raise ValueError("Die Abfrage braucht mindestens zwei passende persönliche E-Mail-Adressen.")
+    if not case.is_test and (pilot_recipients := outbound.pilot_ride_recipients()) is not None:
+        addresses = {normalize_contact_email(seat.participant.email) for seat, _ in seats.values()}
+        if not addresses <= pilot_recipients:
+            raise RideInquiryPilotRestricted
 
     invited = set(case.participation_requests.values_list("participant_id", flat=True))
     entries = []
@@ -237,13 +260,17 @@ def run_automatic_ride_inquiries(*, now=None):
     ).first()
     if lead_days is None:
         return 0
+    live_automation = outbound.outbound_automation_enabled()
+    if settings.BMS_PRODUCTION and not live_automation:
+        return 0
     now = now or timezone.now()
     cases = RideCase.objects.filter(
+        ride_scope(),
         direction=RideCase.ROUND_TRIP, currently_matches=True, earliest__gt=now,
         travel_date__lte=timezone.localdate(now, timezone=BERLIN) + timedelta(days=lead_days),
         removed_at__isnull=True,
     ).exclude(status=RideCase.Status.CLOSED).filter(uninvited_participants())
-    if not outbound.outbound_automation_enabled():
+    if not live_automation:
         cases = cases.filter(is_test=True)
     started = 0
     for case_id in cases.values_list("pk", flat=True):

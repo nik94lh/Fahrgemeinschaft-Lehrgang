@@ -1,7 +1,10 @@
-"""Version shared by the BMS header and release process."""
+"""Version and operating mode for the BMS workspace."""
 
-BMS_VERSION = "0.25.1"
+from django.conf import settings
+
+
+BMS_VERSION = "0.26.0"
 
 
 def version_context(_request):
-    return {"bms_version": BMS_VERSION}
+    return {"bms_version": BMS_VERSION, "bms_production": settings.BMS_PRODUCTION}

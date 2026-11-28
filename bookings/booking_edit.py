@@ -22,6 +22,7 @@ from .models import BookingHistory, BookingStatus, CourseSeat, EmailEvent, Parti
 from .ride_participation import expire_booking_participation
 from .rides_matching import sync_ride_cases
 from .services import _IdentityConflict, _lock_import, _normalized_name, _participant_with_email
+from .visibility import visible_seats
 
 
 BOOKING_FIELDS = ("status", "external_reference", "confirmation_deadline")
@@ -120,7 +121,7 @@ def _edited_participant(seat, data):
 @transaction.atomic
 def _edit_booking(seat_id, data):
     _lock_import()
-    seat = get_object_or_404(CourseSeat.objects.select_for_update(), pk=seat_id)
+    seat = get_object_or_404(visible_seats().select_for_update(of=("self",)), pk=seat_id)
     if not constant_time_compare(data["snapshot"], _snapshot(seat)):
         return False
     if seat.external_reference and seat.email_events.exists():
@@ -146,7 +147,7 @@ def _edit_booking(seat_id, data):
     if changed.intersection(PARTICIPANT_FIELDS):
         seat.participant = _edited_participant(seat, data)
     if seat.participant and changed.intersection((*SESSION_FIELDS, *PARTICIPANT_FIELDS)):
-        other_seats = seat.session.seats.exclude(pk=seat.pk)
+        other_seats = visible_seats().filter(session=seat.session).exclude(pk=seat.pk)
         if other_seats.filter(participant=seat.participant).exists():
             raise ValidationError({"participant_email": "Für diese Person gibt es bereits eine Buchung zu diesem Termin."})
         name = _normalized_name(data["participant_name"])
@@ -177,7 +178,7 @@ def _edit_booking(seat_id, data):
 @require_http_methods(["GET", "HEAD", "POST"])
 @csrf_protect
 def booking_edit(request, seat_id):
-    seats = CourseSeat.objects.select_related("participant", "session__course")
+    seats = visible_seats().select_related("participant", "session__course")
     seat = get_object_or_404(seats, pk=seat_id)
     _, detail_params = booking_list_navigation(request.GET)
     detail_url = reverse("booking_detail", args=[seat_id], query=detail_params)

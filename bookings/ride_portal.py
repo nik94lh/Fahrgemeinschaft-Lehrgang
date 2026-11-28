@@ -12,6 +12,8 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from accounts.login_throttle import reserve_login_attempt
+
 from .models import RideNotice, RideParticipation
 from .ride_participation import (
     CONTACT_CHANNELS,
@@ -26,6 +28,7 @@ from .ride_participation import (
 PORTAL_GRANT = "ride_participation_grant"
 CODE_ERROR = "Dieser Zugangscode ist ungültig oder abgelaufen."
 SESSION_ERROR = "Dieser Zugang ist nicht mehr gültig. Gib deinen Zugangscode erneut ein."
+THROTTLE_ERROR = "Zu viele Versuche. Warte kurz und gib deinen Zugangscode erneut ein."
 PHONE_CHANNELS = {"whatsapp", "call"}
 
 
@@ -116,7 +119,7 @@ def _latest_contact_note(participation):
     return ""
 
 
-@sensitive_variables("participation", "form", "context")
+@sensitive_variables()
 def _render_portal(request, *, participation=None, form=None, access_error="", status=200):
     context = {"code_form": AccessCodeForm(), "access_error": access_error}
     if participation is not None:
@@ -151,6 +154,11 @@ def ride_portal(request):
             rotate_token(request)
             return redirect("ride_portal")
         request.session.pop(PORTAL_GRANT, None)
+        retry_after = reserve_login_attempt(request, scope="bookings.ride-portal-throttle")
+        if retry_after is not None:
+            response = _render_portal(request, access_error=THROTTLE_ERROR, status=429)
+            response.headers["Retry-After"] = str(retry_after)
+            return response
         form = AccessCodeForm(request.POST)
         if request.POST.get("action", "code") == "code" and form.is_valid():
             code = form.cleaned_data["code"]

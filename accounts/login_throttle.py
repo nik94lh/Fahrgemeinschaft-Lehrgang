@@ -44,12 +44,12 @@ def _clean_expired_buckets(window_start):
         LoginAttemptBucket.objects.filter(pk__in=expired_keys).delete()
 
 
-def login_retry_after(request):
-    """Reserve this login attempt, returning seconds to wait if the bucket is full."""
+def reserve_login_attempt(request, *, scope):
+    """Reserve one attempt for a login surface, or return the retry delay in seconds."""
     now = timezone.now()
     window_start = now.replace(second=0, microsecond=0)
     key = salted_hmac(
-        "accounts.login-throttle", f"{window_start.isoformat()}:{_client_address(request)}", algorithm="sha256",
+        scope, f"{window_start.isoformat()}:{_client_address(request)}", algorithm="sha256",
     ).hexdigest()
     _, created = LoginAttemptBucket.objects.get_or_create(
         pk=key, defaults={"window_start": window_start, "attempts": 1},
@@ -62,3 +62,7 @@ def login_retry_after(request):
 
     _clean_expired_buckets(window_start)
     return None
+
+
+def login_retry_after(request):
+    return reserve_login_attempt(request, scope="accounts.login-throttle")

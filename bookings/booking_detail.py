@@ -16,7 +16,8 @@ from mailimport.models import MailReceipt
 
 from .booking_edit import BOOKING_SAVED_SESSION_KEY
 from .booking_search import booking_list_navigation
-from .models import BookingHistory, CourseSeat, EmailEvent
+from .models import BookingHistory, EmailEvent
+from .visibility import visible_seats
 
 
 @dataclass(frozen=True)
@@ -54,8 +55,8 @@ def _booking_timeline(seat, *, show_receipts):
 @require_safe
 def booking_detail(request, seat_id):
     seat = get_object_or_404(
-        CourseSeat.objects.select_related("participant", "session__course").only(
-            "status", "external_reference", "participant__name", "session__course__name",
+        visible_seats().select_related("participant", "session__course").only(
+            "status", "external_reference", "is_test", "participant__name", "session__course__name",
             "session__school", "session__is_online", "session__starts_at", "session__ends_at",
         ),
         pk=seat_id,

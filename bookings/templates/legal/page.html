@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }} · BMS</title>
+    <style>{% include "ride_portal/style.css" %}{% include "legal/style.css" %}</style>
+</head>
+<body>
+    <header class="portal-header">
+        <div class="portal-width"><div class="portal-brand"><strong>BMS</strong></div></div>
+    </header>
+    <main class="portal-width">
+        <h1>{{ title }}</h1>
+        <div class="portal-panel legal-text">{{ notice_text|linebreaks }}</div>
+    </main>
+    {% include "legal/footer.html" %}
+</body>
+</html>

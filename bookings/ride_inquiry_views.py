@@ -1,5 +1,6 @@
 """Workspace entry points for participation inquiries and mail retries."""
 
+from django.conf import settings
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -13,7 +14,10 @@ from mailimport import outbound
 
 from .models import RideCase, RideConfiguration, RideNotice
 from .ride_mail import queue_ride_resend
-from .ride_participation import portal_enabled, set_ride_automation, start_ride_inquiry
+from .ride_participation import (
+    RideInquiryPilotRestricted, portal_enabled, set_ride_automation, start_ride_inquiry,
+    visible_ride_participation_condition,
+)
 
 
 def get_ride_automation() -> bool:
@@ -53,13 +57,15 @@ def ride_automation(request):
 @require_POST
 @csrf_protect
 def ride_inquiry_start(request, case_id, *, is_test=True):
-    if not inquiry_controls_available(request):
+    if (is_test and settings.BMS_PRODUCTION) or not inquiry_controls_available(request):
         raise Http404
     get_object_or_404(RideCase, pk=case_id, is_test=is_test)
     if not is_test and not outbound.outbound_enabled():
         raise Http404
     try:
         prepared = start_ride_inquiry(case_id, automatic=False)
+    except RideInquiryPilotRestricted:
+        result = "pilot-nicht-moeglich"
     except ValueError:
         result = "nicht-moeglich"
     else:
@@ -73,7 +79,10 @@ def ride_inquiry_start(request, case_id, *, is_test=True):
 def ride_notice_resend(request, case_id, notice_id):
     if not inquiry_controls_available(request):
         raise Http404
-    get_object_or_404(RideNotice, pk=notice_id, participation__case_id=case_id, participation__case__is_test=False)
+    get_object_or_404(
+        RideNotice, visible_ride_participation_condition("participation__"),
+        pk=notice_id, participation__case_id=case_id, participation__case__is_test=False,
+    )
     try:
         queue_ride_resend(notice_id)
     except ValueError:

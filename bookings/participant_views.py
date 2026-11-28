@@ -18,7 +18,7 @@ from mailimport.participant_settings import get_functional_addresses
 
 from .booking_search import booking_list_navigation, positive_integer
 from .contact_replay import _history_matches
-from .models import BookingStatus, CourseSeat, EmailEvent
+from .models import BookingStatus, EmailEvent
 from .services import (
     ACTIVATION_EVENTS,
     ACTIVE_STATUSES,
@@ -27,10 +27,12 @@ from .services import (
     _participant_with_email,
     set_participant_email,
 )
+from .visibility import visible_seats
 
 
 def _profile_bookings(participant_id):
-    others = CourseSeat.objects.filter(participant_id=participant_id).exclude(
+    seats = visible_seats().filter(participant_id=participant_id)
+    others = seats.exclude(
         pk=OuterRef("pk"),
     ).exclude(status=BookingStatus.CANCELLED)
     same_term = Q(
@@ -45,7 +47,7 @@ def _profile_bookings(participant_id):
         session__ends_at__gt=OuterRef("session__starts_at"),
     )
     cancelled = When(status=BookingStatus.CANCELLED, then=Value(False))
-    return CourseSeat.objects.filter(participant_id=participant_id).select_related(
+    return seats.select_related(
         "session__course",
     ).annotate(
         possible_duplicate=Case(cancelled, default=Exists(others.filter(same_term))),
@@ -127,7 +129,7 @@ def _receipt_address(seat, value):
 @csrf_protect
 def booking_participant(request, seat_id):
     seat = get_object_or_404(
-        CourseSeat.objects.select_related("participant", "session__course"),
+        visible_seats().select_related("participant", "session__course"),
         pk=seat_id,
         participant__isnull=False,
     )

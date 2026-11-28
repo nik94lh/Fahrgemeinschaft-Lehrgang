@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q, prefetch_related_objects
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,12 +21,16 @@ from mailimport import outbound
 from mailimport.participant_settings import get_functional_addresses
 
 from .models import RideCase, RideNotice, RideParticipation
-from .ride_history import HISTORY_MODES
+from .ride_history import ride_history_modes
 from .ride_inquiry_views import get_ride_automation, inquiry_controls_available
 from .ride_mail import can_resend_ride_notice
-from .ride_participation import _has_access, _open_ride_case, notice_preview, uninvited_participants, with_case_membership
+from .ride_participation import (
+    _has_access, _open_ride_case, notice_preview, uninvited_participants, visible_ride_participation_condition,
+    with_case_membership,
+)
 from .ride_settings import get_ride_lead_days
-from .rides_matching import BERLIN, set_ride_case_status, sync_ride_cases
+from .rides_matching import BERLIN, ride_scope, set_ride_case_status, sync_ride_cases
+from .visibility import visible_seat_condition
 
 
 RIDE_PHASE_CHOICES = {"ready": "Bereit zur Vermittlung", "standby": "Standby"}
@@ -38,6 +43,7 @@ LIVE_INQUIRY_MESSAGES = {
     "vorbereitet": "Die Einladungen sind für den Versand vorgemerkt.",
     "unveraendert": "Für die passenden Personen gibt es bereits Einladungen.",
     "nicht-moeglich": "Für den Start müssen die Automatik aus, das Versandkonto aktiv und mindestens zwei passende persönliche Adressen vorhanden sein.",
+    "pilot-nicht-moeglich": "Für den Mailtest sind nicht alle Empfänger dieses Vorschlags freigegeben.",
     "erneut-vorgemerkt": "Die Nachricht ist für den erneuten Versand vorgemerkt.",
     "erneut-nicht-moeglich": "Die Nachricht kann derzeit nicht erneut gesendet werden.",
 }
@@ -79,7 +85,7 @@ def _ride_window_end(*, now: datetime, lead_days: int) -> date:
 def ride_phase_filters(*, now: datetime, lead_days: int) -> tuple[Q, dict[str, Q]]:
     """Return shared eligibility and the two phase predicates for the proposal list and dashboard."""
     window_end = _ride_window_end(now=now, lead_days=lead_days)
-    eligible = Q(
+    eligible = ride_scope() & Q(
         direction=RideCase.ROUND_TRIP, currently_matches=True, removed_at__isnull=True, earliest__gt=now,
     ) & ~Q(status=RideCase.Status.CLOSED)
     return eligible, {"ready": Q(travel_date__lte=window_end), "standby": Q(travel_date__gt=window_end)}
@@ -123,7 +129,9 @@ def _inquiry_participations():
     release_notices = RideNotice.objects.filter(
         participation_id=OuterRef("pk"), kind=RideNotice.Kind.CONTACTS,
     )
-    participations = RideParticipation.objects.select_related("participant", "seat__participant", "seat__session")
+    participations = RideParticipation.objects.filter(visible_ride_participation_condition()).select_related(
+        "participant", "seat__participant", "seat__session",
+    )
     return with_case_membership(participations).annotate(
         had_release=Exists(release_notices),
     )
@@ -172,7 +180,7 @@ def rides(request):
     lead_days = get_ride_lead_days() if not archived else None
     active_count = 0
     if archived:
-        cases = RideCase.objects.exclude(direction=RideCase.ROUND_TRIP)
+        cases = RideCase.objects.filter(ride_scope()).exclude(direction=RideCase.ROUND_TRIP)
     else:
         eligible, phases = ride_phase_filters(now=now, lead_days=lead_days)
         cases = RideCase.objects.filter(eligible)
@@ -191,7 +199,9 @@ def rides(request):
         outbound_settings_url = reverse("outbound_settings")
     if manual_inquiries:
         cases = cases.annotate(has_uninvited=uninvited_participants())
-    cases = cases.annotate(participant_count=Count("seats__participant_id", distinct=True)).order_by(
+    cases = cases.annotate(participant_count=Count(
+        "seats__participant_id", filter=visible_seat_condition("seats__"), distinct=True,
+    )).order_by(
         "-currently_matches", "travel_date", "earliest", "pk",
     )
     page_obj = Paginator(cases, 25).get_page(request.GET.get("page"))
@@ -228,6 +238,7 @@ def rides(request):
         "section": "rides",
         "page_obj": page_obj,
         "ride_cards": ride_cards,
+        "ride_simulation_available": not settings.BMS_PRODUCTION,
         "outbound_settings_url": outbound_settings_url,
         "active_count": active_count,
         "status_choices": [choice for choice in RideCase.Status.choices if archived or choice[0] != RideCase.Status.CLOSED],
@@ -289,14 +300,14 @@ def _inquiry_rows(participations, active_ids, *, is_test, now):
 @require_http_methods(["GET", "HEAD", "POST"])
 @csrf_protect
 def ride_detail(request, case_id):
-    case = get_object_or_404(RideCase, pk=case_id)
+    case = get_object_or_404(RideCase, ride_scope(), pk=case_id)
     round_trip = case.direction == RideCase.ROUND_TRIP
     list_filters = _list_filters(request.GET, archived=not round_trip, include_page=True)
     history_mode = request.GET.get("verlauf", "")
     if round_trip and case.removed_at is not None:
         history_mode = "entfernt"
     history_url = ""
-    if round_trip and history_mode in HISTORY_MODES:
+    if round_trip and history_mode in ride_history_modes():
         list_filters = {"verlauf": history_mode} | ({"page": list_filters["page"]} if "page" in list_filters else {})
         history_url = reverse("ride_history", query=list_filters)
     status = 200
@@ -320,7 +331,9 @@ def ride_detail(request, case_id):
     else:
         form = _status_form(case)
 
-    seats = case.seats.select_related("participant", "session__course").order_by("participant__name", "pk")
+    seats = case.seats.filter(visible_seat_condition()).select_related("participant", "session__course").order_by(
+        "participant__name", "pk",
+    )
     show_inquiries = round_trip and inquiry_controls_available(request) and can_edit(request.user, "rides")
     now = timezone.now()
     participations = []
@@ -349,7 +362,7 @@ def ride_detail(request, case_id):
         "inquiry_rows": inquiry_rows,
         "inquiry_summary": _inquiry_summary(participations, active_ids) if participations else None,
         "inquiry_message": inquiry_messages.get(inquiry_result),
-        "inquiry_failed": inquiry_result in {"nicht-moeglich", "erneut-nicht-moeglich"},
+        "inquiry_failed": inquiry_result in {"nicht-moeglich", "pilot-nicht-moeglich", "erneut-nicht-moeglich"},
         "can_confirm_ride": round_trip and case.removed_at is None and case.return_latest <= now,
         "action_failed": request.GET.get("aktion") == "nicht-moeglich",
         "restored": request.GET.get("wiederhergestellt") == "1",

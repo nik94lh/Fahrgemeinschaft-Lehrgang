@@ -31,9 +31,11 @@ from bookings.ride_simulation import (
 from bookings.rides import ride_detail, rides, rides_sync
 from bookings.statistics import statistics
 from mailimport.mailbox_views import mailbox_view
-from mailimport.outbound_views import outbound_settings
+from mailimport.outbound_views import outbound_probe, outbound_settings
 from mailimport.receipt_views import mail_receipt, mail_receipt_recheck, mail_receipts
 from mailimport.views import manual_import, preview, sample_eml
+
+from .legal_pages import legal_draft, legal_notice, privacy_notice
 
 
 @require_safe
@@ -62,6 +64,8 @@ def favicon(request):
 
 
 urlpatterns = [
+    path("impressum/", legal_notice, name="legal_notice"),
+    path("datenschutz/", privacy_notice, name="privacy_notice"),
     path("teilnahme/", ride_portal, name="ride_portal"),
     path("teilnahme/antwort/", ride_portal_reply, name="ride_portal_reply"),
     path("teilnahme/code.js", ride_portal_script, name="ride_portal_script"),
@@ -88,6 +92,7 @@ urlpatterns = [
     path("personen/", people, name="people"),
     path("statistik/", statistics, name="statistics"),
     path("einstellungen/", workspace_settings, name="workspace_settings"),
+    path("einstellungen/impressum-entwurf/", legal_draft, name="legal_draft"),
     path("kalender/", calendar, name="calendar"),
     path("kalender/<int:session_id>/", calendar_detail, name="calendar_detail"),
     path("fahrgemeinschaften/", rides, name="rides"),
@@ -119,6 +124,7 @@ urlpatterns = [
     path("testmail.eml", sample_eml, name="sample_eml"),
     path("postfach/", mailbox_view, name="mailbox"),
     path("postfach/versand/", outbound_settings, name="outbound_settings"),
+    path("postfach/versand/verbindung-pruefen/", outbound_probe, name="outbound_probe"),
     path("mail-eingang/", mail_receipts, name="mail_receipts"),
     path("mail-eingang/<int:receipt_id>/", mail_receipt, name="mail_receipt"),
     path("mail-eingang/<int:receipt_id>/adresse-pruefen/", mail_receipt_recheck, name="mail_receipt_recheck"),

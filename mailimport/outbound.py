@@ -9,7 +9,7 @@ import re
 import smtplib
 import socket
 import ssl
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import format_datetime
@@ -26,6 +26,8 @@ from .models import MailboxConfiguration, OutboundMailConfiguration
 
 
 _TIMEOUT = 10
+_PROBE_TIMEOUT = 4
+_PROBE_ADDRESS_LIMIT = 2
 _MESSAGE_ID = re.compile(r"<[A-Za-z0-9._%+:-]+@[A-Za-z0-9.-]+>")
 _INPUT_SLOTS = {
     OutboundMailConfiguration.SenderSource.INPUT_ONE: 1,
@@ -34,11 +36,15 @@ _INPUT_SLOTS = {
 
 
 class SMTPDeliveryError(RuntimeError):
-    """SMTP could not accept the message; safe to display or store this error."""
+    """An SMTP failure with a message safe to display or store."""
 
 
 class SMTPDeliveryUncertain(SMTPDeliveryError):
     """The connection was lost before the result of sending was known."""
+
+
+class SMTPPilotRecipientBlocked(SMTPDeliveryError):
+    """The recipient is outside the configured pilot allowlist."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +127,13 @@ def _configured_sender(*, automatic=False):
     config = OutboundMailConfiguration.objects.filter(pk=1, enabled=True).first()
     if config is None or (automatic and not config.allow_automatic_inquiries):
         return None
+    return _sender_from_configuration(config)
+
+
+@sensitive_variables()
+def _sender_from_configuration(config):
+    if config is None:
+        return None
     try:
         host = validate_public_hostname(config.host)
         if config.sender_source == OutboundMailConfiguration.SenderSource.SEPARATE:
@@ -149,14 +162,43 @@ def outbound_enabled() -> bool:
 
 
 def outbound_automation_enabled() -> bool:
-    return _configured_sender(automatic=True) is not None
+    return pilot_ride_recipients() is None and _configured_sender(automatic=True) is not None
+
+
+def _ride_recipient(value):
+    address = normalize_contact_email(value)
+    return address if address and not address.rpartition("@")[2].endswith(".invalid") else None
+
+
+@sensitive_variables()
+def pilot_ride_recipients() -> frozenset[str] | None:
+    """A missing list is unrestricted. An invalid list blocks every recipient."""
+    raw = getattr(settings, "BMS_SMTP_PILOT_RECIPIENTS", "").strip()
+    if not raw:
+        return None
+    recipients = set()
+    for value in raw.split(","):
+        address = _ride_recipient(value)
+        if address is None:
+            return frozenset()
+        recipients.add(address)
+    return frozenset(recipients)
+
+
+def _probe_sender():
+    return _sender_from_configuration(OutboundMailConfiguration.objects.filter(pk=1).first())
+
+
+def outbound_probe_available() -> bool:
+    """Check the stored settings without opening a network connection."""
+    return _probe_sender() is not None
 
 
 class _SMTPConnection(smtplib.SMTP):
-    def __init__(self, host, port, *, addresses, tls_context=None):
+    def __init__(self, host, port, *, addresses, tls_context=None, timeout=_TIMEOUT):
         self.addresses = addresses
         self.tls_context = tls_context
-        super().__init__(host, port, timeout=_TIMEOUT)
+        super().__init__(host, port, timeout=timeout)
 
     def _get_socket(self, host, port, timeout):
         # Connect to the validated addresses and keep the configured hostname for TLS.
@@ -181,6 +223,59 @@ class _SMTPConnection(smtplib.SMTP):
         raise OSError("Keine geprüfte Adresse des SMTP-Servers ist erreichbar.")
 
 
+@contextmanager
+def _smtp_session(sender, *, probing=False):
+    try:
+        addresses = resolve_public_host(sender.host, sender.port)
+    except (OSError, ValueError):
+        raise SMTPDeliveryError("Die DNS-Prüfung des öffentlichen SMTP-Hosts ist fehlgeschlagen.") from None
+    try:
+        context = ssl.create_default_context()
+    except (OSError, ValueError):
+        raise SMTPDeliveryError("Die TLS-Prüfung für den SMTP-Server konnte nicht eingerichtet werden.") from None
+
+    options = {}
+    if probing:
+        addresses = addresses[:_PROBE_ADDRESS_LIMIT]
+        options["timeout"] = _PROBE_TIMEOUT
+    implicit_tls = sender.security == OutboundMailConfiguration.Security.TLS
+    try:
+        connection = _SMTPConnection(
+            sender.host, sender.port, addresses=addresses, tls_context=context if implicit_tls else None, **options,
+        )
+    except ssl.SSLError:
+        raise SMTPDeliveryError("Die TLS-Verbindung zum SMTP-Server konnte nicht geprüft werden.") from None
+    except (OSError, ValueError):
+        raise SMTPDeliveryError("Der SMTP-Server konnte nicht erreicht werden.") from None
+
+    try:
+        if not implicit_tls:
+            try:
+                connection.starttls(context=context)
+            except (OSError, ValueError):
+                raise SMTPDeliveryError("Die TLS-Verbindung zum SMTP-Server konnte nicht geprüft werden.") from None
+        try:
+            connection.login(sender.credentials.username, sender.credentials.password)
+        except (OSError, ValueError):
+            raise SMTPDeliveryError("Die SMTP-Anmeldung ist fehlgeschlagen.") from None
+        yield connection
+    finally:
+        with suppress(OSError):
+            connection.quit()
+        with suppress(OSError):
+            connection.close()
+
+
+@sensitive_variables()
+def probe_outbound_connection() -> None:
+    """Check TLS and SMTP authentication without starting a mail transaction."""
+    sender = _probe_sender()
+    if sender is None:
+        raise SMTPDeliveryError("Die gespeicherte Versandkonfiguration ist unvollständig oder nicht nutzbar.")
+    with _smtp_session(sender, probing=True):
+        pass
+
+
 @sensitive_variables()
 def _send_message(connection, message, sender, recipient):
     try:
@@ -201,13 +296,15 @@ def send_ride_mail(*, recipient: str, subject: str, body: str, message_id: str) 
     sender = _configured_sender()
     if sender is None:
         raise SMTPDeliveryError("Der SMTP-Versand ist deaktiviert oder die Zugangsdaten sind nicht verfügbar.")
-    recipient = normalize_contact_email(recipient)
-    if not recipient or recipient.rpartition("@")[2].endswith(".invalid"):
+    recipient = _ride_recipient(recipient)
+    if not recipient:
         raise SMTPDeliveryError("Die Empfängeradresse ist für den SMTP-Versand ungültig.")
+    pilot = pilot_ride_recipients()
+    if pilot is not None and recipient not in pilot:
+        raise SMTPPilotRecipientBlocked("Die Empfängeradresse ist für den Pilotversand nicht freigegeben.")
     if not _MESSAGE_ID.fullmatch(message_id):
         raise SMTPDeliveryError("Die Nachrichtenkennung ist ungültig.")
 
-    connection = None
     try:
         message = EmailMessage()
         message["From"] = sender.sender_address
@@ -217,25 +314,9 @@ def send_ride_mail(*, recipient: str, subject: str, body: str, message_id: str) 
         message["Date"] = format_datetime(timezone.now())
         message.set_content(body)
 
-        addresses = resolve_public_host(sender.host, sender.port)
-        context = ssl.create_default_context()
-        implicit_tls = sender.security == OutboundMailConfiguration.Security.TLS
-        connection = _SMTPConnection(
-            sender.host, sender.port, addresses=addresses, tls_context=context if implicit_tls else None,
-        )
-        if not implicit_tls:
-            connection.starttls(context=context)
-        connection.login(sender.credentials.username, sender.credentials.password)
-        _send_message(connection, message, sender.sender_address, recipient)
-    except smtplib.SMTPAuthenticationError:
-        raise SMTPDeliveryError("Die SMTP-Anmeldung ist fehlgeschlagen.") from None
+        with _smtp_session(sender) as connection:
+            _send_message(connection, message, sender.sender_address, recipient)
     except smtplib.SMTPRecipientsRefused:
         raise SMTPDeliveryError("Der SMTP-Server hat die Empfängeradresse abgelehnt.") from None
     except (OSError, ValueError, TypeError):
         raise SMTPDeliveryError("Der SMTP-Server konnte den Versand nicht bestätigen.") from None
-    finally:
-        if connection is not None:
-            with suppress(OSError):
-                connection.quit()
-            with suppress(OSError):
-                connection.close()

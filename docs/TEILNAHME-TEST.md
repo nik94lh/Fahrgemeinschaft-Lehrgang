@@ -11,7 +11,7 @@ Im Caddyfile nur den vorhandenen Site-Block für `mitfahren.bms-ab.de` durch die
 ```caddyfile
 mitfahren.bms-ab.de {
     redir / /teilnahme/ 302
-    @teilnahme path /teilnahme/ /teilnahme/antwort/ /teilnahme/code.js
+    @teilnahme path /teilnahme/ /teilnahme/antwort/ /teilnahme/code.js /impressum/ /datenschutz/
     handle @teilnahme {
         reverse_proxy bms-web:8000 {
             header_up -Authorization

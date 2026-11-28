@@ -1,0 +1,8 @@
+{% if legal_links_available %}
+    <footer class="legal-footer">
+        <nav aria-label="Rechtliche Hinweise">
+            <a href="{% url 'legal_notice' %}"{% if request.resolver_match.url_name == 'legal_notice' %} aria-current="page"{% endif %}>Impressum</a>
+            <a href="{% url 'privacy_notice' %}"{% if request.resolver_match.url_name == 'privacy_notice' %} aria-current="page"{% endif %}>Datenschutzhinweise</a>
+        </nav>
+    </footer>
+{% endif %}

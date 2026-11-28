@@ -14,11 +14,17 @@ Echte Fahrgemeinschaftsmails sind standardmäßig deaktiviert und benötigen ein
 
 Der Mail-Eingang erfasst je IMAP-Zustellung den Abrufzeitpunkt, die IMAP-Nummer, das Ergebnis und bei lesbaren Nachrichten die erkannten fachlichen Felder einschließlich einer eindeutig erkannten Teilnehmeradresse. Die Ansicht ist für den zugriffsgeschützten HTTPS-Betrieb vorgesehen. Das angezeigte Versanddatum stammt aus dem Mailkopf. Mailtext, Anhänge und Bestätigungslinks verbleiben im Originalpostfach. Wird ein zugehöriges Buchungsereignis gelöscht, werden dessen Mail-Einträge mitgelöscht. Berücksichtige das Journal bei den betrieblichen Aufbewahrungs- und Löschfristen.
 
-## Fachliche Anforderungen für den späteren Betrieb
+## Vor dem Produktivbetrieb
 
-Der Verantwortliche muss vor der ersten Kontaktaufnahme eine geeignete Rechtsgrundlage prüfen und freigeben. Die erste Einladung enthält keine Informationen über andere Teilnehmer. Nach freiwilliger Teilnahme darf ein Vorschlag nur nicht identifizierende Merkmale enthalten. Bei kleinen Wehren können bereits Ort, Abfahrtszeit und Lehrgang zusammen auf eine bestimmte Person hinweisen. Solche Merkmale müssen gegebenenfalls vergröbert oder weggelassen werden.
+Der Betreiber bestimmt vor der ersten Kontaktaufnahme die Rechtsgrundlage für Import, Abgleich und Einladung. Die spätere Einwilligung im Portal betrifft die Freigabe der Kontakte. Datenschutzhinweise müssen den tatsächlichen Verantwortlichen, gegebenenfalls den Datenschutzbeauftragten, Zwecke und Rechtsgrundlagen, Empfänger, Speicherfristen oder Kriterien, Betroffenenrechte und Beschwerdemöglichkeiten benennen. Für Daten, die BMS über Dritte erhält, ist die Information nach Art. 14 DSGVO zu prüfen. [DSGVO, Art. 6 und 12–14](https://eur-lex.europa.eu/legal-content/DE/TXT/PDF/?uri=CELEX%3A32016R0679)
+
+Die Bereitstellung sieht ein öffentliches Impressum mit Name und Anschrift des Betreibers und gegebenenfalls der vertretungsberechtigten Person vor. Weitere Pflichtangaben richten sich nach Betreiber und Angebot. [§ 18 MStV](https://www.gesetze-bayern.de/Content/Document/MStV-18) · [§ 5 DDG](https://www.gesetze-im-internet.de/ddg/__5.html)
 
 Die Kontaktdatenfreigabe setzt ausdrückliche gegenseitige Zustimmung zur konkreten Fahrt voraus. Bei Gruppen sind die Zustimmungen entsprechend den Personen und Datenempfängern zu prüfen. Ein Widerruf stoppt künftige Freigaben und ist mit Zeitpunkt und Zweck nachvollziehbar zu dokumentieren. Die dauerhafte Speicherung der Heimatfeuerwehr erfordert eine gesonderte Zustimmung.
+
+Für Buchungen, Mailbelege, Versandstatus und Kontaktdaten gelten getrennt festzulegende Aufbewahrungsfristen. Ein abgelaufener Portalzugang entzieht den Zugriff, seine gespeicherten Daten haben eigene Löschfristen. Das Reiterrecht **Mail-Eingang** erlaubt die Einsicht in erkannte Namen und Adressen. Beschränke es auf die zuständigen Personen. Prüfe die Protokollierung beim Proxy und vermeide Querystrings von Suchen mit Namen oder Buchungsreferenzen in Zugriffsprotokollen.
+
+Verwende für den automatischen Import einen freigegebenen Kopienordner mit kontrollierter Zustellung beim Mailanbieter. BMS prüft die fachlichen Angaben und ihre Zuordnung. Absenderangaben in weitergeleiteten Mailtexten ersetzen die Herkunftsprüfung beim Anbieter nicht.
 
 ## Technische Schutzmaßnahmen
 
