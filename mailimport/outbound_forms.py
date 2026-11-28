@@ -1,25 +1,28 @@
 from django import forms
-from django.conf import settings
 from django.views.decorators.debug import sensitive_variables
 
 from .email_address import normalize_contact_email
 from .imap_network import validate_public_hostname
 from .models import OutboundMailConfiguration
 from .outbound import (
-    decrypt_smtp_password, encrypt_smtp_password, linked_sender_credentials, linked_smtp_host_allowed, valid_smtp_login,
+    decrypt_smtp_password, effective_release_mode, encrypt_smtp_password, linked_sender_credentials,
+    linked_smtp_host_allowed, parse_pilot_recipients, valid_smtp_login,
 )
 
 
 OUTBOUND_FIELDS = (
-    "sender_source", "host", "port", "security", "sender_address", "username", "enabled", "allow_automatic_inquiries",
+    "sender_source", "host", "port", "security", "sender_address", "username",
+    "release_mode", "pilot_recipient_addresses", "enabled", "allow_automatic_inquiries",
 )
 _SAME_ACCOUNT_FIELDS = ("sender_source", "host", "port", "security", "username")
+ReleaseMode = OutboundMailConfiguration.ReleaseMode
 
 
 class OutboundMailForm(forms.Form):
     sender_source = forms.ChoiceField(
         label="Versandkonto", choices=OutboundMailConfiguration.SenderSource.choices,
         initial=OutboundMailConfiguration.SenderSource.SEPARATE,
+        help_text="Für einen anderen SMTP-Host kannst du unter „Separates Versandkonto“ dieselben Zugangsdaten erneut eingeben.",
     )
     host = forms.CharField(
         label="SMTP-Server", max_length=253,
@@ -37,13 +40,18 @@ class OutboundMailForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
         help_text="Leer lassen, um das gespeicherte Passwort für dieselbe SMTP-Verbindung zu behalten.",
     )
-    enabled = forms.BooleanField(
-        label="SMTP-Versand aktivieren", required=False,
-        help_text="Erlaubt den Versand echter E-Mails an Teilnehmende, wenn der Server den Versand freigibt.",
+    release_mode = forms.ChoiceField(
+        label="Versandfreigabe", choices=ReleaseMode.choices, initial=ReleaseMode.OFF,
+        help_text="Pilotversand sendet nur an die unten freigegebenen Adressen. Regulärer Versand erlaubt Nachrichten an alle berechtigten Teilnehmenden.",
+    )
+    pilot_recipient_addresses = forms.CharField(
+        label="Pilotadressen", required=False,
+        widget=forms.Textarea(attrs={"rows": 4, "spellcheck": "false", "autocapitalize": "none"}),
+        help_text="Eine E-Mail-Adresse pro Zeile oder durch Kommas getrennt. Für den Pilotversand ist mindestens eine Adresse erforderlich.",
     )
     allow_automatic_inquiries = forms.BooleanField(
-        label="Automatische Teilnahmeabfragen für echte Buchungen erlauben", required=False,
-        help_text="Der automatische Start erfordert aktiven SMTP-Versand und die eingeschaltete Automatik in BMS.",
+        label="Automatische Teilnahmeabfragen für echte Buchungen erlauben", required=False, initial=False,
+        help_text="Gilt nur bei regulärem Versand und eingeschalteter Automatik in BMS.",
     )
 
     def __init__(self, *args, configuration=None, **kwargs):
@@ -51,6 +59,11 @@ class OutboundMailForm(forms.Form):
         self.configuration = configuration
         if configuration is not None and not self.is_bound:
             self.initial.update({name: getattr(configuration, name) for name in OUTBOUND_FIELDS})
+            mode = effective_release_mode(configuration)
+            self.initial["release_mode"] = mode
+            if mode != ReleaseMode.REGULAR:
+                self.initial["allow_automatic_inquiries"] = False
+            self.initial["pilot_recipient_addresses"] = configuration.pilot_recipient_addresses.replace(",", "\n")
 
     def clean_host(self):
         try:
@@ -69,9 +82,19 @@ class OutboundMailForm(forms.Form):
         data = super().clean()
         if self.errors:
             return data
-        enabled = data["enabled"]
-        if enabled and not getattr(settings, "BMS_SMTP_ENABLED", False):
-            self.add_error("enabled", "Der SMTP-Versand ist in der Serverkonfiguration gesperrt.")
+        mode = data["release_mode"]
+        enabled = mode != ReleaseMode.OFF
+        # Older workers must not send SMTP mail after an explicit release has been stored.
+        data["enabled"] = False
+        data["allow_automatic_inquiries"] = mode == ReleaseMode.REGULAR and data["allow_automatic_inquiries"]
+        raw_pilot = ",".join(line.strip() for line in data["pilot_recipient_addresses"].splitlines() if line.strip())
+        pilot = parse_pilot_recipients(raw_pilot)
+        if pilot is not None and not pilot:
+            self.add_error("pilot_recipient_addresses", "Gib ausschließlich gültige Pilotadressen ein.")
+        elif mode == ReleaseMode.PILOT and not pilot:
+            self.add_error("pilot_recipient_addresses", "Gib mindestens eine Pilotadresse ein.")
+        else:
+            data["pilot_recipient_addresses"] = ",".join(sorted(pilot or ()))
 
         data["linked_identity"] = ""
         data["encrypted_password"] = ""

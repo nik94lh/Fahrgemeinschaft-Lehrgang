@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.28.0
+
+- Administratoren richten das Versandkonto und die Versandfreigabe unter **Einstellungen → Postfach → Versandkonto einrichten** ein. Der Pilotversand beschränkt die Empfänger auf die dort hinterlegten Adressen und startet Abfragen nur manuell.
+- Neue Versandkonten starten mit ausgeschaltetem Versand. Die Verbindungsprüfung ist bereits nach dem Speichern des Kontos verfügbar.
+
 ## 0.27.0
 
 - Die Serverkonfiguration startet im Produktivmodus. Simulationen, Testaktionen und markierte Testdaten erscheinen nur in der Entwicklungsumgebung. Die Kopfleiste zeigt die Versionsnummer ohne Betriebskennzeichnung.

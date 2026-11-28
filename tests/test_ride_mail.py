@@ -113,6 +113,12 @@ class RideMailTests(TestCase):
 
     def test_pilot_queue_skips_older_unapproved_job_and_retains_it_for_later(self):
         blocked, approved = make_notice(), make_notice(sequence=2)
+        entry = approved.participation
+        entry.email = entry.email.upper()
+        entry.save(update_fields=["email"])
+        Participant.objects.filter(pk=entry.participant_id).update(email=entry.email)
+        with override_settings(BMS_SMTP_PILOT_RECIPIENTS="ride-2-1@example.com"):
+            self.assertTrue(ride_mail.can_resend_ride_notice(approved))
         ride_mail.queue_ride_notices([blocked, approved])
 
         with override_settings(BMS_SMTP_PILOT_RECIPIENTS="RIDE-2-1@example.com"):
@@ -132,17 +138,20 @@ class RideMailTests(TestCase):
             ride_mail.queue_ride_resend(notice.pk)
         self.assertFalse(notice.deliveries.exists())
 
-    def test_late_transport_pilot_refusal_releases_claim_without_failing_job(self):
+    def test_late_transport_release_block_releases_claim_without_failing_job(self):
         notice = make_notice()
         ride_mail.queue_ride_notices([notice])
-        self.transport.side_effect = outbound.SMTPPilotRecipientBlocked()
 
-        self.assertEqual(ride_mail.deliver_ride_mail(), 0)
+        for release_error in (outbound.SMTPPilotRecipientBlocked, outbound.SMTPReleaseBlocked):
+            with self.subTest(release=release_error.__name__):
+                self.transport.side_effect = release_error()
 
-        delivery = notice.deliveries.get()
-        self.assertEqual(delivery.status, RideMailDelivery.Status.PENDING)
-        self.assertIsNone(delivery.claimed_at)
-        self.assertIsNone(delivery.finished_at)
+                self.assertEqual(ride_mail.deliver_ride_mail(), 0)
+
+                delivery = notice.deliveries.get()
+                self.assertEqual(delivery.status, RideMailDelivery.Status.PENDING)
+                self.assertIsNone(delivery.claimed_at)
+                self.assertIsNone(delivery.finished_at)
 
     def test_abandoned_claim_is_shown_as_uncertain_and_is_never_replayed(self):
         notice = make_notice()

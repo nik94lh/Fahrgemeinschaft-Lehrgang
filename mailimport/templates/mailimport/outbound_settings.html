@@ -5,8 +5,18 @@
 {% block page_styles %}
     .outbound-settings { max-width: 38rem; }
     .outbound-settings + .outbound-settings { margin-block-start: 1rem; }
-    .outbound-settings select { display: block; width: 100%; padding: .6rem; margin-block-start: .25rem; border: 1px solid var(--line); border-radius: .45rem; color: var(--ink); background: white; font: inherit; }
-    .outbound-settings .helptext { color: var(--muted); }
+    .outbound-settings select, .outbound-settings textarea { display: block; width: 100%; padding: .6rem; margin-block-start: .25rem; border: 1px solid var(--line); border-radius: .45rem; color: var(--ink); background: white; font: inherit; }
+    .outbound-settings textarea { resize: vertical; }
+    .outbound-settings .helptext { color: var(--muted); font-size: .9rem; }
+    .outbound-fields { display: grid; gap: .75rem; margin-block-start: .85rem; }
+    .outbound-fields label { display: block; font-weight: 650; }
+    .outbound-connection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
+    .outbound-release { min-width: 0; margin: 1rem 0 0; padding: .75rem 0 0; border: 0; border-top: 1px solid var(--line); }
+    .outbound-release legend { padding: 0 .5rem 0 0; font-weight: 700; }
+    .outbound-fields .outbound-auto { display: flex; gap: .45rem; align-items: baseline; }
+    .outbound-mode { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem; margin-block: .55rem .75rem; }
+    .outbound-settings button { width: auto; margin-block-end: 0; }
+    @media (max-width: 420px) { .outbound-connection { grid-template-columns: 1fr; } }
 {% endblock %}
 {% block content %}
     <p class="back-link"><a href="{% url 'mailbox' %}">‹ Zum Postfach</a></p>
@@ -19,34 +29,60 @@
     {% endif %}
     <section class="panel outbound-settings" aria-labelledby="outbound-heading">
         <h2 id="outbound-heading">Versandkonto</h2>
-        {% if not smtp_server_allowed %}
-            <p class="note">Der Server hat den SMTP-Versand gesperrt.</p>
-        {% elif smtp_enabled %}
-            <p class="note">SMTP-Versand aktiviert.</p>
-        {% elif smtp_opted_in %}
-            <p class="note">Prüfe die Zugangsdaten und speichere das Versandkonto erneut.</p>
-        {% else %}
-            <p class="note">SMTP-Versand deaktiviert.</p>
-        {% endif %}
+        <p class="outbound-mode">
+            <span class="status-label{% if smtp_enabled %} status-confirmed{% elif smtp_release_mode != 'off' %} status-in_review{% endif %}">{{ smtp_release_label }}</span>
+            {% if smtp_release_mode == 'off' %}<span class="quiet">E-Mail-Versand ist ausgeschaltet.</span>
+            {% elif not smtp_enabled %}<span class="quiet">Prüfe Zugangsdaten und Versandfreigabe.</span>{% endif %}
+            <a class="button-link button-link--compact" href="#versandstatus">Warteschlange ({{ pending_ride_mail_count }})</a>
+        </p>
         <form method="post" action="{% url 'outbound_settings' %}">
             {% csrf_token %}
-            {{ form.as_p }}
+            {{ form.non_field_errors }}
+            <div class="outbound-fields">
+                <div>{{ form.sender_source.as_field_group }}</div>
+                <div>{{ form.host.as_field_group }}</div>
+                <div class="outbound-connection">
+                    <div>{{ form.port.as_field_group }}</div>
+                    <div>{{ form.security.as_field_group }}</div>
+                </div>
+                <div>{{ form.sender_address.as_field_group }}</div>
+                <div>{{ form.username.as_field_group }}</div>
+                <div>{{ form.password.as_field_group }}</div>
+            </div>
+            <fieldset class="outbound-release">
+                <legend>Empfänger und Automatik</legend>
+                <div class="outbound-fields">
+                    <div>
+                        {{ form.release_mode.as_field_group }}
+                        <p class="note">Für manuelle Pilotabfragen schalte die Automatik in der Kopfzeile aus.</p>
+                    </div>
+                    <div>
+                        {{ form.pilot_recipient_addresses.as_field_group }}
+                        {% if legacy_pilot_addresses %}<p class="note">Die bisherige Pilotliste ist hier nicht hinterlegt. Trage die Adressen ein, um die Pilotfreigabe zu übernehmen.</p>{% endif %}
+                    </div>
+                    <div>
+                        {{ form.allow_automatic_inquiries.errors }}
+                        <label class="outbound-auto" for="{{ form.allow_automatic_inquiries.id_for_label }}">{{ form.allow_automatic_inquiries }} <span>{{ form.allow_automatic_inquiries.label }}</span></label>
+                        <div class="helptext" id="{{ form.allow_automatic_inquiries.id_for_label }}_helptext">{{ form.allow_automatic_inquiries.help_text }}</div>
+                    </div>
+                </div>
+            </fieldset>
             <button type="submit">Versandkonto speichern</button>
         </form>
     </section>
-    <section class="panel outbound-settings" aria-labelledby="outbound-probe-heading">
+    <section class="panel outbound-settings" id="versandstatus" aria-labelledby="outbound-probe-heading">
         <h2 id="outbound-probe-heading">SMTP-Verbindung</h2>
         <p class="note">Die Prüfung verwendet das gespeicherte Konto und endet nach der SMTP-Anmeldung.</p>
         <dl class="details">
-            <div><dt>Vorgemerkte Fahrgemeinschaftsmails</dt><dd>{{ pending_ride_mail_count }}</dd></div>
+            <div><dt>Vorgemerkte E-Mails</dt><dd>{{ pending_ride_mail_count }}</dd></div>
             {% if pilot_recipient_count is not None %}
-                <div><dt>Pilotversand</dt><dd>{% if pilot_recipient_count %}{{ pilot_recipient_count }} freigegebene Adressen{% else %}Gesperrt{% endif %}</dd></div>
-                <div><dt>Für den Pilotversand zurückgehalten</dt><dd>{{ pilot_held_count }}</dd></div>
+                <div><dt>Pilotversand</dt><dd>{% if pilot_recipient_count %}{{ pilot_recipient_count }} freigegebene Adresse{{ pilot_recipient_count|pluralize:',n' }}{% else %}Gesperrt{% endif %}</dd></div>
+                <div><dt>Außerhalb der Pilotliste</dt><dd>{{ pilot_held_count }}</dd></div>
             {% endif %}
         </dl>
         {% if pilot_recipient_count == 0 %}
-            <p class="errorlist" role="alert">Die Pilotliste ist ungültig. Prüfe die Serverkonfiguration.</p>
-        {% elif pending_ride_mail_count and pilot_recipient_count is None %}
+            <p class="errorlist" role="alert">Die Pilotliste ist ungültig. Speichere gültige Pilotadressen.</p>
+        {% elif pending_ride_mail_count and smtp_release_mode == 'off' %}
             <p class="note">Vorgemerkte Nachrichten können nach der Versandfreigabe verarbeitet werden.</p>
         {% endif %}
         {% if probe_available %}

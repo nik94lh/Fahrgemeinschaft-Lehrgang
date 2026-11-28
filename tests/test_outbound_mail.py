@@ -8,11 +8,12 @@ from django.contrib.auth.models import Permission
 from django.test import Client, TestCase, override_settings
 
 from bookings.models import RideMailDelivery
+from bookings.ride_mail import deliver_ride_mail
 from mailimport.mailbox_settings import encrypt_password
 from mailimport.models import MailboxConfiguration, OutboundMailConfiguration
 from mailimport.outbound import (
-    SMTPDeliveryError, SMTPDeliveryUncertain, encrypt_smtp_password,
-    outbound_automation_enabled, outbound_enabled, send_ride_mail,
+    SMTPDeliveryError, SMTPDeliveryUncertain, SMTPPilotRecipientBlocked, encrypt_smtp_password,
+    outbound_automation_enabled, outbound_enabled, pilot_ride_recipients, send_ride_mail,
 )
 from tests.test_ride_mail import make_notice
 from tests.workspace_client import WorkspaceTestCase
@@ -23,12 +24,19 @@ SMTP_USER = "sender@example.org"
 SMTP_PASSWORD = "synthetic-smtp-secret"
 
 
+def make_outbound_configuration(**overrides):
+    return OutboundMailConfiguration.objects.create(**({
+        "host": "smtp.example.org", "username": SMTP_USER, "sender_address": SMTP_USER,
+        "encrypted_password": encrypt_smtp_password(SMTP_PASSWORD),
+    } | overrides))
+
+
 @override_settings(HTTPS=True, BMS_SMTP_ENABLED=True)
 class OutboundSettingsTests(WorkspaceTestCase):
     def separate_account(self, **overrides):
         return {
             "sender_source": "separate", "host": "smtp.example.org", "port": "587", "security": "starttls",
-            "sender_address": SMTP_USER, "username": SMTP_USER, "password": SMTP_PASSWORD, "enabled": "on",
+            "sender_address": SMTP_USER, "username": SMTP_USER, "password": SMTP_PASSWORD, "release_mode": "regular",
         } | overrides
 
     def test_admin_can_open_the_smtp_settings(self):
@@ -36,16 +44,19 @@ class OutboundSettingsTests(WorkspaceTestCase):
 
         self.assertContains(response, "SMTP-Versand")
         self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertEqual(response.context["form"]["release_mode"].value(), "off")
+        self.assertFalse(outbound_enabled())
 
     @override_settings(BMS_SMTP_PILOT_RECIPIENTS="ride-2-1@example.com, pilot-two@example.org")
-    def test_pilot_settings_show_count_without_disclosing_addresses(self):
+    def test_legacy_pilot_settings_show_count_without_disclosing_environment_addresses(self):
+        make_outbound_configuration(enabled=True)
         for sequence in (1, 2):
             RideMailDelivery.objects.create(notice=make_notice(sequence=sequence))
 
         response = self.client.get(URL, secure=True)
 
         self.assertContains(response, "2 freigegebene Adressen")
-        self.assertContains(response, "<dt>Für den Pilotversand zurückgehalten</dt><dd>1</dd>", html=True)
+        self.assertContains(response, "<dt>Außerhalb der Pilotliste</dt><dd>1</dd>", html=True)
         self.assertNotContains(response, "ride-2-1@example.com")
         self.assertNotContains(response, "pilot-two@example.org")
 
@@ -82,25 +93,113 @@ class OutboundSettingsTests(WorkspaceTestCase):
         self.assertContains(changed, "Gib das Passwort des SMTP-Versandkontos ein.", status_code=400)
         self.assertEqual(OutboundMailConfiguration.objects.get().host, config.host)
 
-    def test_smtp_requires_both_opt_ins_for_real_automation(self):
+    @override_settings(BMS_SMTP_ENABLED=False, BMS_SMTP_PILOT_RECIPIENTS="legacy-pilot@example.org")
+    def test_regular_release_overrides_legacy_env_and_requires_automation_opt_in(self):
         self.assertFalse(outbound_enabled())
         self.assertFalse(outbound_automation_enabled())
-        data = self.separate_account(allow_automatic_inquiries="on")
-        with override_settings(BMS_SMTP_ENABLED=False):
-            denied = self.client.post(URL, data, secure=True)
-            self.assertContains(denied, "Der SMTP-Versand ist in der Serverkonfiguration gesperrt.", status_code=400)
-            self.assertFalse(OutboundMailConfiguration.objects.exists())
-
-        accepted = self.client.post(URL, data, secure=True)
+        accepted = self.client.post(URL, self.separate_account(), secure=True)
         self.assertEqual(accepted.status_code, 302)
+        config = OutboundMailConfiguration.objects.get()
+        self.assertEqual(config.release_mode, "regular")
+        self.assertFalse(config.enabled)
         self.assertTrue(outbound_enabled())
+        self.assertIsNone(pilot_ride_recipients())
+        self.assertFalse(outbound_automation_enabled())
+
+        automatic = self.client.post(URL, self.separate_account(password="", allow_automatic_inquiries="on"), secure=True)
+        self.assertEqual(automatic.status_code, 302)
         self.assertTrue(outbound_automation_enabled())
-        with override_settings(BMS_SMTP_PILOT_RECIPIENTS="pilot-a@example.org,pilot-b@example.org"):
-            self.assertTrue(outbound_enabled())
-            self.assertFalse(outbound_automation_enabled())
-        with override_settings(BMS_SMTP_ENABLED=False):
-            self.assertFalse(outbound_enabled())
-            self.assertFalse(outbound_automation_enabled())
+
+        with patch("mailimport.outbound.resolve_public_host"), patch("mailimport.outbound._SMTPConnection") as connect:
+            send = connect.return_value.send_message
+            send.return_value = {}
+            send_ride_mail(
+                recipient="participant@example.org", subject="Synthetische Abfrage", body="Testnachricht",
+                message_id="<synthetic-regular-release@example.org>",
+            )
+            self.assertEqual(send.call_args.kwargs["to_addrs"], ["participant@example.org"])
+
+    @override_settings(BMS_SMTP_PILOT_RECIPIENTS="legacy-pilot@example.org")
+    def test_explicit_off_disables_existing_sender_despite_legacy_or_forged_opt_ins(self):
+        self.assertEqual(self.client.post(URL, self.separate_account(), secure=True).status_code, 302)
+        self.assertTrue(outbound_enabled())
+
+        off = self.separate_account(release_mode="off", password="", enabled="on", allow_automatic_inquiries="on")
+        self.assertEqual(self.client.post(URL, off, secure=True).status_code, 302)
+
+        config = OutboundMailConfiguration.objects.get()
+        self.assertEqual(config.release_mode, "off")
+        self.assertFalse(config.enabled)
+        self.assertFalse(config.allow_automatic_inquiries)
+        self.assertFalse(outbound_enabled())
+        self.assertFalse(outbound_automation_enabled())
+        self.assertTrue(config.encrypted_password)
+
+    def test_stale_settings_post_cannot_activate_smtp(self):
+        stale = self.separate_account(enabled="on", allow_automatic_inquiries="on")
+        del stale["release_mode"]
+
+        response = self.client.post(URL, stale, secure=True)
+
+        self.assertIn(response.status_code, (302, 400))
+        self.assertFalse(OutboundMailConfiguration.objects.filter(enabled=True).exists())
+        self.assertFalse(outbound_enabled())
+        self.assertFalse(outbound_automation_enabled())
+
+    @override_settings(BMS_SMTP_ENABLED=False, BMS_SMTP_PILOT_RECIPIENTS="legacy-pilot@example.org")
+    def test_explicit_pilot_normalizes_recipients_and_never_enables_automation(self):
+        proposed = self.separate_account(
+            release_mode="pilot", pilot_recipient_addresses=" Pilot+A@Example.org, PILOT+A@EXAMPLE.ORG \n pilot-b@example.org ",
+            allow_automatic_inquiries="on",
+        )
+
+        saved = self.client.post(URL, proposed, secure=True)
+
+        self.assertEqual(saved.status_code, 302)
+        config = OutboundMailConfiguration.objects.get()
+        self.assertEqual(config.release_mode, "pilot")
+        self.assertFalse(config.enabled)
+        self.assertFalse(config.allow_automatic_inquiries)
+        recipients = [address.strip() for address in config.pilot_recipient_addresses.split(",")]
+        self.assertCountEqual(recipients, ["pilot+a@example.org", "pilot-b@example.org"])
+        self.assertEqual(pilot_ride_recipients(), {"pilot+a@example.org", "pilot-b@example.org"})
+        self.assertTrue(outbound_enabled())
+        self.assertFalse(outbound_automation_enabled())
+
+    @override_settings(
+        RIDE_PORTAL_HOST="mitfahren.example.test", BMS_SMTP_ENABLED=False,
+        BMS_SMTP_PILOT_RECIPIENTS="ride-1-1@example.com",
+    )
+    def test_saved_pilot_releases_only_approved_jobs_and_retains_unrelated_older_pending_jobs(self):
+        held, approved = [RideMailDelivery.objects.create(notice=make_notice(sequence=index)) for index in (1, 2)]
+        with patch("mailimport.outbound.resolve_public_host"), patch("mailimport.outbound._SMTPConnection") as connect:
+            saved = self.client.post(URL, self.separate_account(
+                release_mode="pilot", pilot_recipient_addresses="RIDE-2-1@example.com",
+            ), secure=True)
+            self.assertEqual(saved.status_code, 302)
+            connect.assert_not_called()
+            connect.return_value.send_message.return_value = {}
+
+            self.assertEqual(deliver_ride_mail(limit=1), 1)
+
+        held.refresh_from_db()
+        approved.refresh_from_db()
+        self.assertEqual(held.status, RideMailDelivery.Status.PENDING)
+        self.assertIsNone(held.claimed_at)
+        self.assertEqual(approved.status, RideMailDelivery.Status.SENT)
+        self.assertEqual(connect.return_value.send_message.call_count, 1)
+        self.assertEqual(connect.return_value.send_message.call_args.kwargs["to_addrs"], ["ride-2-1@example.com"])
+
+    def test_pilot_requires_valid_addresses_and_leaves_prior_mode_unchanged_on_error(self):
+        self.assertEqual(self.client.post(URL, self.separate_account(release_mode="off"), secure=True).status_code, 302)
+        for addresses in ("", "pilot-a@example.org,broken-address", "pilot-a@example.org,person@example.invalid"):
+            with self.subTest(addresses=addresses):
+                response = self.client.post(URL, self.separate_account(
+                    release_mode="pilot", pilot_recipient_addresses=addresses,
+                ), secure=True)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(OutboundMailConfiguration.objects.get().release_mode, "off")
+                self.assertFalse(outbound_enabled())
 
     @override_settings(BMS_SMTP_LINKED_HOSTS=("smtp.example.org",))
     def test_linked_second_input_reuses_credentials_without_enabling_import(self):
@@ -187,10 +286,7 @@ class OutboundSettingsTests(WorkspaceTestCase):
 class OutboundTransportTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.config = OutboundMailConfiguration.objects.create(
-            host="smtp.example.org", username=SMTP_USER, sender_address=SMTP_USER,
-            encrypted_password=encrypt_smtp_password(SMTP_PASSWORD), enabled=True,
-        )
+        cls.config = make_outbound_configuration(enabled=True)
 
     def send(self, **overrides):
         return send_ride_mail(**({
@@ -247,6 +343,49 @@ class OutboundTransportTests(TestCase):
                 with self.assertRaises(SMTPDeliveryError):
                     self.send()
                 resolve.assert_not_called()
+
+    @override_settings(HTTPS=True, BMS_SMTP_ENABLED=False, BMS_SMTP_PILOT_RECIPIENTS="legacy-pilot@example.org")
+    def test_explicit_pilot_blocks_unlisted_recipients_before_dns_and_connects_only_for_its_own_addresses(self):
+        OutboundMailConfiguration.objects.filter(pk=1).update(
+            release_mode="pilot", pilot_recipient_addresses="participant+pilot@example.org,pilot-two@example.org",
+            enabled=False, allow_automatic_inquiries=True,
+        )
+        with patch("mailimport.outbound.resolve_public_host") as resolve, patch(
+            "mailimport.outbound._SMTPConnection",
+        ) as connect:
+            for address in ("participant@example.org", "legacy-pilot@example.org"):
+                with self.subTest(address=address), self.assertRaises(SMTPPilotRecipientBlocked):
+                    self.send(recipient=address)
+            resolve.assert_not_called()
+            connect.assert_not_called()
+            self.assertFalse(outbound_automation_enabled())
+
+            connect.return_value.send_message.return_value = {}
+            self.send(recipient="Participant+PILOT@EXAMPLE.ORG")
+            self.assertEqual(connect.return_value.send_message.call_args.kwargs["to_addrs"], ["participant+pilot@example.org"])
+
+    @override_settings(HTTPS=False)
+    def test_explicit_release_cannot_send_without_https(self):
+        OutboundMailConfiguration.objects.filter(pk=1).update(release_mode="regular", allow_automatic_inquiries=True)
+        with patch("mailimport.outbound.resolve_public_host") as resolve, patch("mailimport.outbound._SMTPConnection") as connect:
+            with self.assertRaises(SMTPDeliveryError):
+                self.send()
+        self.assertFalse(outbound_enabled())
+        self.assertFalse(outbound_automation_enabled())
+        resolve.assert_not_called()
+        connect.assert_not_called()
+
+    @override_settings(HTTPS=True, BMS_SMTP_PILOT_RECIPIENTS="participant@example.org")
+    def test_default_legacy_mode_does_not_release_an_inactive_existing_configuration(self):
+        self.assertEqual(self.config.release_mode, "")
+        OutboundMailConfiguration.objects.filter(pk=1).update(enabled=False, allow_automatic_inquiries=True)
+        with patch("mailimport.outbound.resolve_public_host") as resolve, patch("mailimport.outbound._SMTPConnection") as connect:
+            with self.assertRaises(SMTPDeliveryError):
+                self.send()
+        self.assertFalse(outbound_enabled())
+        self.assertFalse(outbound_automation_enabled())
+        resolve.assert_not_called()
+        connect.assert_not_called()
 
     def test_implicit_tls_connects_with_certificate_checks_and_skips_starttls(self):
         OutboundMailConfiguration.objects.filter(pk=1).update(port=465, security="tls")

@@ -4,10 +4,12 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
 from mailimport import outbound
+from mailimport.email_address import normalize_contact_email
 
 from .models import RideMailDelivery, RideNotice
 from .ride_participation import ride_mail_payload
@@ -36,7 +38,7 @@ def can_resend_ride_notice(notice, *, now=None):
     if not outbound.outbound_enabled():
         return False
     pilot = outbound.pilot_ride_recipients()
-    if pilot is not None and notice.participation.email not in pilot:
+    if pilot is not None and normalize_contact_email(notice.participation.email) not in pilot:
         return False
     latest = next(iter(notice.deliveries.all()), None)
     return (
@@ -88,7 +90,7 @@ def _send_claimed_delivery(delivery_id):
             )
         except outbound.SMTPDeliveryUncertain:
             delivery.status = Status.UNCERTAIN
-        except outbound.SMTPPilotRecipientBlocked:
+        except outbound.SMTPReleaseBlocked:
             _release_claim(delivery)
             return False
         except outbound.SMTPDeliveryError:
@@ -111,6 +113,6 @@ def deliver_ride_mail(*, limit=25):
     pending = RideMailDelivery.objects.filter(status=Status.PENDING)
     pilot = outbound.pilot_ride_recipients()
     if pilot is not None:
-        pending = pending.filter(notice__participation__email__in=pilot)
+        pending = pending.alias(recipient=Lower(Trim("notice__participation__email"))).filter(recipient__in=pilot)
     pending_ids = list(pending.order_by("pk").values_list("pk", flat=True)[:limit])
     return sum(_send_claimed_delivery(pk) for pk in pending_ids if _claim_delivery(pk))

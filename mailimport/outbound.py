@@ -43,7 +43,11 @@ class SMTPDeliveryUncertain(SMTPDeliveryError):
     """The connection was lost before the result of sending was known."""
 
 
-class SMTPPilotRecipientBlocked(SMTPDeliveryError):
+class SMTPReleaseBlocked(SMTPDeliveryError):
+    """The current release prevents this attempt from being sent."""
+
+
+class SMTPPilotRecipientBlocked(SMTPReleaseBlocked):
     """The recipient is outside the configured pilot allowlist."""
 
 
@@ -121,16 +125,6 @@ def linked_smtp_host_allowed(host, source_host):
 
 
 @sensitive_variables()
-def _configured_sender(*, automatic=False):
-    if not getattr(settings, "BMS_SMTP_ENABLED", False):
-        return None
-    config = OutboundMailConfiguration.objects.filter(pk=1, enabled=True).first()
-    if config is None or (automatic and not config.allow_automatic_inquiries):
-        return None
-    return _sender_from_configuration(config)
-
-
-@sensitive_variables()
 def _sender_from_configuration(config):
     if config is None:
         return None
@@ -157,23 +151,15 @@ def _sender_from_configuration(config):
     return _Sender(host, config.port, config.security, address, credentials)
 
 
-def outbound_enabled() -> bool:
-    return _configured_sender() is not None
-
-
-def outbound_automation_enabled() -> bool:
-    return pilot_ride_recipients() is None and _configured_sender(automatic=True) is not None
-
-
 def _ride_recipient(value):
     address = normalize_contact_email(value)
     return address if address and not address.rpartition("@")[2].endswith(".invalid") else None
 
 
 @sensitive_variables()
-def pilot_ride_recipients() -> frozenset[str] | None:
+def parse_pilot_recipients(raw: str) -> frozenset[str] | None:
     """A missing list is unrestricted. An invalid list blocks every recipient."""
-    raw = getattr(settings, "BMS_SMTP_PILOT_RECIPIENTS", "").strip()
+    raw = raw.strip()
     if not raw:
         return None
     recipients = set()
@@ -185,8 +171,65 @@ def pilot_ride_recipients() -> frozenset[str] | None:
     return frozenset(recipients)
 
 
+def effective_release_mode(configuration: OutboundMailConfiguration | None) -> OutboundMailConfiguration.ReleaseMode:
+    mode = OutboundMailConfiguration.ReleaseMode
+    if configuration is None:
+        return mode.OFF
+    if configuration.release_mode:
+        if not settings.HTTPS or configuration.release_mode not in mode.values:
+            return mode.OFF
+        return mode(configuration.release_mode)
+    if not configuration.enabled or not getattr(settings, "BMS_SMTP_ENABLED", False):
+        return mode.OFF
+    legacy_pilot = getattr(settings, "BMS_SMTP_PILOT_RECIPIENTS", "").strip()
+    return mode.PILOT if legacy_pilot else mode.REGULAR
+
+
+def _outbound_configuration() -> OutboundMailConfiguration | None:
+    return OutboundMailConfiguration.objects.filter(pk=1).first()
+
+
+def _pilot_recipients(configuration: OutboundMailConfiguration | None) -> frozenset[str] | None:
+    if configuration is None or not configuration.release_mode:
+        return parse_pilot_recipients(getattr(settings, "BMS_SMTP_PILOT_RECIPIENTS", ""))
+    if configuration.release_mode == OutboundMailConfiguration.ReleaseMode.PILOT:
+        return parse_pilot_recipients(configuration.pilot_recipient_addresses) or frozenset()
+    return None
+
+
+def pilot_ride_recipients(configuration: OutboundMailConfiguration | None = None) -> frozenset[str] | None:
+    if configuration is None:
+        configuration = _outbound_configuration()
+    return _pilot_recipients(configuration)
+
+
+@sensitive_variables()
+def outbound_enabled() -> bool:
+    mode = OutboundMailConfiguration.ReleaseMode
+    configuration = _outbound_configuration()
+    release = effective_release_mode(configuration)
+    if release == mode.OFF:
+        return False
+    if configuration.release_mode and release == mode.PILOT and not _pilot_recipients(configuration):
+        return False
+    return _sender_from_configuration(configuration) is not None
+
+
+@sensitive_variables()
+def outbound_automation_enabled() -> bool:
+    configuration = _outbound_configuration()
+    return (
+        effective_release_mode(configuration) == OutboundMailConfiguration.ReleaseMode.REGULAR
+        and configuration.allow_automatic_inquiries
+        and _sender_from_configuration(configuration) is not None
+    )
+
+
 def _probe_sender():
-    return _sender_from_configuration(OutboundMailConfiguration.objects.filter(pk=1).first())
+    configuration = _outbound_configuration()
+    if configuration is not None and configuration.release_mode and not settings.HTTPS:
+        return None
+    return _sender_from_configuration(configuration)
 
 
 def outbound_probe_available() -> bool:
@@ -293,17 +336,20 @@ def _send_message(connection, message, sender, recipient):
 @sensitive_variables()
 def send_ride_mail(*, recipient: str, subject: str, body: str, message_id: str) -> None:
     """Send exactly one queued message and return once SMTP accepts it."""
-    sender = _configured_sender()
-    if sender is None:
-        raise SMTPDeliveryError("Der SMTP-Versand ist deaktiviert oder die Zugangsdaten sind nicht verfügbar.")
+    configuration = _outbound_configuration()
+    if effective_release_mode(configuration) == OutboundMailConfiguration.ReleaseMode.OFF:
+        raise SMTPReleaseBlocked("Der SMTP-Versand ist deaktiviert.")
     recipient = _ride_recipient(recipient)
     if not recipient:
         raise SMTPDeliveryError("Die Empfängeradresse ist für den SMTP-Versand ungültig.")
-    pilot = pilot_ride_recipients()
+    pilot = _pilot_recipients(configuration)
     if pilot is not None and recipient not in pilot:
         raise SMTPPilotRecipientBlocked("Die Empfängeradresse ist für den Pilotversand nicht freigegeben.")
     if not _MESSAGE_ID.fullmatch(message_id):
         raise SMTPDeliveryError("Die Nachrichtenkennung ist ungültig.")
+    sender = _sender_from_configuration(configuration)
+    if sender is None:
+        raise SMTPDeliveryError("Die SMTP-Zugangsdaten sind nicht verfügbar.")
 
     try:
         message = EmailMessage()
