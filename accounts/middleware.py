@@ -23,7 +23,7 @@ TEST_ONLY_ROUTES = frozenset({
 ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout"})
 ADMIN_ROUTES = frozenset({
     "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role", "ride_automation",
-    "outbound_settings", "outbound_probe",
+    "outbound_settings", "outbound_probe", "legal_draft",
 })
 VIEW_ROUTES = {
     "overview": "overview",

@@ -1,10 +1,13 @@
 import json
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
+
+from accounts.access import is_workspace_admin
 
 
 PAGE_TITLES = {"impressum": "Impressum", "datenschutz": "Datenschutzhinweise"}
@@ -42,3 +45,13 @@ def legal_notice(request):
 
 def privacy_notice(request):
     return _legal_page(request, "datenschutz")
+
+
+@never_cache
+@require_safe
+def legal_draft(request):
+    if not settings.HTTPS or not request.is_secure():
+        raise Http404
+    if not is_workspace_admin(request.user):
+        raise PermissionDenied
+    return render(request, "legal/draft.html", {"section": "workspace_settings"})

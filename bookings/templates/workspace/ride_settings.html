@@ -5,6 +5,7 @@
     .ride-settings-panel { max-width: 32rem; }
     .ride-settings-panel .helptext { display: block; margin-block-start: .45rem; color: var(--muted); }
     .ride-settings-panel button { width: auto; margin-block-end: 0; }
+    .ride-settings-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-block-start: 1rem; }
 {% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
@@ -19,6 +20,9 @@
         </form>
     </section>
     {% if workspace_admin and workspace_secure %}
-        <p><a href="{% url 'outbound_settings' %}">Versandkonto einrichten</a></p>
+        <nav class="ride-settings-links" aria-label="Weitere Einstellungen">
+            <a href="{% url 'outbound_settings' %}">Versandkonto einrichten</a>
+            <a href="{% url 'legal_draft' %}">Impressum-Entwurf</a>
+        </nav>
     {% endif %}
 {% endblock %}
