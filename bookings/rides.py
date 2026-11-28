@@ -15,7 +15,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from accounts.access import can_edit
+from accounts.access import can_edit, is_workspace_admin
 from mailimport import outbound
 from mailimport.participant_settings import get_functional_addresses
 
@@ -182,8 +182,13 @@ def rides(request):
     if selected_status:
         cases = cases.filter(status=selected_status)
     show_inquiries = not archived and inquiry_controls_available(request)
-    manual_inquiries = show_inquiries and can_edit(request.user, "rides") and not get_ride_automation()
-    live_manual = manual_inquiries and outbound.outbound_enabled()
+    manual_inquiries = (
+        not archived and request.is_secure() and can_edit(request.user, "rides") and not get_ride_automation()
+    )
+    live_manual = manual_inquiries and show_inquiries and outbound.outbound_enabled()
+    outbound_settings_url = ""
+    if manual_inquiries and show_inquiries and not live_manual and is_workspace_admin(request.user):
+        outbound_settings_url = reverse("outbound_settings")
     if manual_inquiries:
         cases = cases.annotate(has_uninvited=uninvited_participants())
     cases = cases.annotate(participant_count=Count("seats__participant_id", distinct=True)).order_by(
@@ -206,16 +211,24 @@ def rides(request):
             if show_inquiries and (can_launch or case.inquiry_participations):
                 active_ids = _active_inquiry_ids(case, case.inquiry_participations, now=now)
                 inquiry = _inquiry_summary(case.inquiry_participations, active_ids)
+            show_start = manual_inquiries and can_start and case.has_uninvited
+            blocker = ""
+            if show_start and not show_inquiries:
+                blocker = "portal"
+            elif show_start and not case.is_test and not live_manual:
+                blocker = "outbound"
             ride_cards.append({
                 "case": case,
                 "mediation": mediation,
                 "inquiry": inquiry,
-                "can_start_inquiry": manual_inquiries and can_launch and case.has_uninvited,
+                "show_start_inquiry": show_start,
+                "inquiry_blocker": blocker,
             })
     return render(request, "workspace/rides.html", {
         "section": "rides",
         "page_obj": page_obj,
         "ride_cards": ride_cards,
+        "outbound_settings_url": outbound_settings_url,
         "active_count": active_count,
         "status_choices": [choice for choice in RideCase.Status.choices if archived or choice[0] != RideCase.Status.CLOSED],
         "selected_status": selected_status,

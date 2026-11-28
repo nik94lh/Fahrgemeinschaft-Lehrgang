@@ -1,6 +1,9 @@
+import re
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -15,24 +18,94 @@ from tests.workspace_client import WorkspaceTestCase
 
 @override_settings(HTTPS=True, RIDE_PORTAL_HOST="mitfahren.example.com")
 class LiveRideInquiryTests(WorkspaceTestCase):
-    def make_case(self, participant_count=2):
+    def make_case(self, participant_count=2, *, is_test=False):
         starts = timezone.now() + timedelta(days=3)
         session = CourseSession.objects.create(
             course=Course.objects.create(name="Fiktiver Lehrgang"), school=School.WUERZBURG,
-            starts_at=starts, ends_at=starts + timedelta(days=1),
+            starts_at=starts, ends_at=starts + timedelta(days=1), is_test=is_test,
         )
+        domain = "example.invalid" if is_test else "example.com"
         for number in range(participant_count):
-            address = f"person-{number}@example.com"
+            address = f"person-{number}@{domain}"
             person = Participant.objects.create(name=f"Fiktive Person {number}", email=address)
-            CourseSeat.objects.create(session=session, participant=person, status=BookingStatus.CONFIRMED)
+            CourseSeat.objects.create(session=session, participant=person, status=BookingStatus.CONFIRMED, is_test=is_test)
         sync_ride_cases()
-        return RideCase.objects.get(is_test=False)
+        return RideCase.objects.get(is_test=is_test)
+
+    def card(self, response, case):
+        self.assertEqual(response.status_code, 200)
+        detail = reverse("ride_detail", args=[case.pk])
+        articles = re.findall(r"<article\b[^>]*>.*?</article>", response.content.decode(), flags=re.S)
+        matching = [article for article in articles if f'href="{detail}' in article]
+        self.assertEqual(len(matching), 1)
+        return matching[0]
+
+    def assert_disabled_start(self, card, reason):
+        self.assertRegex(card, r"<button\b(?=[^>]*\sdisabled\b)[^>]*>\s*Abfrage starten\s*</button>")
+        self.assertIn(reason, card)
+
+    def assert_enabled_start(self, card, label):
+        self.assertRegex(card, rf"<button\b(?![^>]*\sdisabled\b)[^>]*>\s*{re.escape(label)}\s*</button>")
+
+    def login_with(self, codename):
+        actor = get_user_model().objects.create_user(f"manual-inquiry-{codename}")
+        actor.user_permissions.add(Permission.objects.get(content_type__app_label="accounts", codename=codename))
+        self.client.force_login(actor)
+
+    @patch("mailimport.outbound.outbound_enabled", return_value=False)
+    def test_smtp_unavailable_disables_only_the_live_card_action(self, smtp):
+        live = self.make_case()
+        pilot = self.make_case(is_test=True)
+        listing = self.client.get(reverse("rides"), secure=True)
+        live_card = self.card(listing, live)
+        self.assert_disabled_start(live_card, "E-Mail-Versand ist ausgeschaltet.")
+        self.assertIn(f'href="{reverse("outbound_settings")}"', live_card)
+        self.assertIn("Versandkonto einrichten", live_card)
+
+        test_card = self.card(listing, pilot)
+        self.assert_enabled_start(test_card, "Testabfrage starten")
+        self.assertNotIn("E-Mail-Versand ist ausgeschaltet.", test_card)
+        self.assertEqual(self.client.post(reverse("ride_live_inquiry_start", args=[live.pk]), secure=True).status_code, 404)
+        self.assertFalse(live.participation_requests.exists())
+        self.assertRedirects(
+            self.client.post(reverse("ride_inquiry_start", args=[pilot.pk]), secure=True),
+            reverse("ride_detail", args=[pilot.pk], query={"testabfrage": "vorbereitet"}), fetch_redirect_response=False,
+        )
+        self.assertEqual(pilot.participation_requests.count(), 2)
+        self.assertFalse(RideMailDelivery.objects.exists())
+
+    @patch("mailimport.outbound.outbound_enabled", return_value=False)
+    def test_smtp_hint_is_visible_to_editors_but_only_admins_get_setup_link(self, smtp):
+        case = self.make_case()
+        rides = reverse("rides")
+
+        self.login_with("edit_rides")
+        editor_card = self.card(self.client.get(rides, secure=True), case)
+        self.assert_disabled_start(editor_card, "E-Mail-Versand ist ausgeschaltet.")
+        self.assertNotIn("Versandkonto einrichten", editor_card)
+        self.assertNotIn(reverse("outbound_settings"), editor_card)
+
+        self.login_with("view_rides")
+        reader_card = self.card(self.client.get(rides, secure=True), case)
+        self.assertNotIn("Abfrage starten", reader_card)
+        self.assertNotIn("E-Mail-Versand ist ausgeschaltet.", reader_card)
+        self.assertNotIn("Versandkonto einrichten", reader_card)
+
+    @override_settings(RIDE_PORTAL_HOST="")
+    @patch("mailimport.outbound.outbound_enabled", return_value=True)
+    def test_missing_participant_portal_disables_manual_action_on_the_card(self, smtp):
+        case = self.make_case()
+        card = self.card(self.client.get(reverse("rides"), secure=True), case)
+        self.assert_disabled_start(card, "Teilnahmeportal ist nicht eingerichtet.")
+        self.assertNotIn("Versandkonto einrichten", card)
+        self.assertEqual(self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True).status_code, 404)
+        self.assertFalse(case.participation_requests.exists())
 
     @patch("mailimport.outbound.outbound_enabled", return_value=True)
     def test_manual_button_starts_live_inquiries_and_portal_keeps_valid_codes(self, smtp):
         case = self.make_case()
         listing = self.client.get(reverse("rides"), secure=True)
-        self.assertContains(listing, "Abfrage starten")
+        self.assert_enabled_start(self.card(listing, case), "Abfrage starten")
         start = reverse("ride_live_inquiry_start", args=[case.pk])
         self.assertEqual(self.client.get(start, secure=True).status_code, 405)
         self.assertRedirects(
@@ -60,8 +133,13 @@ class LiveRideInquiryTests(WorkspaceTestCase):
     def test_automatic_mode_cannot_be_bypassed_by_direct_manual_post(self, automatic, smtp):
         case = self.make_case()
         self.client.post(reverse("ride_automation"), {"enabled": "1"}, secure=True)
-        listing = self.client.get(reverse("rides"), secure=True)
-        self.assertNotContains(listing, "Abfrage starten")
+        for available in (True, False):
+            with self.subTest(smtp_available=available):
+                smtp.return_value = available
+                card = self.card(self.client.get(reverse("rides"), secure=True), case)
+                self.assertNotIn("Abfrage starten", card)
+                self.assertNotIn("E-Mail-Versand ist ausgeschaltet.", card)
+        smtp.return_value = True
         self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True)
         self.assertFalse(case.participation_requests.exists())
         self.assertEqual(run_automatic_ride_inquiries(), 0)

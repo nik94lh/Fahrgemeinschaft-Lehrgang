@@ -42,12 +42,22 @@
             </dl>
             {% if inquiry.unavailable %}<p class="ride-card-inquiry-unavailable">{{ inquiry.unavailable }} ohne gültigen Zugang</p>{% endif %}
         </div>
-        {% if can_start_inquiry %}
-            <form class="ride-card-inquiry-form" method="post" action="{% if item.is_test %}{% url 'ride_inquiry_start' item.pk %}{% else %}{% url 'ride_live_inquiry_start' item.pk %}{% endif %}">
-                {% csrf_token %}
-                <button type="submit" class="secondary-button">{% if inquiry.total %}Weitere Personen einladen{% elif item.is_test %}Testabfrage starten{% else %}Abfrage starten{% endif %}</button>
-            </form>
-        {% endif %}
+    {% endif %}
+    {% if show_start_inquiry %}
+        <form class="ride-card-inquiry-form" method="post" action="{% if item.is_test %}{% url 'ride_inquiry_start' item.pk %}{% else %}{% url 'ride_live_inquiry_start' item.pk %}{% endif %}">
+            {% csrf_token %}
+            <button type="submit" class="secondary-button"{% if inquiry_blocker %} disabled aria-describedby="ride-inquiry-blocker-{{ item.pk }}"{% endif %}>{% if inquiry.total %}Weitere Personen einladen{% elif item.is_test %}Testabfrage starten{% else %}Abfrage starten{% endif %}</button>
+            {% if inquiry_blocker %}
+                <p class="ride-card-inquiry-hint" id="ride-inquiry-blocker-{{ item.pk }}">
+                    {% if inquiry_blocker == "portal" %}
+                        Teilnahmeportal ist nicht eingerichtet.
+                    {% else %}
+                        E-Mail-Versand ist ausgeschaltet.
+                        {% if outbound_settings_url %}<a href="{{ outbound_settings_url }}">Versandkonto einrichten</a>{% endif %}
+                    {% endif %}
+                </p>
+            {% endif %}
+        </form>
     {% endif %}
     <footer class="ride-card-footer">
         {% if mediation.state == "closed" %}
