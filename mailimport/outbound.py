@@ -13,6 +13,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import format_datetime
+from enum import StrEnum
 
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
@@ -37,6 +38,21 @@ _INPUT_SLOTS = {
 
 class SMTPDeliveryError(RuntimeError):
     """An SMTP failure with a message safe to display or store."""
+
+
+class SMTPFailureStage(StrEnum):
+    CONFIGURATION = "configuration"
+    DNS = "dns"
+    CONNECTION = "connection"
+    TLS = "tls"
+    AUTHENTICATION = "authentication"
+    LOGIN = "login"
+
+
+class SMTPConnectionError(SMTPDeliveryError):
+    def __init__(self, stage: SMTPFailureStage, message: str):
+        super().__init__(message)
+        self.stage = stage
 
 
 class SMTPDeliveryUncertain(SMTPDeliveryError):
@@ -271,11 +287,15 @@ def _smtp_session(sender, *, probing=False):
     try:
         addresses = resolve_public_host(sender.host, sender.port)
     except (OSError, ValueError):
-        raise SMTPDeliveryError("Die DNS-Prüfung des öffentlichen SMTP-Hosts ist fehlgeschlagen.") from None
+        raise SMTPConnectionError(
+            SMTPFailureStage.DNS, "Die DNS-Prüfung des öffentlichen SMTP-Hosts ist fehlgeschlagen.",
+        ) from None
     try:
         context = ssl.create_default_context()
     except (OSError, ValueError):
-        raise SMTPDeliveryError("Die TLS-Prüfung für den SMTP-Server konnte nicht eingerichtet werden.") from None
+        raise SMTPConnectionError(
+            SMTPFailureStage.TLS, "Die TLS-Prüfung für den SMTP-Server konnte nicht eingerichtet werden.",
+        ) from None
 
     options = {}
     if probing:
@@ -287,20 +307,32 @@ def _smtp_session(sender, *, probing=False):
             sender.host, sender.port, addresses=addresses, tls_context=context if implicit_tls else None, **options,
         )
     except ssl.SSLError:
-        raise SMTPDeliveryError("Die TLS-Verbindung zum SMTP-Server konnte nicht geprüft werden.") from None
+        raise SMTPConnectionError(
+            SMTPFailureStage.TLS, "Die TLS-Verbindung zum SMTP-Server konnte nicht geprüft werden.",
+        ) from None
     except (OSError, ValueError):
-        raise SMTPDeliveryError("Der SMTP-Server konnte nicht erreicht werden.") from None
+        raise SMTPConnectionError(
+            SMTPFailureStage.CONNECTION, "Der SMTP-Server konnte nicht erreicht werden.",
+        ) from None
 
     try:
         if not implicit_tls:
             try:
                 connection.starttls(context=context)
             except (OSError, ValueError):
-                raise SMTPDeliveryError("Die TLS-Verbindung zum SMTP-Server konnte nicht geprüft werden.") from None
+                raise SMTPConnectionError(
+                    SMTPFailureStage.TLS, "Die TLS-Verbindung zum SMTP-Server konnte nicht geprüft werden.",
+                ) from None
         try:
             connection.login(sender.credentials.username, sender.credentials.password)
+        except smtplib.SMTPAuthenticationError:
+            raise SMTPConnectionError(
+                SMTPFailureStage.AUTHENTICATION, "Der SMTP-Server hat die SMTP-Anmeldung abgelehnt.",
+            ) from None
         except (OSError, ValueError):
-            raise SMTPDeliveryError("Die SMTP-Anmeldung ist fehlgeschlagen.") from None
+            raise SMTPConnectionError(
+                SMTPFailureStage.LOGIN, "Die SMTP-Anmeldung ist fehlgeschlagen.",
+            ) from None
         yield connection
     finally:
         with suppress(OSError):
@@ -314,7 +346,9 @@ def probe_outbound_connection() -> None:
     """Check TLS and SMTP authentication without starting a mail transaction."""
     sender = _probe_sender()
     if sender is None:
-        raise SMTPDeliveryError("Die gespeicherte Versandkonfiguration ist unvollständig oder nicht nutzbar.")
+        raise SMTPConnectionError(
+            SMTPFailureStage.CONFIGURATION, "Die gespeicherte Versandkonfiguration ist unvollständig oder nicht nutzbar.",
+        )
     with _smtp_session(sender, probing=True):
         pass
 

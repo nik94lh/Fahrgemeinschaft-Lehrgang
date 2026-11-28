@@ -24,8 +24,8 @@
     {% if saved %}<p class="notice" role="status">Versandkonfiguration gespeichert.</p>{% endif %}
     {% if probe_result == "ok" %}
         <p class="notice" role="status">SMTP-Verbindung und Anmeldung erfolgreich.</p>
-    {% elif probe_result == "fehlgeschlagen" %}
-        <p class="errorlist" role="status">SMTP-Verbindung oder Anmeldung fehlgeschlagen. Prüfe Server, Port, TLS-Einstellung und Zugangsdaten.</p>
+    {% elif probe_error %}
+        <p class="errorlist" role="status">{{ probe_error }}</p>
     {% endif %}
     <section class="panel outbound-settings" aria-labelledby="outbound-heading">
         <h2 id="outbound-heading">Versandkonto</h2>
