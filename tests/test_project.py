@@ -38,4 +38,4 @@ class WorkspaceHeaderTests(WorkspaceTestCase):
         self.assertEqual(response.status_code, 200)
         header = response.content.decode().split("</header>", 1)[0]
         self.assertRegex(header, r"Version \d+\.\d+\.\d+")
-        self.assertIn("Testbetrieb", header)
+        self.assertNotIn("Testbetrieb", header)

@@ -1,0 +1,33 @@
+.legal-settings-panel { max-inline-size: 72rem; }
+.legal-settings-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .4rem 1rem; margin-block-end: .65rem; }
+.legal-settings-status, .legal-settings-public { display: flex; flex-wrap: wrap; gap: .35rem .85rem; align-items: baseline; font-size: .9rem; }
+.legal-settings-status time { color: var(--muted); }
+.legal-settings-public { margin-block-start: .45rem; }
+.legal-settings-form { margin-block-start: 1rem; }
+.legal-settings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.legal-settings-fields > div { display: flex; flex-direction: column; }
+.legal-settings-fields label { display: block; font-weight: 650; }
+.legal-settings-fields .helptext { display: block; margin-block: .3rem .45rem; color: var(--accent); font-size: .9rem; }
+.legal-settings-fields textarea {
+    display: block;
+    width: 100%;
+    block-size: 16rem;
+    min-block-size: 12rem;
+    margin-block-start: auto;
+    padding: .65rem;
+    border: 1px solid #8497b0;
+    border-radius: .45rem;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    resize: vertical;
+}
+.legal-settings-fields textarea::placeholder { color: #375e95; opacity: 1; }
+.legal-settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-block-start: 1rem; }
+.legal-settings-actions button { width: auto; margin: 0; }
+@media (max-width: 740px) {
+    .legal-settings-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+    .legal-settings-actions button { width: 100%; }
+}

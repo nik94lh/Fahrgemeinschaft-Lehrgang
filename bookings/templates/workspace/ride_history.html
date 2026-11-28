@@ -22,7 +22,8 @@
         {% endfor %}
     </nav>
     <p class="quiet ride-history-scope">
-        {% if selected_mode == 'entfernt' %}Entfernte reguläre und Testvorschläge.
+        {% if selected_mode == 'entfernt' %}
+            {% if bms_production %}Entfernte Vorschläge.{% else %}Entfernte reguläre und Testvorschläge.{% endif %}
         {% else %}Vorschläge ab Terminbeginn sowie manuell abgeschlossene Vorschläge.{% endif %}
     </p>
     <dl class="stats ride-history-stats">

@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     environment:
       BMS_HTTPS: "1"
+      BMS_PRODUCTION: "1"
     depends_on:
       mailbox-worker:
         condition: service_started
@@ -17,6 +18,7 @@ services:
     restart: unless-stopped
     environment:
       BMS_HTTPS: "1"
+      BMS_PRODUCTION: "1"
     depends_on:
       db:
         condition: service_healthy

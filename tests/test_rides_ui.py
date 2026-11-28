@@ -218,7 +218,10 @@ class RideCaseWorkspaceTests(WorkspaceTestCase):
         self.client.force_login(reader)
         listing = self.client.get(reverse("rides"))
         self.assertContains(listing, "mögliche Doppelbuchungen")
-        self.assertContains(listing, f'<a href="{reverse("ride_history")}">Verlauf ansehen</a>', count=1, html=True)
+        self.assertContains(
+            listing, f'<a class="button-link button-link--compact" href="{reverse("ride_history")}">Verlauf ansehen</a>',
+            count=1, html=True,
+        )
         self.assertNotContains(listing, "Bestätigte Buchungen ansehen")
         self.assertNotContains(listing, "Offene Klärungsfälle ansehen")
 

@@ -58,6 +58,7 @@ class ProductionRideTests(WorkspaceTestCase):
         self.assertEqual({mode for mode, _ in history.context["modes"]}, {"regulaer", "entfernt"})
         self.assertContains(history, reverse("ride_detail", args=[self.regular.pk]))
         self.assertNotContains(history, reverse("ride_detail", args=[self.test_case.pk]))
+        self.assertNotContains(history, "Testvorschläge")
         direct_test_tab = self.client.get(reverse("ride_history"), {"verlauf": "test"}, secure=True)
         self.assertEqual(direct_test_tab.context["selected_mode"], "regulaer")
 

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.27.0
+
+- Die Serverkonfiguration startet im Produktivmodus. Simulationen, Testaktionen und markierte Testdaten erscheinen nur in der Entwicklungsumgebung. Die Kopfleiste zeigt die Versionsnummer ohne Betriebskennzeichnung.
+- Administratoren bearbeiten Impressum und Datenschutzhinweise direkt in den Einstellungen. Entwürfe bleiben intern. Die öffentliche Fassung wird mit einer eigenen Schaltfläche aktualisiert.
+- Häufige Aktionen wie Buchungen bearbeiten, Klärungsfälle öffnen und Filter zurücksetzen sind als Schaltflächen erkennbar.
+
 ## 0.26.0
 
 - Im Produktivmodus sind Simulation, Testbuchungen, Testabfragen und der speichernde Testmail-Import aus der Oberfläche und den entsprechenden Zugriffen entfernt. Markierte Testdaten bleiben getrennt erhalten.

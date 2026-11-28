@@ -50,7 +50,7 @@
                     </select>
                 </label>
                 <button type="submit">Suchen</button>
-                {% if query or mailbox_slot %}<a href="{% url 'mail_receipts' %}">Zurücksetzen</a>{% endif %}
+                {% if query or mailbox_slot %}<a class="button-link button-link--compact" href="{% url 'mail_receipts' %}">Zurücksetzen</a>{% endif %}
             </form>
         {% endif %}
         {% if page_obj.object_list %}

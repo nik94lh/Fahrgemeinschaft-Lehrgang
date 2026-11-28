@@ -6,7 +6,7 @@
     <h1 class="visually-hidden">Buchungen</h1>
     {% if workspace_edit.bookings %}<p class="booking-list-actions"><a class="button-link" href="{% url 'booking_create' %}">Buchung anlegen</a></p>{% endif %}
     {% if deleted_booking_id %}<p class="notice" role="status">Buchung {{ deleted_booking_id|stringformat:"d" }} wurde endgültig gelöscht.</p>{% endif %}
-    {% if imported %}<p class="notice" role="status">Die Testmail wurde ausgewertet.{% if workspace_view.review %} Nicht eindeutige Ereignisse findest du unter <a href="{% url 'review' %}">Klärung</a>.{% endif %}</p>{% endif %}
+    {% if imported %}<p class="notice" role="status">Die E-Mail wurde ausgewertet.{% if workspace_view.review %} Nicht eindeutige Ereignisse findest du unter <a href="{% url 'review' %}">Klärung</a>.{% endif %}</p>{% endif %}
     <form class="panel filters listing-filters booking-filters" method="get" role="search" aria-label="Buchungen filtern">
         <label class="booking-query">Lehrgang, Person, Referenz oder Buchungs-ID<input name="q" type="search" maxlength="100" value="{{ query }}"></label>
         <label>Schulungsort

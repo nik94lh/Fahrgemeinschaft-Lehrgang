@@ -27,13 +27,13 @@ Die Ermittlung kombiniert Hin- und Rückfahrt zu einem Fahrgemeinschaftsvorschla
 
 Ein Vorschlag erfordert mindestens zwei verschiedene Teilnehmerprofile. Buchungen mit offenen Klärungsfällen bleiben ausgeschlossen. Ein Hintergrunddienst gleicht bevorstehende Abschnitte standardmäßig im Abstand von zwei Minuten ab. Die Verwaltungsoberfläche zeigt aktuelle Eignung und manuellen Bearbeitungsstand. Der Bearbeitungsstand bleibt bei einem vorübergehend entfallenen Treffer gespeichert. Einladungen, Antworten und Kontaktfreigabe beziehen sich auf den jeweiligen Vorschlag und damit auf einen Fahrabschnitt.
 
-## Testbereitstellung auf dem Planspiel-Server
+## Bereitstellung auf dem Server
 
-Der vorgesehene Host ist `bms.planspielplatte.de`. Der DNS-Eintrag zeigt auf `62.83.94.19`. Caddy läuft im Container `proxy-caddy-1` und ist auf dem Server mit dem Docker-Netz `fpp-web` verbunden. Die folgenden Schritte sind für einen getrennten und zugriffsgeschützten Testbetrieb mit synthetischen Daten vorgesehen.
+Die Verwaltung läuft unter `portal.bms-ab.de` mit `bms.planspielplatte.de` als Ersatzzugang. Das Teilnahmeportal läuft unter `mitfahren.bms-ab.de`. Caddy läuft im Container `proxy-caddy-1` und ist auf dem Server mit dem Docker-Netz `fpp-web` verbunden. Das Server-Overlay aktiviert HTTPS und den Produktivmodus für Webdienst und Postfachdienst.
 
-1. Lege auf dem Server eine eigene Konfiguration auf Basis von `.env.example` an. Erzeuge einen eigenen zufälligen `BMS_SECRET_KEY` mit mindestens 50 Zeichen und ein eigenes Datenbankpasswort. Bewahre den Schlüssel geschützt und getrennt von Datenbanksicherungen auf. Nach einem Schlüsselwechsel muss das Postfachpasswort erneut eingetragen werden. Setze `BMS_ALLOWED_HOSTS=bms.planspielplatte.de`, `BMS_CSRF_TRUSTED_ORIGINS=https://bms.planspielplatte.de`, `BMS_HTTPS=1` und `BMS_DEBUG=0`.
+1. Lege bei einer Neuinstallation eine eigene Konfiguration auf Basis von `.env.example` an. Erzeuge einen eigenen zufälligen `BMS_SECRET_KEY` mit mindestens 50 Zeichen und ein eigenes Datenbankpasswort. Bewahre den Schlüssel geschützt und getrennt von Datenbanksicherungen auf. Nach einem Schlüsselwechsel muss das Postfachpasswort erneut eingetragen werden. Setze `BMS_ALLOWED_HOSTS=portal.bms-ab.de,bms.planspielplatte.de`, `BMS_CSRF_TRUSTED_ORIGINS=https://portal.bms-ab.de,https://bms.planspielplatte.de`, `BMS_RIDE_PORTAL_HOST=mitfahren.bms-ab.de` und `BMS_DEBUG=0`.
 2. Starte die Datenbank, führe die Migrationen aus und starte die App mit dem Server-Overlay. Der Webdienst ist im bestehenden externen Netz `fpp-web` unter `bms-web:8000` erreichbar. Compose veröffentlicht keinen BMS-Port am Server.
-3. Richte den Zugriffsschutz für den Testhost ein. Verwende eigene Zugangsdaten und verwalte den Kennworthash außerhalb der Versionsverwaltung. Ergänze den Hostblock in `/srv/fpp/proxy/conf/Caddyfile`, sobald die App läuft. Prüfe die gesamte Caddy-Konfiguration und lade sie bei erfolgreicher Prüfung neu.
+3. Richte in `/srv/fpp/proxy/conf/Caddyfile` die öffentlichen HTTPS-Hosts ein. Die Verwaltung verwendet persönliche BMS-Konten. Auf dem Teilnahmehost begrenzt Caddy den Zugriff auf die Routen für Teilnahme und Rechtstexte.
 4. Prüfe den Statusendpunkt `/health/` per HTTPS und öffne die Weboberfläche mit den eingerichteten Zugangsdaten. Halte den IMAP-Abruf bis zur ausdrücklichen Freigabe deaktiviert. Für Prüfung aus Codex benötigt die Umgebung eine Netzwerkfreigabe für den Hostnamen.
 
 ```bash
@@ -43,11 +43,23 @@ docker compose -f compose.yaml -f compose.server.yaml up -d
 ```
 
 ```caddyfile
-bms.planspielplatte.de {
-    basic_auth {
-        testadmin <CADDY_KENNWORTHASH>
+portal.bms-ab.de, bms.planspielplatte.de {
+    reverse_proxy bms-web:8000 {
+        header_up -Authorization
     }
-    reverse_proxy bms-web:8000
+}
+
+mitfahren.bms-ab.de {
+    redir / /teilnahme/ 302
+    @teilnahme path /teilnahme/ /teilnahme/antwort/ /teilnahme/code.js /impressum/ /datenschutz/
+    handle @teilnahme {
+        reverse_proxy bms-web:8000 {
+            header_up -Authorization
+        }
+    }
+    handle {
+        respond 404
+    }
 }
 ```
 
@@ -55,34 +67,32 @@ bms.planspielplatte.de {
 sudo docker exec proxy-caddy-1 caddy validate --config /etc/caddy/Caddyfile &&
 sudo docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile
 
-curl --fail --user testadmin https://bms.planspielplatte.de/health/
+curl --fail https://portal.bms-ab.de/health/
 ```
 
-Ersetze `<CADDY_KENNWORTHASH>` durch einen Hash aus `sudo docker exec -it proxy-caddy-1 caddy hash-password`. Caddy fragt das Passwort interaktiv ab. Caddy beschafft das Zertifikat, wenn DNS und öffentliche Erreichbarkeit für die Zertifikatsprüfung stimmen. Bis ein Bereitstellungszugang für dieses Projekt eingerichtet ist, führt der Serverbetreiber die Befehle aus. Die konkreten Deployment-Rechte sowie Sicherung und Wiederherstellung sind vor einem Produktivbetrieb festzulegen. Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Django vertraut im HTTPS-Betrieb der vom Proxy übermittelten Protokollinformation.
+Caddy beschafft das Zertifikat, wenn DNS und öffentliche Erreichbarkeit für die Zertifikatsprüfung stimmen. Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Django vertraut im HTTPS-Betrieb der vom Proxy übermittelten Protokollinformation.
 
-### Persönliche Konten für den Testserver
+### Persönliche Konten
 
-Lege vor der Umstellung im BMS-Compose-Verzeichnis das erste persönliche Administratorkonto an. Der Befehl fragt Benutzername und Passwort interaktiv ab. Bei einer Neuinstallation führe zuerst die Migrationen aus.
+Lege bei einer Neuinstallation nach den Migrationen im BMS-Compose-Verzeichnis das erste persönliche Administratorkonto an. Der Befehl fragt Benutzername und Passwort interaktiv ab.
 
 ```bash
 sudo docker compose -f compose.yaml -f compose.server.yaml exec web python manage.py createsuperuser
 ```
 
-1. Stelle den geprüften BMS-Stand bereit und behalte während der Prüfung den Caddy-Testzugang bei. Melde dich zusätzlich mit dem persönlichen Konto an und prüfe unter **Benutzer**, ob du ein weiteres Testkonto anlegen kannst.
-2. Prüfe mit diesem Testkonto **Kein Zugriff**, **Ansehen** und **Bearbeiten** an einer synthetischen Buchung. Prüfe den direkten Aufruf eines gesperrten Reiters und die Buchungsdetails aus dem Kalender. Melde dich ab und prüfe, dass direkte URLs zur Anmeldeseite führen.
-3. Entferne im Caddyfile den `basic_auth`-Block des BMS-Hosts. Prüfe die Caddy-Konfiguration mit `caddy validate` und lade sie mit `caddy reload` wie oben. In einem privaten Browserfenster soll die Domain zur BMS-Anmeldung führen. Prüfe `/health/`, einen direkten Buchungslink und die persönliche Anmeldung.
-
-Bei einer Rückkehr zu einer älteren BMS-Version ohne Kontoschutz aktiviere den Caddy-Testzugang vor der Rückkehr. Die BMS-Superuser verwalten die Konten. Die Reiterrechte normaler Konten werden direkt pro Benutzer gespeichert. **Bearbeiten** umfasst **Ansehen**. Funktionen, die Buchungen verändern, brauchen zusätzlich das Bearbeitungsrecht für Buchungen.
+Administratoren verwalten unter **Benutzer** die Konten und Reiterrechte. **Bearbeiten** umfasst **Ansehen**. Funktionen, die Buchungen verändern, brauchen zusätzlich das Bearbeitungsrecht für Buchungen. Prüfe in einem privaten Browserfenster die Anmeldung und den direkten Aufruf eines geschützten Buchungslinks.
 
 Die Anmeldung begrenzt Formularversuche pro Adresse und Minute in der gemeinsamen Datenbank. Im HTTPS-Betrieb ermittelt BMS die Adresse aus dem letzten von Caddy weitergegebenen Eintrag. Der Webdienst ist nur über den vertrauenswürdigen Proxy erreichbar. BMS speichert für die Begrenzung einen zeitgebundenen Hash und räumt abgelaufene Einträge bei weiteren Anmeldungen auf.
 
 ## Pilot im Produktivmodus
 
 1. Sichere vor dem Wechsel die Datenbank und die Serverkonfiguration. Prüfe, dass Caddy der einzige öffentliche Zugang zum Webdienst ist und die Anmeldung des Verwaltungsportals sowie das Teilnahmeportal über HTTPS erreichbar sind.
-2. Unter **Einstellungen → Impressum-Entwurf** sieht die Administration die noch zu ergänzenden Angaben in Blau. Hinterlege in `BMS_LEGAL_NOTICE_JSON` beide öffentlichen Texte als JSON-Objekt mit den Schlüsseln `impressum` und `datenschutz`. Verwende in der Compose-Umgebungsdatei einen einfach quotierten JSON-Wert und schreibe Absätze innerhalb der Textwerte als `\n\n`. Beide Seiten müssen auf dem Verwaltungs- und dem Teilnahmehost ohne Anmeldung erreichbar sein. Bei einer Pfadfreigabe vor dem Teilnahmeportal gehören `/impressum/` und `/datenschutz/` zu den erlaubten Pfaden.
-3. Stelle `BMS_PRODUCTION=1` ein. Im Produktivmodus erscheinen reguläre Buchungen und Vorschläge. Markierte Testbuchungen, Testabfragen und Simulationen liegen außerhalb dieses Betriebs. Prüfe alte Einträge aus früheren Testmail-Importen einzeln, da deren Herkunft für BMS unter Umständen nicht eindeutig erkennbar ist.
+2. Ergänze unter **Einstellungen → Rechtliche Angaben** das Impressum und die Datenschutzhinweise. Speichere Zwischenstände mit **Entwurf speichern**. Wähle **Veröffentlichen**, sobald beide Texte vollständig sind. Prüfe `/impressum/` und `/datenschutz/` auf dem Verwaltungs- und dem Teilnahmehost ohne Anmeldung. Eine bisherige Veröffentlichung aus `BMS_LEGAL_NOTICE_JSON` gilt bis zur ersten Veröffentlichung aus den Einstellungen.
+3. Im Serverbetrieb erscheinen reguläre Buchungen und Vorschläge. Markierte frühere Testeinträge bleiben gespeichert und ausschließlich in der Entwicklungsumgebung sichtbar. Prüfe ältere Einträge aus Testmail-Importen ohne Kennzeichnung einzeln.
 4. Speichere das SMTP-Konto und wähle **Verbindung prüfen**. Hinterlege für den ersten Versuch in `BMS_SMTP_PILOT_RECIPIENTS` ausschließlich deine beiden erreichbaren E-Mail-Adressen, durch ein Komma getrennt. Die Adressen dürfen auf dasselbe Postfach weiterleiten. Der Abgleich behandelt zwei Buchungen mit derselben normalisierten E-Mail-Adresse als dieselbe Person.
 5. Halte **Automatik** und **Automatische Teilnahmeabfragen für echte Buchungen erlauben** während des Pilots aus. Prüfe unter **Postfach → Versandkonto einrichten** die vorgemerkten Nachrichten und die Zahl freigegebener Pilotadressen, bevor du SMTP auf Server- und Anwendungsebene einschaltest. Lege zwei reguläre Buchungen mit deinen Adressen für denselben künftigen Termin und dieselbe Schule an. Starte die Abfrage auf genau dieser Kachel.
 6. Prüfe beide Zustellungen und öffne die Zugänge in getrennten Browsersitzungen. Nach der ersten Zusage ist die Kontaktliste leer. Nach einer zweiten Zusage erscheinen nur die freigegebenen Kontaktwege. Ein Widerruf muss die betroffenen Kontakte aus der Liste nehmen. Für den Übergang zu weiteren Empfängern brauchen die Versandfreigaben und die Reichweite des Pilotfilters eine ausdrückliche Entscheidung.
 
 Mit hinterlegten Pilotadressen sind nur manuelle SMTP-Abfragen möglich. Zum Pausieren schalte den SMTP-Versand im Versandkonto aus. Vorgemerkte Aufträge werden bei erneuter Freigabe wieder verarbeitet, sofern sie zur dann eingestellten Empfängerliste passen.
+
+Bei einem Rollback auf eine Version vor 0.27 erscheinen die zuletzt in BMS veröffentlichten Rechtstexte nur, wenn sie zuvor als öffentliche Fassung in `BMS_LEGAL_NOTICE_JSON` übernommen wurden. Die Einstellung umfasst beide Texte als JSON-Objekt mit den Schlüsseln `impressum` und `datenschutz`.

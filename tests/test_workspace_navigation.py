@@ -143,7 +143,7 @@ class WorkspaceNavigationPermissionsTests(TestCase):
     def test_public_login_still_has_version_without_account_or_workspace_navigation(self):
         response = self.client.get("/anmelden/")
 
-        self.assertContains(response, "Testbetrieb")
+        self.assertNotContains(response, "Testbetrieb")
         self.assertContains(response, 'class="version"')
         self.assertNotContains(response, 'aria-label="Hauptnavigation"')
         self.assertNotContains(response, '>Mein Konto</summary>')

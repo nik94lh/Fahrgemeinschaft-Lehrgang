@@ -13,7 +13,7 @@
 .access-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1fr); gap: .75rem; align-items: center; }
 .access-field label { font-weight: 600; }
 .access-field select { min-width: 0; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .45rem; background: white; color: var(--ink); font: inherit; }
-.account-list-actions { display: flex; flex-wrap: wrap; column-gap: .85rem; }
+.account-list-actions { display: flex; flex-wrap: wrap; gap: .35rem .5rem; }
 .account-identity { overflow-wrap: anywhere; }
 @media (max-width: 690px) {
     .account-layout { grid-template-columns: minmax(0, 1fr); gap: .9rem; }

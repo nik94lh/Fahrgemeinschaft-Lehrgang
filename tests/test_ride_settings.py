@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
 
 from bookings.models import RideConfiguration
 
@@ -80,6 +81,23 @@ class RideSettingsTests(TestCase):
                 self.assertContains(settings_page, '<strong class="workspace-nav-current">Einstellungen</strong>', html=True)
                 self.assertContains(ride_list, f'href="{SETTINGS_URL}"', count=2)
                 self.assertNotContains(ride_list, f'href="{LEGACY_URL}"')
+
+    @override_settings(HTTPS=True, BMS_LEGAL_NOTICE_JSON="")
+    def test_legal_editor_and_mailbox_action_are_inline_and_only_visible_to_secure_admin(self):
+        self.client.force_login(self.editor)
+        self.assertNotContains(self.client.get(SETTINGS_URL, secure=True), 'id="rechtliche-angaben"')
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get(SETTINGS_URL), 'id="rechtliche-angaben"')
+
+        page = self.client.get(SETTINGS_URL, secure=True)
+        self.assertContains(page, 'id="rechtliche-angaben"')
+        self.assertContains(page, "Noch nicht veröffentlicht")
+        self.assertContains(page, f'action="{reverse("legal_settings_save")}#rechtliche-angaben"')
+        for field in ("impressum", "datenschutz"):
+            self.assertContains(page, f'name="{field}"')
+        self.assertContains(page, '<button type="submit" class="secondary-button" name="action" value="save">Entwurf speichern</button>', html=True)
+        self.assertContains(page, '<button type="submit" name="action" value="publish">Veröffentlichen</button>', html=True)
+        self.assertContains(page, f'<a class="button-link" href="{reverse("mailbox")}">Postfach öffnen</a>', html=True)
 
     def test_legacy_bookmarks_and_post_forms_continue_at_canonical_settings(self):
         self.client.force_login(self.editor)

@@ -10,7 +10,7 @@
     .booking-timeline-row h3 { font-size: 1.025rem; }
     .booking-timeline-time, .booking-timeline-note { color: var(--muted); font-size: .9rem; }
     .booking-timeline-changes { padding-inline-start: 1.1rem; margin-block: .3rem 0; }
-    .booking-timeline-link { display: inline-block; margin-block-start: .25rem; }
+    .booking-timeline-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-start: .35rem; }
     .booking-detail-actions { margin-block-start: 1rem; }
     .booking-detail-actions a { border-color: #a97780; color: #812736; }
     .booking-detail-actions a:hover { background: #f9ecee; }
@@ -77,11 +77,15 @@
                         {% elif entry.event.state == 'applied' or entry.event.state == 'reviewed' %}
                             <p class="booking-timeline-note">Kein Statuswechsel protokolliert.</p>
                         {% endif %}
-                        {% if entry.event.state == 'needs_review' and workspace_view.review %}
-                            <a class="booking-timeline-link" href="{% url 'review_detail' entry.event.pk %}">Klärungsfall öffnen</a>
-                        {% endif %}
-                        {% if entry.event.receipt_id %}
-                            <a class="booking-timeline-link" href="{% url 'mail_receipt' entry.event.receipt_id %}">Im Mail-Eingang ansehen</a>
+                        {% if entry.event.receipt_id or entry.event.state == 'needs_review' and workspace_view.review %}
+                            <div class="booking-timeline-actions">
+                                {% if entry.event.state == 'needs_review' and workspace_view.review %}
+                                    <a class="button-link button-link--compact" href="{% url 'review_detail' entry.event.pk %}">Klärungsfall öffnen</a>
+                                {% endif %}
+                                {% if entry.event.receipt_id %}
+                                    <a class="button-link button-link--compact" href="{% url 'mail_receipt' entry.event.receipt_id %}">Im Mail-Eingang ansehen</a>
+                                {% endif %}
+                            </div>
                         {% endif %}
                     </li>
                 {% endfor %}
