@@ -198,6 +198,7 @@ class OutboundSettingsTests(WorkspaceTestCase):
                     release_mode="pilot", pilot_recipient_addresses=addresses,
                 ), secure=True)
                 self.assertEqual(response.status_code, 400)
+                self.assertContains(response, 'href="#id_pilot_recipient_addresses"', status_code=400)
                 self.assertEqual(OutboundMailConfiguration.objects.get().release_mode, "off")
                 self.assertFalse(outbound_enabled())
 

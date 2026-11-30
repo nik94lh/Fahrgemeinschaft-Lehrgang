@@ -143,16 +143,16 @@
             <details id="calendar-course-list" data-live-preserve class="calendar-list">
                 <summary>Terminliste mit Uhrzeiten</summary>
                 <div id="calendar-course-list-scroll" data-live-preserve class="table-scroll" tabindex="0" role="region" aria-label="Lehrgänge mit Uhrzeiten">
-                    <table class="mobile-table">
-                        <thead><tr><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Beginn</th><th scope="col">Ende</th><th scope="col">Plätze</th></tr></thead>
-                        <tbody>
+                    <table role="table" class="mobile-table" aria-label="Lehrgänge mit Uhrzeiten">
+                        <thead role="rowgroup"><tr role="row"><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Beginn</th><th scope="col">Ende</th><th scope="col">Plätze</th></tr></thead>
+                        <tbody role="rowgroup">
                             {% for session in sessions %}
-                                <tr>
-                                    <td data-label="Lehrgang"><a href="{% url 'calendar_detail' session.pk %}?{{ current_query }}">{{ session.course.name }}</a></td>
-                                    <td data-label="Schulungsort">{{ session.get_venue_display }}</td>
-                                    <td data-label="Beginn"><time datetime="{{ session.starts_at|date:'c' }}">{{ session.starts_at|date:"d.m.Y, H:i" }}</time></td>
-                                    <td data-label="Ende"><time datetime="{{ session.ends_at|date:'c' }}">{{ session.ends_at|date:"d.m.Y, H:i" }}</time></td>
-                                    <td data-label="Plätze">{{ session.seat_count }}</td>
+                                <tr role="row">
+                                    <td role="cell" data-label="Lehrgang"><a href="{% url 'calendar_detail' session.pk %}?{{ current_query }}">{{ session.course.name }}</a></td>
+                                    <td role="cell" data-label="Schulungsort">{{ session.get_venue_display }}</td>
+                                    <td role="cell" data-label="Beginn"><time datetime="{{ session.starts_at|date:'c' }}">{{ session.starts_at|date:"d.m.Y, H:i" }}</time></td>
+                                    <td role="cell" data-label="Ende"><time datetime="{{ session.ends_at|date:'c' }}">{{ session.ends_at|date:"d.m.Y, H:i" }}</time></td>
+                                    <td role="cell" data-label="Plätze">{{ session.seat_count }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>

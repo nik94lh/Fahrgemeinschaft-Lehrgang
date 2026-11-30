@@ -69,6 +69,13 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
         self.assertNotContains(response, 'id="live-update-status"')
         self.assertNotContains(response, 'src="/assets/workspace-chrome.js')
 
+    def test_live_status_is_available_before_the_first_message(self):
+        response = self.client.get("/kalender/")
+        self.assertContains(
+            response, '<p id="live-update-status" class="workspace-live-status" role="status" aria-atomic="true"></p>',
+            html=True,
+        )
+
     def test_workspace_menu_script_is_available_without_a_live_region(self):
         account = self.client.get("/konto/")
 

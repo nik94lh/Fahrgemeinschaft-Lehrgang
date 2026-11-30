@@ -13,9 +13,9 @@
     {% if password_reset %}<p class="notice" role="status">Das Passwort wurde zurückgesetzt.</p>{% endif %}
     <section class="panel" aria-labelledby="accounts-heading">
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="accounts-heading">
-            <table class="mobile-table">
-                <thead>
-                    <tr>
+            <table role="table" class="mobile-table" aria-labelledby="accounts-heading">
+                <thead role="rowgroup">
+                    <tr role="row">
                         <th scope="col">Benutzername</th>
                         <th scope="col">Kontotyp</th>
                         <th scope="col">Status</th>
@@ -23,22 +23,22 @@
                         <th scope="col">Aktionen</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                     {% for account in page_obj %}
-                        <tr>
-                            <td data-label="Benutzername" class="account-identity">{{ account.get_username }}</td>
-                            <td data-label="Kontotyp">{% if account.is_superuser %}Administrator{% else %}Benutzer{% endif %}</td>
-                            <td data-label="Status">
+                        <tr role="row">
+                            <td role="cell" data-label="Benutzername" class="account-identity">{{ account.get_username }}</td>
+                            <td role="cell" data-label="Kontotyp">{% if account.is_superuser %}Administrator{% else %}Benutzer{% endif %}</td>
+                            <td role="cell" data-label="Status">
                                 {% if account.is_active %}<span class="status-label status-confirmed">Aktiv</span>
                                 {% else %}<span class="status-label status-cancelled">Deaktiviert</span>{% endif %}
                             </td>
-                            <td data-label="Letzte Anmeldung">
+                            <td role="cell" data-label="Letzte Anmeldung">
                                 {% with last_login=account.last_login|timezone:"Europe/Berlin" %}
                                     {% if last_login %}<time datetime="{{ last_login|date:'c' }}">{{ last_login|date:"d.m.Y, H:i" }} Uhr</time>
                                     {% else %}Noch nie{% endif %}
                                 {% endwith %}
                             </td>
-                            <td data-label="Aktionen">
+                            <td role="cell" data-label="Aktionen">
                                 {% if account.pk == request.user.pk %}
                                     <a href="{% url 'account' %}">Mein Konto</a>
                                 {% else %}

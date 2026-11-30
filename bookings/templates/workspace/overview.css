@@ -33,7 +33,7 @@
     .dashboard-ride-action:hover { color: var(--accent-strong); background: transparent; text-decoration: underline; }
 }
 
-@media (max-width: 560px) {
+@container data-table (inline-size <= 33rem) {
     .dashboard-course-table { margin-block-start: -.25rem; }
     .dashboard-course-table tr { padding: .65rem 0; }
     .dashboard-course-table td { display: block; padding: 0; }

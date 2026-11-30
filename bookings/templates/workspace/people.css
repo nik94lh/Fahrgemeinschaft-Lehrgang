@@ -4,6 +4,8 @@
 
 @media (max-width: 700px) {
     .people-search { grid-template-columns: minmax(0, 1fr); }
+}
+@container data-table (inline-size <= 39rem) {
     .people-directory tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
     .people-directory .person-name, .people-directory .person-course { grid-column: 1 / -1; }
     .people-directory .person-name { font-size: 1.06rem; }

@@ -55,18 +55,18 @@
         {% endif %}
         {% if page_obj.object_list %}
             <div class="table-scroll" tabindex="0" role="region" aria-label="Importierte Nachrichten">
-                <table class="mobile-table">
-                    <thead>
-                        <tr><th scope="col">Abruf</th><th scope="col">Erkannte Mail</th><th scope="col">Ergebnis</th><th scope="col">Details</th></tr>
+                <table role="table" class="mobile-table" aria-label="Importierte Nachrichten">
+                    <thead role="rowgroup">
+                        <tr role="row"><th scope="col">Abruf</th><th scope="col">Erkannte Mail</th><th scope="col">Ergebnis</th><th scope="col">Details</th></tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                         {% if archive %}
                             {% for event in page_obj %}
-                                <tr>
-                                    <td data-label="Abruf"><span>{{ event.imported_at|date:"d.m.Y, H:i" }}<small>Ereignis {{ event.pk }}</small></span></td>
-                                    <td data-label="Erkannte Mail"><span><strong>{{ event.get_kind_display }}</strong>{% if event.seat and workspace_view.bookings %}<small>{{ event.seat.participant.name|default:"Ohne Teilnehmer" }} · {{ event.seat.session.course.name }}</small>{% endif %}</span></td>
-                                    <td data-label="Ergebnis"><span class="status-label status-{{ event.state }}">{{ event.get_state_display }}</span></td>
-                                    <td data-label="Details">
+                                <tr role="row">
+                                    <td role="cell" data-label="Abruf"><span>{{ event.imported_at|date:"d.m.Y, H:i" }}<small>Ereignis {{ event.pk }}</small></span></td>
+                                    <td role="cell" data-label="Erkannte Mail"><span><strong>{{ event.get_kind_display }}</strong>{% if event.seat and workspace_view.bookings %}<small>{{ event.seat.participant.name|default:"Ohne Teilnehmer" }} · {{ event.seat.session.course.name }}</small>{% endif %}</span></td>
+                                    <td role="cell" data-label="Ergebnis"><span class="status-label status-{{ event.state }}">{{ event.get_state_display }}</span></td>
+                                    <td role="cell" data-label="Details">
                                         {% if event.state in case_states and workspace_view.review %}
                                             <a href="{% url 'review_detail' event.pk %}">Klärungsfall ansehen</a>
                                         {% elif event.seat_id and workspace_view.bookings %}
@@ -79,16 +79,16 @@
                             {% endfor %}
                         {% else %}
                             {% for receipt in page_obj %}
-                                <tr>
-                                    <td data-label="Abruf"><span>{{ receipt.observed_at|date:"d.m.Y, H:i" }}<small>{{ receipt.get_mailbox_slot_display }} · IMAP-Nr. {{ receipt.uid }}</small></span></td>
-                                    <td data-label="Erkannte Mail">
+                                <tr role="row">
+                                    <td role="cell" data-label="Abruf"><span>{{ receipt.observed_at|date:"d.m.Y, H:i" }}<small>{{ receipt.get_mailbox_slot_display }} · IMAP-Nr. {{ receipt.uid }}</small></span></td>
+                                    <td role="cell" data-label="Erkannte Mail">
                                         <span><strong>{{ receipt.fields.mail_type|default:"Nicht ausgewertet" }}</strong>
                                         {% if receipt.fields.participant_name or receipt.fields.course_name %}
                                             <small>{{ receipt.fields.participant_name|default:"Teilnehmer offen" }} · {{ receipt.fields.course_name|default:"Lehrgang offen" }}</small>
                                         {% endif %}</span>
                                     </td>
-                                    <td data-label="Ergebnis"><span class="status-label status-{{ receipt.outcome }}">{{ receipt.get_outcome_display }}</span></td>
-                                    <td data-label="Details"><a href="{% url 'mail_receipt' receipt.pk %}" aria-label="Mail {{ receipt.uid }} ansehen">Mail ansehen</a></td>
+                                    <td role="cell" data-label="Ergebnis"><span class="status-label status-{{ receipt.outcome }}">{{ receipt.get_outcome_display }}</span></td>
+                                    <td role="cell" data-label="Details"><a href="{% url 'mail_receipt' receipt.pk %}" aria-label="Mail {{ receipt.uid }} ansehen">Mail ansehen</a></td>
                                 </tr>
                             {% endfor %}
                         {% endif %}

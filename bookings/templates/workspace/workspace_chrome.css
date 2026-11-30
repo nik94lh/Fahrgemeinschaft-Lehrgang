@@ -37,7 +37,7 @@
 .workspace-chrome-environment { color: #e6edf9; font-size: .79rem; }
 .workspace-chrome-environment .version, .workspace-account-environment .version { font-variant-numeric: tabular-nums; }
 .workspace-chrome:not(.workspace-chrome-public) .workspace-chrome-environment { padding-inline-end: .75rem; border-inline-end: 1px solid #687c9c; }
-.workspace-live-status:not([hidden]) { padding-block: .25rem .55rem; color: #e6edf9; font-size: .85rem; }
+.workspace-live-status:not(:empty) { padding-block: .25rem .55rem; color: #e6edf9; font-size: .85rem; }
 .workspace-automation button {
     display: inline-flex;
     align-items: center;

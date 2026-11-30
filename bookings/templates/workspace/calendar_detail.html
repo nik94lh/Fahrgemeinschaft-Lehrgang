@@ -15,17 +15,17 @@
         <h2 id="seat-title">Buchungen zum Termin</h2>
         {% if seats %}
             <div class="table-scroll" tabindex="0" role="region" aria-labelledby="seat-title">
-                <table class="mobile-table">
-                    <thead><tr><th scope="col">Teilnehmer/in</th><th scope="col">Status</th><th scope="col">Buchungsreferenz</th></tr></thead>
-                    <tbody>
+                <table role="table" class="mobile-table" aria-labelledby="seat-title">
+                    <thead role="rowgroup"><tr role="row"><th scope="col">Teilnehmer/in</th><th scope="col">Status</th><th scope="col">Buchungsreferenz</th></tr></thead>
+                    <tbody role="rowgroup">
                         {% for seat in seats %}
-                            <tr>
-                                <td data-label="Teilnehmer/in">
+                            <tr role="row">
+                                <td role="cell" data-label="Teilnehmer/in">
                                     {% if seat.participant %}<a href="{% url 'booking_participant' seat.pk %}">{{ seat.participant.name }}</a>{% else %}—{% endif %}<br>
                                     <small><a href="{% url 'booking_detail' seat.pk %}">Buchungs-ID {{ seat.pk|stringformat:'d' }}</a></small>
                                 </td>
-                                <td data-label="Status">{{ seat.get_status_display }}</td>
-                                <td data-label="Buchungsreferenz">{{ seat.external_reference|default:"—" }}</td>
+                                <td role="cell" data-label="Status">{{ seat.get_status_display }}</td>
+                                <td role="cell" data-label="Buchungsreferenz">{{ seat.external_reference|default:"—" }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

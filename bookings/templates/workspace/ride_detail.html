@@ -161,23 +161,23 @@
         <h2 id="ride-bookings">{% if round_trip and case.currently_matches %}Zugeordnete Buchungen{% else %}Zuletzt zugeordnete Buchungen{% endif %}</h2>
         {% if seats %}
             <div class="table-scroll" tabindex="0" role="region" aria-labelledby="ride-bookings">
-                <table class="mobile-table">
-                    <thead><tr>
+                <table role="table" class="mobile-table" aria-labelledby="ride-bookings">
+                    <thead role="rowgroup"><tr role="row">
                         <th scope="col">Buchung</th><th scope="col">Teilnehmer/in</th>
                         <th scope="col">Lehrgang</th><th scope="col">Lehrgangsbeginn</th><th scope="col">Lehrgangsende</th>
                         <th scope="col">Buchungsstatus</th>
                     </tr></thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                         {% for seat in seats %}
-                            <tr>
-                                <td data-label="Buchung">
+                            <tr role="row">
+                                <td role="cell" data-label="Buchung">
                                     {% if workspace_view.bookings %}<a href="{% url 'booking_detail' seat.pk %}">Buchungs-ID {{ seat.pk|stringformat:"d" }}</a>{% else %}Buchungs-ID {{ seat.pk|stringformat:"d" }}{% endif %}
                                 </td>
-                                <td data-label="Teilnehmer/in">{{ seat.participant.name|default:"Ohne Zuordnung" }}</td>
-                                <td data-label="Lehrgang">{% if workspace_view.calendar %}<a href="{% url 'calendar_detail' seat.session_id %}">{{ seat.session.course.name }}</a>{% else %}{{ seat.session.course.name }}{% endif %}</td>
-                                <td data-label="Lehrgangsbeginn">{{ seat.session.starts_at|date:"d.m.Y, H:i" }}</td>
-                                <td data-label="Lehrgangsende">{{ seat.session.ends_at|date:"d.m.Y, H:i" }}</td>
-                                <td data-label="Buchungsstatus">{{ seat.get_status_display }}</td>
+                                <td role="cell" data-label="Teilnehmer/in">{{ seat.participant.name|default:"Ohne Zuordnung" }}</td>
+                                <td role="cell" data-label="Lehrgang">{% if workspace_view.calendar %}<a href="{% url 'calendar_detail' seat.session_id %}">{{ seat.session.course.name }}</a>{% else %}{{ seat.session.course.name }}{% endif %}</td>
+                                <td role="cell" data-label="Lehrgangsbeginn">{{ seat.session.starts_at|date:"d.m.Y, H:i" }}</td>
+                                <td role="cell" data-label="Lehrgangsende">{{ seat.session.ends_at|date:"d.m.Y, H:i" }}</td>
+                                <td role="cell" data-label="Buchungsstatus">{{ seat.get_status_display }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

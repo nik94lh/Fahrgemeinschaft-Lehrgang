@@ -29,8 +29,8 @@
     <section class="panel">
         {% if booking_rows %}
             <div class="table-scroll" tabindex="0" role="region" aria-label="Buchungsliste">
-                <table class="mobile-table listing-table booking-list" role="table">
-                    <thead><tr><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Zeitraum</th><th scope="col">Teilnehmer/in</th><th scope="col">Status</th></tr></thead>
+                <table class="mobile-table listing-table booking-list" role="table" aria-label="Buchungsliste">
+                    <thead role="rowgroup"><tr role="row"><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Zeitraum</th><th scope="col">Teilnehmer/in</th><th scope="col">Status</th></tr></thead>
                     <tbody role="rowgroup">{% for row in booking_rows %}{% with seat=row.seat %}
                         <tr role="row">
                             <td role="cell" class="booking-course" data-label="Lehrgang">

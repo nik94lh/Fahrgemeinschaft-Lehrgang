@@ -18,7 +18,6 @@
 
     function showStatus(message = "") {
         if (status && status.textContent !== message) {
-            status.hidden = !message;
             status.textContent = message;
         }
     }
@@ -40,7 +39,9 @@
     }
 
     function hasActiveEditing(region) {
-        if (region.contains(document.activeElement)) {
+        const focused = document.activeElement;
+        // Refreshing the contents preserves focus on the region itself.
+        if (focused !== region && region.contains(focused)) {
             return true;
         }
         const selection = document.getSelection();

@@ -60,7 +60,7 @@ body:has(.workspace-main-wide) { --workspace-max: none; }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.25rem; }
 .stats div { padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .65rem; box-shadow: 0 2px 8px #162b4810; }
 .stats dd { font-size: 1.85rem; font-weight: 750; }
-.table-scroll { overflow-x: auto; }
+.table-scroll { overflow-x: auto; container: data-table / inline-size; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 th, td { padding: .65rem .65rem .65rem 0; border-block-end: 1px solid var(--rule); }
 th { color: var(--muted); font-size: .9rem; white-space: nowrap; }
@@ -86,9 +86,28 @@ td { vertical-align: top; }
 .secondary-button:hover { background: #edf2ff; }
 .notice { margin-block-end: 1rem; padding: .75rem 1rem; background: #e8f4ee; border: 1px solid #a7cbb6; border-radius: .5rem; }
 .notice a { color: var(--accent); }
+.form-error-summary {
+    margin-block-end: 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid #c3813a;
+    border-radius: .45rem;
+    background: #fff6e4;
+    color: #632d12;
+}
+.form-error-summary ul { margin-block: .35rem 0; padding-inline-start: 1.15rem; }
+.form-error-summary ul:empty { display: none; }
+.form-error-summary a { color: inherit; }
+.panel :is(input, select, textarea):is([aria-invalid="true"], :user-invalid):not(:focus-visible) {
+    outline: 1px solid #a04422;
+    outline-offset: -1px;
+}
 
 @media (max-width: 560px) {
     .ride-heading { font-size: clamp(1.25rem, 6vw, 1.85rem); }
+    .booking-progress { min-inline-size: 0; }
+}
+
+@container data-table (inline-size <= 33rem) {
     .mobile-table, .mobile-table tbody, .mobile-table tr { display: block; }
     .mobile-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .mobile-table tr { padding: .35rem 0; border-block-end: 1px solid var(--rule); }
@@ -96,7 +115,7 @@ td { vertical-align: top; }
     .mobile-table td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .65rem; padding: .35rem 0; border: 0; overflow-wrap: anywhere; }
     .mobile-table td::before { content: attr(data-label); color: var(--muted); font-size: .9rem; }
     .mobile-table .booking-status-cell { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
-    .booking-progress { min-inline-size: 0; }
+    .mobile-table .booking-progress { min-inline-size: 0; }
     .receipt-list td { padding: .4rem .65rem; }
     .receipt-list .status-label { justify-self: start; }
 }
