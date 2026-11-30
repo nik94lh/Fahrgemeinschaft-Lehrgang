@@ -7,6 +7,7 @@ from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_safe
 
 from accounts import views as account_views
+from accounts.mfa_views import account_mfa_challenge, account_mfa_setup
 from bookings import views
 from bookings.booking_create import booking_create
 from bookings.booking_delete_view import booking_delete
@@ -74,9 +75,11 @@ urlpatterns = [
     path("assets/ride-simulation.js", ride_simulation_script, name="ride_simulation_script"),
     path("favicon.png", favicon, name="favicon"),
     path("anmelden/", account_views.WorkspaceLoginView.as_view(), name="login"),
+    path("anmelden/zweitfaktor/", account_mfa_challenge, name="account_mfa_challenge"),
     path("abmelden/", LogoutView.as_view(), name="logout"),
     path("konto/", account_views.account_home, name="account"),
     path("konto/passwort/", account_views.AccountPasswordChangeView.as_view(), name="account_password_change"),
+    path("konto/zweitfaktor/", account_mfa_setup, name="account_mfa_setup"),
     path("benutzer/", account_views.account_list, name="account_list"),
     path("benutzer/neu/", account_views.account_create, name="account_create"),
     path("benutzer/<int:user_id>/", account_views.account_edit, name="account_edit"),

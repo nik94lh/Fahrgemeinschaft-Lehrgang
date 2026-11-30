@@ -11,18 +11,21 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.http import Http404
+from django.middleware.csrf import rotate_token
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
-from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .access import can_view, home_url, is_workspace_admin
 from .forms import AccountAdminRoleForm, AccountCreateForm, AccountEditForm
 from .login_throttle import login_retry_after
+from .mfa import CHALLENGE_SECONDS, LOGIN_CHALLENGE, factor_for, setup_required
 from .sessions import (
     account_session_revision,
     remember_session_revision,
@@ -51,16 +54,34 @@ class WorkspaceLoginView(LoginView):
             )
         return super().post(request, *args, **kwargs)
 
+    @sensitive_variables()
     def form_valid(self, form):
         with transaction.atomic():
             user = _lock_current_account(form.get_user())
             if user is None:
                 form.add_error(None, form.get_invalid_login_error())
                 return self.form_invalid(form)
+            administrator = is_workspace_admin(user)
+            factor = factor_for(user) if administrator else None
+            if factor is not None and factor.secret_encrypted:
+                self.request.session.flush()
+                self.request.session[LOGIN_CHALLENGE] = {
+                    "user_id": user.pk,
+                    "username": user.get_username(),
+                    "backend": form.get_user().backend,
+                    "password_proof": user.get_session_auth_hash(),
+                    "revision": account_session_revision(user),
+                    "next": self.get_redirect_url(),
+                    "until": timezone.now().timestamp() + CHALLENGE_SECONDS,
+                }
+                rotate_token(self.request)
+                return redirect("account_mfa_challenge")
             response = super().form_valid(form)
             # Capture the revision while ordered against account deactivation.
             # The session may be written to storage after this transaction ends.
             remember_session_revision(self.request, user)
+            if administrator and setup_required(factor):
+                return redirect("account_mfa_setup")
             return response
 
     def get_success_url(self):

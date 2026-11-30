@@ -3,6 +3,7 @@
 import imaplib
 from collections import Counter
 
+from django.conf import settings
 from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
@@ -39,6 +40,17 @@ def _active_jobs():
     return ContactReplayJob.objects.filter(status__in=ACTIVE_STATES).order_by("pk")
 
 
+def receipt_can_be_rechecked(receipt):
+    return not settings.BMS_PRODUCTION or (
+        receipt is not None and receipt.trusted_delivery and receipt.event_id is not None
+    )
+
+
+def _require_approved_source(config):
+    if not config.automatic_import_allowed:
+        raise ContactReplayError("Die Herkunft aus diesem Importordner ist für den Adressabgleich nicht freigegeben.")
+
+
 def _replay_cursor(config) -> MailboxCursor:
     cursor = MailboxCursor.objects.filter(source_id=config.source_id).first()
     if cursor is None or not (1 <= cursor.uid_validity <= MAX_UID and 1 <= cursor.last_uid <= MAX_UID):
@@ -71,6 +83,7 @@ def queue_contact_replay(slot=MailboxConfiguration.Slot.FIRST) -> ContactReplayJ
         raise ContactReplayError("Die IMAP-Einstellungen für den Kontaktabgleich sind nicht verfügbar.") from None
     if config is None:
         raise ContactReplayError("Aktiviere zuerst den Abruf des freigegebenen Postfachs.")
+    _require_approved_source(config)
     cursor = _replay_cursor(config)
     active = _active_jobs().first() or _create_replay_job(cursor, last_uid=0, upper_uid=cursor.last_uid)
     if active.source_id == cursor.source_id and active.uid_validity == cursor.uid_validity:
@@ -80,6 +93,8 @@ def queue_contact_replay(slot=MailboxConfiguration.Slot.FIRST) -> ContactReplayJ
 
 def queue_receipt_contact_replay(receipt: MailReceipt) -> ContactReplayJob:
     """Queue the exact UID of a recorded mail in the active import folder."""
+    if not receipt_can_be_rechecked(receipt):
+        raise ContactReplayError(ContactReplayResult.UNVERIFIED_SOURCE.value)
     event = receipt.event
     if not event or event.state != EmailEvent.State.APPLIED or event.kind not in ACTIVATION_EVENTS:
         raise ContactReplayError("Für diesen Eingang fehlt eine angewendete Buchungszuordnung.")
@@ -92,6 +107,7 @@ def queue_receipt_contact_replay(receipt: MailReceipt) -> ContactReplayJob:
         raise ContactReplayError("Die IMAP-Einstellungen für den Kontaktabgleich sind nicht verfügbar.") from None
     if config is None:
         raise ContactReplayError("Dieser Eingang gehört nicht zum aktuellen Importordner eines aktiven Postfachs.")
+    _require_approved_source(config)
     cursor = _replay_cursor(config)
     if receipt.uid_validity != cursor.uid_validity or not 1 <= receipt.uid <= cursor.last_uid:
         raise ContactReplayError("Dieser Eingang gehört nicht zum aktuellen Importordner oder zur aktuellen Ordnergeneration.")
@@ -109,6 +125,7 @@ def _scan_step(job: ContactReplayJob) -> tuple[int, Counter[str]]:
     config = configuration_for_source(job.source_id, load_first=load_configuration)
     if config is None:
         raise ContactReplayError("Das ausgewählte Postfach wurde geändert oder der Abruf wurde deaktiviert.")
+    _require_approved_source(config)
     if job.last_uid > job.upper_uid:
         raise ContactReplayError("Der gespeicherte UID-Bereich des Auftrags ist ungültig.")
     if job.last_uid == job.upper_uid:
@@ -123,8 +140,18 @@ def _scan_step(job: ContactReplayJob) -> tuple[int, Counter[str]]:
         window_end = min(job.upper_uid, job.last_uid + SEARCH_WINDOW)
         uids = _search(client, job.last_uid + 1, window_end)
         batch = uids[:BATCH_SIZE]
+        end_uid = batch[-1] if len(uids) > BATCH_SIZE else window_end
+        receipts = {
+            receipt.uid: receipt
+            for receipt in MailReceipt.objects.filter(
+                source_id=job.source_id, uid_validity=job.uid_validity, uid__gt=job.last_uid, uid__lte=end_uid,
+            )
+        }
         messages = {}
         for uid in batch:
+            if not receipt_can_be_rechecked(receipts.get(uid)):
+                messages[uid] = (None, ContactReplayResult.UNVERIFIED_SOURCE.value)
+                continue
             try:
                 raw, detail = _read_message(client, uid)
             except ImapMessageError as error:
@@ -132,13 +159,6 @@ def _scan_step(job: ContactReplayJob) -> tuple[int, Counter[str]]:
             messages[uid] = (raw, detail)
 
     # The bounded batch is read before taking the booking import lock.
-    end_uid = batch[-1] if len(uids) > BATCH_SIZE else window_end
-    receipts = {
-        receipt.uid: receipt
-        for receipt in MailReceipt.objects.filter(
-            source_id=job.source_id, uid_validity=job.uid_validity, uid__gt=job.last_uid, uid__lte=end_uid,
-        )
-    }
     for uid in receipts.keys() - messages.keys():
         messages[uid] = (None, "Die Mail ist im Importordner nicht mehr verfügbar.")
 
@@ -146,7 +166,10 @@ def _scan_step(job: ContactReplayJob) -> tuple[int, Counter[str]]:
     checked_at = timezone.now()
     for uid, (raw, detail) in messages.items():
         receipt = receipts.get(uid)
-        if raw is None:
+        if not receipt_can_be_rechecked(receipt):
+            outcome = ContactReplayResult.UNVERIFIED_SOURCE
+            detail = outcome.value
+        elif raw is None:
             outcome = ContactReplayResult.UNREADABLE
         else:
             outcome, candidate, detail = check_contact_replay(raw, imported_event_id=receipt.event_id if receipt else None)

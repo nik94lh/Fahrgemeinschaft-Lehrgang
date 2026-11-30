@@ -2,17 +2,18 @@ from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404, HttpResponse, HttpResponseForbidden
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils.cache import add_never_cache_headers, patch_vary_headers
 
 from config.middleware import is_ride_portal_host
 
 from .access import can_edit, can_view, is_active_user, is_workspace_admin
+from .mfa import MFA_VERIFIED, factor_for, setup_required
 from .sessions import session_revision_is_current
 
 
 PUBLIC_ROUTES = frozenset({
-    "health", "live_script", "workspace_chrome_script", "favicon", "login",
+    "health", "live_script", "workspace_chrome_script", "favicon", "login", "account_mfa_challenge",
 })
 RIDE_PORTAL_ROUTES = frozenset({"ride_portal", "ride_portal_reply", "ride_portal_script"})
 PUBLIC_LEGAL_ROUTES = frozenset({"legal_notice", "privacy_notice"})
@@ -21,8 +22,10 @@ TEST_ONLY_ROUTES = frozenset({
     "ride_simulation_response", "ride_simulation_script",
 })
 ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout"})
+MFA_SETUP_ROUTES = frozenset({"account", "account_mfa_setup", "logout"})
 ADMIN_ROUTES = frozenset({
-    "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role", "ride_automation",
+    "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role",
+    "account_mfa_setup", "ride_automation",
     "outbound_settings", "outbound_probe", "legal_draft", "legal_settings_save",
 })
 VIEW_ROUTES = {
@@ -120,6 +123,15 @@ class WorkspaceAccessMiddleware:
             return None
 
         live_request = request.headers.get("X-BMS-Live") == "1"
+        if is_workspace_admin(request.user):
+            factor = factor_for(request.user)
+            if factor is not None and factor.secret_encrypted and not request.session.get(MFA_VERIFIED):
+                logout(request)
+            elif setup_required(factor) and route not in MFA_SETUP_ROUTES:
+                response = HttpResponse(status=401) if live_request else redirect("account_mfa_setup")
+                add_never_cache_headers(response)
+                patch_vary_headers(response, ("X-BMS-Live",))
+                return response
         if not is_active_user(request.user):
             if live_request:
                 response = HttpResponse(status=401)

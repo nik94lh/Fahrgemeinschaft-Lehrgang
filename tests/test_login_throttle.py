@@ -29,7 +29,9 @@ class LoginThrottleTests(TestCase):
             self.assertEqual(response.headers["Retry-After"], "36")
             self.assertIn("no-store", response.headers["Cache-Control"])
             self.assertEqual(self.client.get("/anmelden/").status_code, 200)
-            self.assertEqual(self.post(address="192.0.2.13").status_code, 200)
+            self.assertEqual(self.client.post(
+                "/anmelden/", self.login_data | {"username": "anderes-testkonto"}, REMOTE_ADDR="192.0.2.13",
+            ).status_code, 200)
 
         with patch("django.utils.timezone.now", return_value=self.instant + timedelta(seconds=36)):
             self.assertEqual(self.post().status_code, 200)
@@ -67,7 +69,10 @@ class LoginThrottleTests(TestCase):
                 self.assertEqual(response.status_code, 200)
 
             self.assertEqual(self.post(secure=True, headers={"X-Forwarded-For": "2001:db8::27"}).status_code, 429)
-            self.assertEqual(self.post(secure=True, headers={"X-Forwarded-For": "2001:db8::28"}).status_code, 200)
+            self.assertEqual(self.client.post(
+                "/anmelden/", self.login_data | {"username": "anderes-testkonto"},
+                secure=True, headers={"X-Forwarded-For": "2001:db8::28"},
+            ).status_code, 200)
 
     @override_settings(HTTPS=True)
     def test_invalid_proxy_header_uses_remote_address_instead_of_other_entries(self):
@@ -87,6 +92,24 @@ class LoginThrottleTests(TestCase):
 
             self.assertEqual(self.post(address="192.0.2.12").status_code, 429)
 
+    def test_password_login_shares_account_budget_across_addresses_and_spellings(self):
+        with patch("django.utils.timezone.now", return_value=self.instant):
+            for index in range(10):
+                response = self.post(address=f"192.0.2.{index + 1}")
+                self.assertEqual(response.status_code, 200)
+
+            response = self.client.post(
+                "/anmelden/", self.login_data | {"username": " ANMELDE-TESTKONTO "}, REMOTE_ADDR="192.0.2.11",
+            )
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(response.headers["Retry-After"], "36")
+            self.assertEqual(self.client.post(
+                "/anmelden/", self.login_data | {"username": "anderes-testkonto"}, REMOTE_ADDR="192.0.2.11",
+            ).status_code, 200)
+
+        with patch("django.utils.timezone.now", return_value=self.instant + timedelta(seconds=36)):
+            self.assertEqual(self.post(address="192.0.2.11").status_code, 200)
+
     def test_login_keeps_csrf_protection_and_rejected_requests_do_not_consume_attempts(self):
         client = Client(enforce_csrf_checks=True)
         with patch("django.utils.timezone.now", return_value=self.instant):
@@ -99,7 +122,7 @@ class LoginThrottleTests(TestCase):
             response = client.post("/anmelden/", self.login_data | {"csrfmiddlewaretoken": csrf_token})
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(LoginAttemptBucket.objects.get().attempts, 1)
+        self.assertEqual(list(LoginAttemptBucket.objects.values_list("attempts", flat=True)), [1, 1])
 
     def test_request_prunes_expired_buckets_in_bounded_batches_and_stores_only_a_digest(self):
         minute_start = self.instant.replace(second=0)
@@ -116,7 +139,10 @@ class LoginThrottleTests(TestCase):
 
         self.assertEqual(LoginAttemptBucket.objects.filter(window_start=expired_window).count(), 66)
         self.assertTrue(LoginAttemptBucket.objects.filter(window_start=retained_window).exists())
-        self.assertRegex(LoginAttemptBucket.objects.get(window_start=minute_start).key, r"^[a-f0-9]{64}$")
+        current_keys = list(LoginAttemptBucket.objects.filter(window_start=minute_start).values_list("key", flat=True))
+        self.assertEqual(len(current_keys), 2)
+        for key in current_keys:
+            self.assertRegex(key, r"^[a-f0-9]{64}$")
 
 
 @skipUnless(connection.vendor == "postgresql", "Parallel login attempts require PostgreSQL.")
@@ -141,4 +167,24 @@ class ConcurrentLoginThrottleTests(TransactionTestCase):
                 statuses = Counter(workers.map(post_login, range(attempts)))
 
         self.assertEqual(statuses, {200: 10, 429: 6})
-        self.assertEqual(LoginAttemptBucket.objects.get().attempts, 10)
+        self.assertEqual(list(LoginAttemptBucket.objects.values_list("attempts", flat=True)), [10, 10])
+
+    def test_concurrent_workers_share_the_account_limit_across_addresses(self):
+        attempts = 16
+        start = Barrier(attempts)
+
+        def post_login(index):
+            try:
+                start.wait(timeout=10)
+                return Client().post(
+                    "/anmelden/", LoginThrottleTests.login_data, REMOTE_ADDR=f"192.0.2.{index + 1}",
+                ).status_code
+            finally:
+                connections.close_all()
+
+        with patch("django.utils.timezone.now", return_value=LoginThrottleTests.instant):
+            with ThreadPoolExecutor(max_workers=attempts) as workers:
+                statuses = Counter(workers.map(post_login, range(attempts)))
+
+        self.assertEqual(statuses, {200: 10, 429: 6})
+        self.assertEqual(LoginAttemptBucket.objects.filter(attempts=10).count(), 1)

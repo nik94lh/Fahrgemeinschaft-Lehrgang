@@ -146,6 +146,21 @@ class ImapSyncTests(TestCase):
         open_mailbox.assert_not_called()
         self.assertIn("deaktiviert", output.getvalue())
 
+    def test_source_ids_command_reports_only_scope_identifiers_without_opening_mail(self):
+        output = StringIO()
+        secondary = second_mailbox_setting()
+        second_id = mailbox_source_id(secondary.host, secondary.port, secondary.username, secondary.mailbox)
+        with (
+            patch("mailimport.management.commands.sync_mailbox.load_configuration", return_value=self.config),
+            patch("mailimport.imap_sync._open_mailbox") as open_mailbox,
+        ):
+            call_command("sync_mailbox", show_source_ids=True, stdout=output)
+
+        open_mailbox.assert_not_called()
+        self.assertEqual(output.getvalue().splitlines(), [
+            f"IMAP-Eingang A: {self.config.source_id}", f"IMAP-Eingang B: {second_id}",
+        ])
+
     def test_watch_checks_outbox_even_when_both_imap_inputs_are_disabled(self):
         command = "mailimport.management.commands.sync_mailbox"
         with (

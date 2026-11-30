@@ -199,12 +199,12 @@ class RideParticipationFlowTests(TestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_short_access_codes_accept_lowercase_spaces_and_copy_without_separators(self):
-        (_, code), *_ = self.start()
-        for value in (code.lower().replace("-", " "), code.replace("-", "")):
+        (_, first), (_, second), _ = self.start()
+        for person, value in zip(self.people, (first.lower().replace("-", " "), second.replace("-", ""))):
             with self.subTest(presentation=len(value)):
                 client = Client(enforce_csrf_checks=True)
                 self.login(client, value)
-                self.assertContains(self.page(client), self.people[0].name)
+                self.assertContains(self.page(client), person.name)
 
     def test_later_consent_updates_shared_count_and_notifies_each_existing_peer_once(self):
         invitations = self.start()
@@ -300,10 +300,11 @@ class RideParticipationFlowTests(TestCase):
         self.assertNotContains(third_page, second_fields["phone"])
 
         reopened = Client(enforce_csrf_checks=True)
-        self.login(reopened, second_code)
-        self.assertContains(self.page(reopened), first_person.email)
-        self.reply(reopened, "no")
-        self.reply(reopened, "no")
+        self.page(reopened)
+        self.assertNotContains(self.post(reopened, PORTAL, code=second_code), first_person.email, status_code=400)
+        self.assertContains(self.page(second), first_person.email)
+        self.reply(second, "no")
+        self.reply(second, "no")
         self.assert_answers("yes", "no", "no")
         withdrawals = RideNotice.objects.filter(kind=RideNotice.Kind.WITHDRAWAL)
         self.assertEqual(withdrawals.count(), 1)
@@ -311,7 +312,7 @@ class RideParticipationFlowTests(TestCase):
         first_page = self.page(first)
         self.assertContains(first_page, "Eine Zusage wurde nachträglich zurückgezogen")
         self.assertNotContains(first_page, second_fields["phone"])
-        self.assertNotContains(self.page(reopened), first_person.email)
+        self.assertNotContains(self.page(second), first_person.email)
         self.assertEqual(mail.outbox, [])
 
     def test_expiry_invalidates_the_code_and_an_existing_portal_grant(self):

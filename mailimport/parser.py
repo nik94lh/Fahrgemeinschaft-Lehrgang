@@ -20,6 +20,7 @@ from .recipient_address import AddressSelection, header_addresses, inline_addres
 
 
 MAX_EML_BYTES = 1024 * 1024
+MAX_MIME_PARTS = 256
 MAX_FORWARD_LAYERS = 12
 BERLIN = ZoneInfo("Europe/Berlin")
 
@@ -96,6 +97,8 @@ INLINE_FORWARD_START = re.compile(
     r"[ \t]*(?:betreff|subject) *: *[^\n]+\n)",
     re.IGNORECASE | re.MULTILINE,
 )
+# From, Date/To, optional recipient continuation and Cc, Subject, and its trailing newline.
+INLINE_FORWARD_LOOKAHEAD_LINES = 7
 LOCATION_LABELS = "Schulungsort|Lehrgangsort|Veranstaltungsort|Schule"
 ONLINE_FORMAT = re.compile(
     r"^(?:online(?:[-–— ]?(?:lehrgang|seminar|veranstaltung|unterricht|schulung|kurs))?"
@@ -260,7 +263,7 @@ def _inline_forward(text: str, remaining_layers: int) -> _InlineMail | None:
 
 def _inline_layer(text: str) -> _InlineMail:
     lines = text.strip().splitlines()
-    headers = []
+    header_parts = []
     first_gap = None
     has_subject = False
     for index, raw_line in enumerate(lines):
@@ -268,18 +271,19 @@ def _inline_layer(text: str) -> _InlineMail:
         header = FORWARD_HEADER.match(line)
         starts_nested = (
             first_gap is not None and header and header[1].casefold() in ("von", "from")
-            and INLINE_FORWARD_START.match("\n".join(lines[index:]))
+            and INLINE_FORWARD_START.match("\n".join(lines[index:index + INLINE_FORWARD_LOOKAHEAD_LINES]))
         )
         if header and not starts_nested:
-            headers.append(line)
+            header_parts.append([line])
             has_subject = has_subject or header[1].casefold() in ("betreff", "subject")
         elif (
-            first_gap is None and headers and FORWARD_RECIPIENT_HEADER.match(headers[-1])
+            first_gap is None and header_parts and FORWARD_RECIPIENT_HEADER.match(header_parts[-1][0])
             and re.fullmatch(FORWARD_RECIPIENT_CONTINUATION, raw_line)
         ):
-            headers[-1] += f" {line}"
+            header_parts[-1].append(line)
         elif line or has_subject:
             body = "\n".join(lines[index:]).lstrip()
+            headers = [" ".join(parts) for parts in header_parts]
             subjects = _values("\n".join(headers), "Betreff|Subject")
             if len(subjects) == 1 and body:
                 return _quoted_mail(subjects[0], body, headers[:first_gap])
@@ -288,7 +292,7 @@ def _inline_layer(text: str) -> _InlineMail:
                 return _InlineMail("", body, (), None, None)
             break
         elif first_gap is None:
-            first_gap = len(headers)
+            first_gap = len(header_parts)
     raise MailParseError("Die zitierte Weiterleitung ist unvollständig.")
 
 
@@ -594,6 +598,19 @@ def _personal_addressee_matches(subject: str, text: str, event_type: str, partic
     )
 
 
+def _parse_mime(raw: bytes) -> EmailMessage:
+    part_count = 0
+
+    def make_part(*, policy):
+        nonlocal part_count
+        part_count += 1
+        if part_count > MAX_MIME_PARTS:
+            raise MailParseError("Die EML-Datei enthält zu viele MIME-Teile.")
+        return EmailMessage(policy=policy)
+
+    return BytesParser(policy=policy.default.clone(message_factory=make_part)).parsebytes(raw)
+
+
 def parse_eml(raw: bytes, *, functional_addresses: Iterable[str] = ()) -> ParsedMail:
     """Parse bounded bytes locally. The result contains structured fields only."""
     if not raw:
@@ -601,7 +618,7 @@ def parse_eml(raw: bytes, *, functional_addresses: Iterable[str] = ()) -> Parsed
     if len(raw) > MAX_EML_BYTES:
         raise MailParseError("Die EML-Datei ist größer als 1 MiB.")
     try:
-        message = BytesParser(policy=policy.default).parsebytes(raw)
+        message = _parse_mime(raw)
         if not message.keys() or message.defects:
             raise MailParseError("Die EML-Kopfzeilen sind beschädigt oder fehlen.")
         original = _original_text(message)

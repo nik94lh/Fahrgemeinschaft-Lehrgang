@@ -49,3 +49,14 @@ class LegalNoticeSettings(models.Model):
 
     class Meta:
         default_permissions = ()
+
+
+class AdminMFA(models.Model):
+    """Encrypted authenticator state. An empty secret means recovery requires setup."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+    secret_encrypted = models.TextField(blank=True)
+    last_step = models.PositiveBigIntegerField(null=True)
+
+    class Meta:
+        default_permissions = ()

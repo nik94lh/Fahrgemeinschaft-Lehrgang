@@ -136,6 +136,7 @@ class StatisticsTests(WorkspaceTestCase):
         for uid, observed, outcome in (
             (1, datetime(2031, 4, 30, 22, tzinfo=UTC), MailReceipt.Outcome.APPLIED),
             (2, datetime(2031, 4, 30, 21, 59, tzinfo=UTC), MailReceipt.Outcome.SKIPPED),
+            (3, datetime(2031, 5, 2, tzinfo=UTC), MailReceipt.Outcome.UNVERIFIED),
         ):
             receipt = MailReceipt.objects.create(
                 source_id="s" * 64, uid_validity=1, uid=uid,
@@ -161,10 +162,11 @@ class StatisticsTests(WorkspaceTestCase):
         inbox = self.client.get(self.url, filters, secure=True)
         self.assertIsNone(inbox.context["review_count"])
         self.assertEqual(inbox.context["review_reasons"], [])
-        self.assertEqual(inbox.context["mail_counts"]["total"], 1)
+        self.assertEqual(inbox.context["mail_counts"]["total"], 2)
         self.assertEqual({row["outcome"]: row["count"] for row in inbox.context["mail_counts"]["outcomes"]}, {
             MailReceipt.Outcome.APPLIED: 1, MailReceipt.Outcome.REVIEW: 0, MailReceipt.Outcome.DUPLICATE: 0,
             MailReceipt.Outcome.ADDRESS_ADDED: 0, MailReceipt.Outcome.SKIPPED: 0,
+            MailReceipt.Outcome.UNVERIFIED: 1,
         })
 
         self.sign_in("view_statistics", "view_review")

@@ -170,18 +170,22 @@ def _record_receipt(
 
     receipt.event = event
     receipt.sent_at = mail.sent_at
+    receipt.fields = receipt_fields(mail, address_note=address_note)
+    receipt.save()
+
+
+def receipt_fields(mail: ParsedMail, *, address_note: str = "", include_addresses: bool = True) -> dict:
     fields = {
         **_recognized_booking_fields(mail, include_previous=True),
         "mail_type": EmailEvent.Kind(mail.event_type).label,
-        "participant_email": mail.participant_email,
-        "participant_email_candidate": mail.participant_email_candidate,
         "address_note": address_note,
         "confirmation_deadline": mail.confirmation_deadline.isoformat() if mail.confirmation_deadline else None,
         "cancellation_date": mail.cancellation_date.isoformat() if mail.cancellation_date else None,
         "warnings": mail.warnings,
     }
-    receipt.fields = {name: value for name, value in fields.items() if value}
-    receipt.save()
+    if include_addresses:
+        fields.update(participant_email=mail.participant_email, participant_email_candidate=mail.participant_email_candidate)
+    return {name: value for name, value in fields.items() if value}
 
 
 def _parsed_review_reason(

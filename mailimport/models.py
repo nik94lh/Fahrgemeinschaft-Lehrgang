@@ -29,6 +29,7 @@ class MailboxCursor(models.Model):
     last_sync_ok = models.BooleanField(null=True, blank=True)
     last_processed = models.PositiveSmallIntegerField(null=True, blank=True)
     last_skipped = models.PositiveSmallIntegerField(null=True, blank=True)
+    last_unverified = models.PositiveSmallIntegerField(null=True, blank=True)
     last_has_more = models.BooleanField(null=True, blank=True)
 
 
@@ -39,6 +40,7 @@ class MailReceipt(models.Model):
         DUPLICATE = "duplicate", "Bereits verarbeitet"
         ADDRESS_ADDED = "address_added", "Adresse ergänzt"
         SKIPPED = "skipped", "Übersprungen"
+        UNVERIFIED = "unverified", "Herkunft ungeprüft"
 
     source_id = models.CharField(max_length=64)
     mailbox_slot = models.PositiveSmallIntegerField(choices=MailboxConfiguration.Slot.choices, db_default=1)
@@ -51,6 +53,7 @@ class MailReceipt(models.Model):
         related_name="mail_receipts",
     )
     outcome = models.CharField(max_length=16, choices=Outcome.choices)
+    trusted_delivery = models.BooleanField(default=False, db_default=False)
     detail = models.CharField(max_length=255, blank=True)
     fields = models.JSONField(default=dict, blank=True)
     address_checked_at = models.DateTimeField(null=True, blank=True)

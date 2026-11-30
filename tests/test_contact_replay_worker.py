@@ -2,13 +2,13 @@ import imaplib
 from contextlib import nullcontext
 from unittest.mock import Mock, call, patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from bookings.contact_replay import ContactReplayResult
-from bookings.models import Participant
+from bookings.models import EmailEvent, Participant
 from mailimport.contact_replay import ContactReplayError, process_contact_replay, queue_contact_replay
 from mailimport.imap_sync import ImapConfig
-from mailimport.models import ContactReplayJob, MailboxCursor
+from mailimport.models import ContactReplayJob, MailboxCursor, MailReceipt
 from mailimport.parser import MAX_EML_BYTES
 from tests.test_imap_sync import body_result, mock_mailbox, synthetic_message
 
@@ -55,6 +55,39 @@ class ContactReplayWorkerTests(TestCase):
             ):
                 queue_contact_replay()
         self.assertFalse(ContactReplayJob.objects.exists())
+
+    @override_settings(BMS_PRODUCTION=True, BMS_IMAP_TRUSTED_SOURCE_A="")
+    def test_production_replay_rejects_unapproved_source_even_for_a_pending_job(self):
+        with self.assertRaisesMessage(ContactReplayError, "Herkunft"):
+            self.queue(1)
+        job = ContactReplayJob.objects.create(source_id=self.config.source_id, uid_validity=11, upper_uid=1)
+        client = mock_mailbox(uid_next=2)
+        result = self.step(client)
+        self.assertEqual(result.pk, job.pk)
+        self.assertEqual(result.status, ContactReplayJob.Status.FAILED)
+        self.assertIn("Herkunft", result.error_message)
+        client.login.assert_not_called()
+
+    @override_settings(BMS_PRODUCTION=True)
+    def test_production_replay_uses_only_messages_with_a_trusted_import_record(self):
+        with override_settings(BMS_IMAP_TRUSTED_SOURCE_A=self.config.source_id):
+            self.queue(3)
+            MailReceipt.objects.create(
+                source_id=self.config.source_id, uid_validity=11, uid=1, outcome=MailReceipt.Outcome.APPLIED,
+            )
+            event = EmailEvent.objects.create(sha256="a" * 64, kind=EmailEvent.Kind.APPROVAL)
+            MailReceipt.objects.create(
+                source_id=self.config.source_id, uid_validity=11, uid=3, outcome=MailReceipt.Outcome.APPLIED,
+                trusted_delivery=True, event=event,
+            )
+            client = mock_mailbox(uid_next=4)
+            client.uid.side_effect = [("OK", [b"1 2 3"]), *self.fetch(3)]
+            callback = Mock(return_value=(ContactReplayResult.ADDED, None, ContactReplayResult.ADDED.value))
+            result = self.step(client, callback)
+
+        callback.assert_called_once_with(self.raw, imported_event_id=event.pk)
+        self.assertEqual(result.status, ContactReplayJob.Status.COMPLETED)
+        self.assertEqual(result.outcome_counts, {"ADDED": 1, "UNVERIFIED_SOURCE": 2})
 
     def test_queue_snapshots_cursor_and_is_idempotent_while_active(self):
         job = self.queue(31)

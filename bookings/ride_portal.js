@@ -12,7 +12,8 @@
         const shortCode = /^(?:[0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/i;
         if (form && (shortCode.test(code) || legacyCode.test(code))) {
             form.elements.namedItem("code").value = code;
-            form.requestSubmit();
+            form.hidden = false;
+            form.querySelector('button[type="submit"]').focus();
         }
     }
 

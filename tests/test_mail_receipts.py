@@ -8,7 +8,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from bookings.models import BookingStatus, CourseSeat, EmailEvent
+from bookings.models import BookingStatus, CourseSeat, EmailEvent, Participant
 from bookings.services import _reconcile, ingest, set_participant_email
 from mailimport.contact_replay import process_contact_replay
 from mailimport.imap_sync import ImapConfig, load_second_configuration, sync_mailbox
@@ -54,6 +54,64 @@ class MailReceiptTests(WorkspaceTestCase):
         self.assertEqual(CourseSeat.objects.get().history.count(), 1)
         cursor = MailboxCursor.objects.get()
         self.assertEqual((cursor.last_processed, cursor.last_skipped), (2, 2))
+
+    @override_settings(BMS_PRODUCTION=True, HTTPS=True, BMS_IMAP_TRUSTED_SOURCE_A="", BMS_IMAP_TRUSTED_SOURCE_B="")
+    def test_unverified_delivery_remains_visible_without_creating_a_booking(self):
+        message = BytesParser(policy=policy.default).parsebytes(booking_mail(address=PERSONAL))
+        message["Authentication-Results"] = "example.invalid; dkim=pass; dmarc=pass"
+        summary = self.sync({1: message.as_bytes()})
+
+        self.assertEqual((summary.processed, summary.skipped, summary.unverified), (0, 0, 1))
+        self.assertFalse(CourseSeat.objects.exists())
+        self.assertFalse(Participant.objects.exists())
+        self.assertFalse(EmailEvent.objects.exists())
+        receipt = MailReceipt.objects.get()
+        self.assertEqual(receipt.outcome, MailReceipt.Outcome.UNVERIFIED)
+        self.assertFalse(receipt.trusted_delivery)
+        self.assertEqual(receipt.fields["participant_name"], "Alex Beispiel")
+        self.assertNotIn("participant_email", receipt.fields)
+        self.assertEqual(MailboxCursor.objects.get().last_uid, 1)
+
+        index = self.client.get(reverse("mail_receipts"), {"herkunft": "ungeprueft"}, secure=True)
+        self.assertContains(index, f'href="{reverse("mail_receipt", args=[receipt.pk])}"')
+        detail = self.client.get(reverse("mail_receipt", args=[receipt.pk]), secure=True)
+        self.assertContains(detail, "Herkunft ungeprüft")
+        self.assertContains(detail, "unabhängige Quelle")
+
+        with override_settings(BMS_IMAP_TRUSTED_SOURCE_A=self.config.source_id):
+            self.client.post(reverse("mail_receipt_recheck", args=[receipt.pk]), secure=True)
+        self.assertFalse(ContactReplayJob.objects.exists())
+
+    @override_settings(BMS_PRODUCTION=True, BMS_IMAP_TRUSTED_SOURCE_A="")
+    def test_unverified_mail_does_not_change_an_existing_booking_or_contact(self):
+        seat = ingest(booking_mail(reference="TEST-17")).seat
+        self.sync({
+            1: booking_mail(address=PERSONAL, kind="confirmation", reference="TEST-17"),
+            2: booking_mail(kind="cancellation", reference="TEST-17"),
+        })
+
+        seat.refresh_from_db()
+        self.assertEqual(seat.status, BookingStatus.APPROVED)
+        self.assertEqual(seat.participant.email, "")
+        self.assertEqual(EmailEvent.objects.count(), 1)
+        self.assertEqual(MailReceipt.objects.filter(outcome=MailReceipt.Outcome.UNVERIFIED).count(), 2)
+
+    @override_settings(BMS_PRODUCTION=True, BMS_IMAP_TRUSTED_SOURCE_B="")
+    def test_approved_delivery_scope_is_bound_to_the_exact_slot_and_source(self):
+        with override_settings(BMS_IMAP_TRUSTED_SOURCE_A=self.config.source_id):
+            for changes in (
+                {"host": "other.example.invalid"}, {"port": 1993}, {"username": "other-user"},
+                {"mailbox": "another-folder"}, {"slot": MailboxConfiguration.Slot.SECOND},
+            ):
+                with self.subTest(changes=changes):
+                    self.assertFalse(replace(self.config, **changes).automatic_import_allowed)
+            summary = self.sync({1: booking_mail(address=PERSONAL)})
+
+        self.assertEqual((summary.processed, summary.unverified), (1, 0))
+        receipt = MailReceipt.objects.get()
+        self.assertTrue(receipt.trusted_delivery)
+        self.assertEqual(receipt.outcome, MailReceipt.Outcome.APPLIED)
+        self.assertEqual(receipt.event.seat.participant.email, PERSONAL)
 
     def test_alias_is_recorded_for_confirmation_and_reused_after_saving(self):
         alias = "mx-4472@example.invalid"

@@ -1,10 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from threading import Event
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from django.db import connections
-from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.contrib.sessions.models import Session
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.urls import reverse
 from django.utils import timezone
 
 from bookings import ride_mail
@@ -14,7 +16,7 @@ from bookings.models import (
     RideParticipation, School,
 )
 from bookings.ride_codes import code_digest, compact_code_v1, legacy_code
-from bookings.ride_participation import invite_code
+from bookings.ride_participation import invite_code, participation_for_code, redeem_ride_code
 from mailimport import outbound
 
 
@@ -48,6 +50,10 @@ def make_notice(*, is_test=False, sequence=1):
     return RideNotice.objects.create(participation=entry, kind=RideNotice.Kind.INVITATION)
 
 
+def sent_code(transport):
+    return transport.call_args.kwargs["body"].split("#", 1)[1].splitlines()[0]
+
+
 @override_settings(HTTPS=True, RIDE_PORTAL_HOST="mitfahren.example.test")
 class RideMailTests(TestCase):
     def setUp(self):
@@ -68,7 +74,7 @@ class RideMailTests(TestCase):
         self.assertFalse(RideMailDelivery.objects.exists())
         self.transport.assert_not_called()
 
-    def test_failed_transport_is_recorded_and_only_explicit_resend_uses_same_code(self):
+    def test_failed_transport_is_recorded_and_only_explicit_resend_mints_a_new_code(self):
         notice = make_notice()
         self.transport.side_effect = outbound.SMTPDeliveryError()
         self.assertEqual(ride_mail.queue_ride_notices([notice]), 1)
@@ -81,6 +87,8 @@ class RideMailTests(TestCase):
         self.assertEqual(first.status, RideMailDelivery.Status.FAILED)
         self.assertIsNotNone(first.finished_at)
         original_message = self.transport.call_args.kwargs
+        original_code = sent_code(self.transport)
+        self.assertIsNone(participation_for_code(original_code))
         self.assertEqual(ride_mail.deliver_ride_mail(), 0)
         self.assertEqual(self.transport.call_count, 1)
 
@@ -93,11 +101,59 @@ class RideMailTests(TestCase):
         self.assertEqual(second.status, RideMailDelivery.Status.SENT)
         self.assertIsNotNone(second.finished_at)
         resent_message = self.transport.call_args.kwargs
+        resent_code = sent_code(self.transport)
         self.assertEqual(resent_message["recipient"], "ride-1-1@example.com")
-        self.assertTrue(invite_code(notice.participation) in resent_message["body"])
-        self.assertTrue(resent_message["body"] == original_message["body"])
+        self.assertTrue(resent_code != original_code)
+        self.assertEqual(second.access_code_digest, code_digest(resent_code.replace("-", "")))
+        self.assertEqual(redeem_ride_code(resent_code), notice.participation)
+        self.assertIsNone(redeem_ride_code(resent_code))
         self.assertNotEqual(resent_message["message_id"], original_message["message_id"])
         self.assertEqual(list(notice.deliveries.all()), [second, first])
+
+    def test_successful_resend_replaces_only_earlier_codes_for_the_same_notice(self):
+        notice = make_notice()
+        ride_mail.queue_ride_notices([notice])
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        first = sent_code(self.transport)
+        self.assertEqual(participation_for_code(first), notice.participation)
+
+        ride_mail.queue_ride_resend(notice.pk)
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        second = sent_code(self.transport)
+        self.assertIsNone(redeem_ride_code(first))
+        self.assertEqual(participation_for_code(second), notice.participation)
+
+        delivery = notice.deliveries.first()
+        self.assertEqual(delivery.access_code_expires_at - delivery.claimed_at, timedelta(days=1))
+        with patch("django.utils.timezone.now", return_value=delivery.access_code_expires_at):
+            self.assertIsNone(redeem_ride_code(second))
+
+    @override_settings(ALLOWED_HOSTS=["mitfahren.example.test"])
+    def test_delivery_link_needs_a_csrf_checked_post_and_establishes_an_expiring_session(self):
+        notice = make_notice()
+        ride_mail.queue_ride_notices([notice])
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        code = sent_code(self.transport)
+        client = Client(enforce_csrf_checks=True)
+        headers = {"HTTP_HOST": "mitfahren.example.test", "HTTP_ORIGIN": "https://mitfahren.example.test"}
+        path = reverse("ride_portal")
+        self.assertEqual(client.get(path, secure=True, **headers).status_code, 200)
+        self.assertEqual(client.post(path, {"code": code}, secure=True, **headers).status_code, 403)
+        self.assertEqual(participation_for_code(code), notice.participation)
+
+        response = client.post(
+            path, {"code": code}, secure=True, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value, **headers,
+        )
+        self.assertRedirects(response, path, fetch_redirect_response=False)
+        self.assertContains(client.get(path, secure=True, **headers), notice.participation.participant.name)
+        self.assertIsNone(participation_for_code(code))
+        session = Session.objects.get(session_key=client.cookies["sessionid"].value)
+        self.assertLessEqual(session.expire_date, timezone.now() + timedelta(hours=24))
+        replay = client.post(
+            path, {"code": code}, secure=True, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value, **headers,
+        )
+        self.assertEqual(replay.status_code, 400)
+        self.assertContains(client.get(path, secure=True, **headers), notice.participation.participant.name)
 
     def test_removed_booking_is_rechecked_before_smtp(self):
         notice = make_notice()
@@ -174,9 +230,50 @@ class RideMailTests(TestCase):
         self.assertEqual(self.transport.call_count, 1)
         self.assertTrue(ride_mail.can_resend_ride_notice(notice))
 
+    def test_staff_can_replace_expired_code_after_an_uncertain_delivery_even_during_the_course(self):
+        notice = make_notice()
+        self.transport.side_effect = outbound.SMTPDeliveryUncertain()
+        ride_mail.queue_ride_notices([notice])
+        self.assertEqual(ride_mail.deliver_ride_mail(), 0)
+        first = sent_code(self.transport)
+        with patch("django.utils.timezone.now", return_value=notice.participation.session.starts_at):
+            self.assertIsNone(redeem_ride_code(first))
+            self.assertTrue(ride_mail.can_resend_ride_notice(notice))
+            resent = ride_mail.queue_ride_resend(notice.pk)
+            self.transport.side_effect = None
+            self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+            self.assertEqual(redeem_ride_code(sent_code(self.transport)), notice.participation)
+        resent.refresh_from_db()
+        self.assertEqual(resent.status, RideMailDelivery.Status.SENT)
+
 
 @override_settings(HTTPS=True, RIDE_PORTAL_HOST="mitfahren.example.test")
 class ConcurrentRideMailTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_parallel_posts_can_redeem_a_delivery_code_or_legacy_alias_only_once(self):
+        notice = make_notice()
+        with (
+            patch.object(outbound, "outbound_enabled", return_value=True),
+            patch.object(outbound, "send_ride_mail") as transport,
+        ):
+            ride_mail.queue_ride_notices([notice])
+            self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+            code = sent_code(transport)
+
+        for presented in ((code, code), (invite_code(notice.participation), legacy_code(notice.participation.token_seed))):
+            barrier = Barrier(2, timeout=5)
+
+            def redeem(attempt):
+                try:
+                    barrier.wait()
+                    return redeem_ride_code(attempt)
+                finally:
+                    connections.close_all()
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(redeem, presented))
+            self.assertCountEqual(results, [notice.participation, None])
+
     @skipUnlessDBFeature("has_select_for_update")
     def test_waiting_for_smtp_does_not_block_a_booking_change(self):
         notice = make_notice()

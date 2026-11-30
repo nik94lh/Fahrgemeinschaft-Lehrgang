@@ -1,0 +1,21 @@
+# Optional production overlay. Provision the roles before using it.
+services:
+  web:
+    environment:
+      DB_USER: bms_runtime
+      DB_PASSWORD: ${BMS_DB_RUNTIME_PASSWORD:?Set BMS_DB_RUNTIME_PASSWORD}
+  mailbox-worker:
+    environment:
+      DB_USER: bms_runtime
+      DB_PASSWORD: ${BMS_DB_RUNTIME_PASSWORD:?Set BMS_DB_RUNTIME_PASSWORD}
+  migrate:
+    extends:
+      file: compose.yaml
+      service: web
+    profiles: [maintenance]
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    environment:
+      DB_USER: bms_migrator
+      DB_PASSWORD: ${BMS_DB_MIGRATOR_PASSWORD:?Set BMS_DB_MIGRATOR_PASSWORD}
+      BMS_HTTPS: "1"
+      BMS_PRODUCTION: "1"

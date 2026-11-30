@@ -12,13 +12,15 @@ from mailimport import outbound
 from mailimport.email_address import normalize_contact_email
 
 from .models import RideMailDelivery, RideNotice
-from .ride_participation import ride_mail_payload
+from .ride_codes import code_digest, new_access_code
+from .ride_participation import notice_preview, ride_notice_can_deliver
 from .services import _lock_import
 
 
 Status = RideMailDelivery.Status
 ACTIVE_DELIVERIES = {Status.PENDING, Status.SENDING}
 CLAIM_TIMEOUT = timedelta(minutes=15)
+ACCESS_CODE_LIFETIME = timedelta(hours=24)
 
 
 @transaction.atomic
@@ -43,7 +45,7 @@ def can_resend_ride_notice(notice, *, now=None):
     latest = next(iter(notice.deliveries.all()), None)
     return (
         (latest is None or latest.status not in ACTIVE_DELIVERIES)
-        and ride_mail_payload(notice, now=now or timezone.now()) is not None
+        and ride_notice_can_deliver(notice, now=now or timezone.now())
     )
 
 
@@ -56,22 +58,30 @@ def queue_ride_resend(notice_id):
     return RideMailDelivery.objects.create(notice=notice)
 
 
+@sensitive_variables("code")
 @transaction.atomic(durable=True)
 def _claim_delivery(delivery_id):
-    return RideMailDelivery.objects.filter(pk=delivery_id, status=Status.PENDING).update(
-        status=Status.SENDING, claimed_at=timezone.now(),
+    code = new_access_code()
+    now = timezone.now()
+    claimed = RideMailDelivery.objects.filter(pk=delivery_id, status=Status.PENDING).update(
+        status=Status.SENDING, claimed_at=now,
+        access_code_digest=code_digest(code), access_code_expires_at=now + ACCESS_CODE_LIFETIME,
     )
+    # Commit the digest with the claim so a mail accepted just before a worker stops can still be used.
+    return code if claimed else None
 
 
 def _release_claim(delivery):
     delivery.status = Status.PENDING
     delivery.claimed_at = None
-    delivery.save(update_fields=["status", "claimed_at"])
+    delivery.access_code_digest = None
+    delivery.access_code_expires_at = None
+    delivery.save(update_fields=["status", "claimed_at", "access_code_digest", "access_code_expires_at"])
 
 
-@sensitive_variables("payload")
+@sensitive_variables("code", "payload")
 @transaction.atomic
-def _send_claimed_delivery(delivery_id):
+def _send_claimed_delivery(delivery_id, code):
     delivery = RideMailDelivery.objects.select_for_update().filter(pk=delivery_id, status=Status.SENDING).first()
     if delivery is None:
         return False
@@ -79,10 +89,11 @@ def _send_claimed_delivery(delivery_id):
         _release_claim(delivery)
         return False
 
-    payload = ride_mail_payload(delivery.notice, now=timezone.now())
-    if payload is None:
+    notice = delivery.notice
+    if not ride_notice_can_deliver(notice, now=timezone.now()):
         delivery.status = Status.CANCELLED
     else:
+        payload = notice_preview(notice, access_code=code)
         try:
             outbound.send_ride_mail(
                 recipient=payload["recipient"], subject=payload["subject"], body=payload["body"],
@@ -99,9 +110,15 @@ def _send_claimed_delivery(delivery_id):
             delivery.status = Status.SENT
     delivery.finished_at = timezone.now()
     delivery.save(update_fields=["status", "finished_at"])
+    if delivery.status == Status.SENT:
+        RideMailDelivery.objects.filter(
+            notice_id=delivery.notice_id, access_code_expires_at__gt=delivery.finished_at,
+            access_code_redeemed_at__isnull=True,
+        ).exclude(pk=delivery.pk).update(access_code_expires_at=delivery.finished_at)
     return delivery.status == Status.SENT
 
 
+@sensitive_variables("code")
 def deliver_ride_mail(*, limit=25):
     """Process a batch of pending attempts and return the number accepted by SMTP."""
     if not outbound.outbound_enabled():
@@ -115,4 +132,8 @@ def deliver_ride_mail(*, limit=25):
     if pilot is not None:
         pending = pending.alias(recipient=Lower(Trim("notice__participation__email"))).filter(recipient__in=pilot)
     pending_ids = list(pending.order_by("pk").values_list("pk", flat=True)[:limit])
-    return sum(_send_claimed_delivery(pk) for pk in pending_ids if _claim_delivery(pk))
+    sent = 0
+    for pk in pending_ids:
+        if code := _claim_delivery(pk):
+            sent += _send_claimed_delivery(pk, code)
+    return sent

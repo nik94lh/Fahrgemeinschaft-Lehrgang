@@ -47,7 +47,7 @@ body:has(.workspace-main-wide) { --workspace-max: none; }
 .receipt-search button { width: auto; margin: 0; }
 .status-label { display: inline-block; padding: .15rem .55rem; border-radius: .4rem; background: #e7edf5; color: #273b56; font-size: .86rem; font-weight: 650; }
 .status-applied, .status-confirmed, .status-address_added { background: #dcefe3; color: #185239; }
-.status-review, .status-needs_review, .status-skipped, .status-failed { background: #ffecbc; color: #653907; }
+.status-review, .status-needs_review, .status-skipped, .status-failed, .status-unverified { background: #ffecbc; color: #653907; }
 .status-awaiting_confirmation, .status-in_review { background: #ffecbc; color: #653907; }
 .status-cancelled, .status-dismissed { background: #f8e2e4; color: #79343c; }
 .booking-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; margin: .45rem 0 .35rem; min-inline-size: 13.75rem; }

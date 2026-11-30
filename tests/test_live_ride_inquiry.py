@@ -102,7 +102,8 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         self.assertFalse(case.participation_requests.exists())
 
     @patch("mailimport.outbound.outbound_enabled", return_value=True)
-    def test_manual_button_starts_live_inquiries_and_portal_keeps_valid_codes(self, smtp):
+    @patch("mailimport.outbound.send_ride_mail")
+    def test_manual_button_starts_live_inquiries_and_portal_keeps_valid_codes(self, send, smtp):
         case = self.make_case()
         listing = self.client.get(reverse("rides"), secure=True)
         self.assert_enabled_start(self.card(listing, case), "Abfrage starten")
@@ -115,17 +116,23 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         first, second = case.participation_requests.order_by("pk")
         self.assertNotContains(self.client.get(reverse("ride_detail", args=[case.pk]), secure=True), invite_code(first))
         self.assertNotContains(self.client.get(reverse("rides"), secure=True), "Abfrage starten")
+        self.assertIsNone(participation_for_code(invite_code(first)))
+        self.assertEqual(deliver_ride_mail(), 2)
+        codes = {
+            call.kwargs["recipient"]: call.kwargs["body"].split("#", 1)[1].splitlines()[0]
+            for call in send.call_args_list
+        }
 
         smtp.return_value = False
-        self.assertEqual(participation_for_code(invite_code(first)), first)
+        self.assertEqual(participation_for_code(codes[first.email]), first)
         record_ride_reply(first.pk, first.token_digest, answer="yes", phone="+49 123 456789", channels=["call"], consent=True)
-        self.assertEqual(participation_for_code(invite_code(second)), second)
+        self.assertEqual(participation_for_code(codes[second.email]), second)
         record_ride_reply(second.pk, second.token_digest, answer="yes", channels=["email"], consent=True)
         first.refresh_from_db()
         self.assertEqual(first.phone, "+49 123 456789")
         self.assertEqual(len(portal_overview(first)[1]), 1)
         ParticipantRecognitionConfiguration.objects.create(pk=1, functional_addresses=[second.email])
-        self.assertIsNone(participation_for_code(invite_code(second)))
+        self.assertIsNone(participation_for_code(codes[second.email]))
         self.assertEqual(portal_overview(first)[1], [])
 
     @patch("mailimport.outbound.outbound_enabled", return_value=True)
@@ -156,7 +163,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
 
     @patch("mailimport.outbound.outbound_enabled", return_value=True)
     @patch("mailimport.outbound.send_ride_mail")
-    def test_resend_is_scoped_to_one_notice_and_reuses_access_code(self, send, smtp):
+    def test_resend_is_scoped_to_one_notice_and_issues_a_new_access_code(self, send, smtp):
         case = self.make_case()
         self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True)
         detail = reverse("ride_detail", args=[case.pk])
@@ -175,7 +182,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         self.assertEqual(deliver_ride_mail(), 1)
         retry = send.call_args.kwargs
         self.assertEqual(retry["recipient"], first_mail["recipient"])
-        self.assertEqual(retry["body"], first_mail["body"])
+        self.assertTrue(retry["body"] != first_mail["body"])
         self.assertNotEqual(retry["message_id"], first_mail["message_id"])
         self.assertEqual(case.participation_requests.count(), 2)
 
@@ -194,3 +201,11 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         self.assertEqual(RideMailDelivery.objects.filter(
             notice__kind=RideNotice.Kind.NEW_PEER, status=RideMailDelivery.Status.CANCELLED,
         ).count(), 2)
+        first = entries[0]
+        codes = [
+            call.kwargs["body"].split("#", 1)[1].splitlines()[0]
+            for call in send.call_args_list if call.kwargs["recipient"] == first.email
+        ]
+        self.assertEqual(len(set(codes)), 3)
+        for code in codes:
+            self.assertEqual(participation_for_code(code), first)

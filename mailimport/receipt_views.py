@@ -19,7 +19,7 @@ from bookings.participant_views import _receipt_address
 from bookings.services import ACTIVATION_EVENTS, ACTIVE_STATUSES
 from bookings.visibility import visible_event_condition, visible_events
 
-from .contact_replay import ACTIVE_STATES, ContactReplayError, queue_receipt_contact_replay
+from .contact_replay import ACTIVE_STATES, ContactReplayError, queue_receipt_contact_replay, receipt_can_be_rechecked
 from .imap_sync import ImapSyncError, configuration_for_source, load_configuration, load_second_configuration
 from .models import ContactReplayJob, MailReceipt, MailboxConfiguration, MailboxCursor
 
@@ -38,6 +38,7 @@ def mail_receipts(request):
 
     mailbox_statuses = _mailbox_statuses()
     archive = request.GET.get("ansicht") == "frueher"
+    unverified = not archive and request.GET.get("herkunft") == "ungeprueft"
     query = request.GET.get("q", "").strip()[:100] if not archive else ""
     mailbox_slot = request.GET.get("postfach", "") if not archive else ""
     if mailbox_slot not in ("1", "2"):
@@ -48,6 +49,8 @@ def mail_receipts(request):
         ).order_by("-imported_at", "-pk")
     else:
         records = MailReceipt.objects.filter(visible_event_condition("event__")).order_by("-observed_at", "-pk")
+        if unverified:
+            records = records.filter(outcome=MailReceipt.Outcome.UNVERIFIED)
         if mailbox_slot:
             records = records.filter(mailbox_slot=int(mailbox_slot))
         if query:
@@ -62,13 +65,16 @@ def mail_receipts(request):
     return render(request, "mailimport/receipts.html", {
         "section": "mail_receipts",
         "archive": archive,
+        "unverified": unverified,
         "mailbox_statuses": mailbox_statuses,
         "mailbox_slot": mailbox_slot,
         "query": query,
         "case_states": CASE_STATES,
         "page_obj": Paginator(records, 25).get_page(request.GET.get("page")),
         "querystring": "ansicht=frueher" if archive else urlencode({
-            name: value for name, value in (("q", query), ("postfach", mailbox_slot)) if value
+            name: value for name, value in (
+                ("q", query), ("postfach", mailbox_slot), ("herkunft", "ungeprueft" if unverified else ""),
+            ) if value
         }),
     })
 
@@ -78,6 +84,7 @@ def _mailbox_statuses():
     sources = set()
     for slot, load in zip(MailboxConfiguration.Slot, (load_configuration, load_second_configuration), strict=True):
         source = None
+        journal_only = False
         message = "Der automatische Abruf ist deaktiviert."
         try:
             config = load()
@@ -90,8 +97,9 @@ def _mailbox_statuses():
                 else:
                     source = config.source_id
                     sources.add(source)
+                    journal_only = not config.automatic_import_allowed
                     message = "Für das aktive Importpostfach wurde noch kein Abruf erfasst."
-        statuses.append({"slot": slot, "source_id": source, "message": message})
+        statuses.append({"slot": slot, "source_id": source, "message": message, "journal_only": journal_only})
     cursors = MailboxCursor.objects.filter(last_sync_at__isnull=False).in_bulk(sources)
     for status in statuses:
         status["cursor"] = cursors.get(status["source_id"])
@@ -105,7 +113,8 @@ def _get_mail_receipt(receipt_id):
 
 def _can_recheck(receipt, seat, config):
     return (
-        config is not None and receipt.source_id == config.source_id
+        config is not None and config.automatic_import_allowed and receipt.source_id == config.source_id
+        and receipt_can_be_rechecked(receipt)
         and receipt.event is not None and receipt.event.state == EmailEvent.State.APPLIED
         and receipt.event.kind in ACTIVATION_EVENTS
         and seat is not None and seat.status in ACTIVE_STATUSES and seat.participant_id is not None
