@@ -181,4 +181,5 @@ class LegalEditorTests(WorkspaceTestCase):
                 invalid = self.client.post(SAVE_URL, data | {"action": "publish"}, **WORKSPACE_REQUEST)
                 self.assertEqual(invalid.status_code, 400)
                 self.assertIn("datenschutz", invalid.context["legal_form"].errors)
+                self.assertContains(invalid, 'href="#id_datenschutz"', status_code=400)
                 self.assertContains(Client().get("/datenschutz/", **WORKSPACE_REQUEST), PRIVACY_NOTICE)

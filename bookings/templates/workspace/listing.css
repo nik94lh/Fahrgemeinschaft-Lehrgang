@@ -25,7 +25,7 @@
     .booking-filters .booking-query, .booking-filters .list-actions { grid-column: 1 / -1; }
 }
 
-@media (max-width: 700px) {
+@container data-table (inline-size <= 39rem) {
     .listing-table, .listing-table tbody { display: block; }
     .listing-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .listing-table tbody tr { display: grid; gap: .28rem .65rem; padding: .75rem 0; border-block-end: 1px solid var(--rule); }

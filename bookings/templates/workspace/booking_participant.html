@@ -32,20 +32,20 @@
         <h2 id="profile-bookings-title">Lehrgangsbuchungen dieses Profils</h2>
         <p class="note booking-comparison-note">Ein möglicher Doppeleintrag betrifft denselben Termin. Eine Überschneidung betrifft verschiedene Termine zur selben Zeit.</p>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="profile-bookings-title">
-            <table class="mobile-table">
-                <thead><tr><th scope="col">Lehrgangsbuchung</th><th scope="col">Zeitraum</th><th scope="col">Status</th><th scope="col">Hinweis</th></tr></thead>
-                <tbody>
+            <table role="table" class="mobile-table" aria-labelledby="profile-bookings-title">
+                <thead role="rowgroup"><tr role="row"><th scope="col">Lehrgangsbuchung</th><th scope="col">Zeitraum</th><th scope="col">Status</th><th scope="col">Hinweis</th></tr></thead>
+                <tbody role="rowgroup">
                     {% for booking in profile_bookings %}
-                        <tr>
-                            <td data-label="Lehrgangsbuchung">
+                        <tr role="row">
+                            <td role="cell" data-label="Lehrgangsbuchung">
                                 <span>
                                     <a href="{% url 'booking_participant' booking.pk %}{% if detail_querystring %}?{{ detail_querystring }}{% endif %}"{% if booking.pk == seat.pk %} aria-current="page"{% endif %}>{{ booking.session.course.name }}</a><br>
                                     <small>{{ booking.session.get_venue_display }} · <a href="{% url 'booking_detail' booking.pk %}{% if detail_querystring %}?{{ detail_querystring }}{% endif %}">Buchungs-ID {{ booking.pk|stringformat:"d" }}</a>{% if booking.external_reference %} · Referenz {{ booking.external_reference }}{% endif %}</small>
                                 </span>
                             </td>
-                            <td data-label="Zeitraum">{% include "workspace/session_period.html" with session=booking.session only %}</td>
-                            <td data-label="Status">{{ booking.get_status_display }}</td>
-                            <td data-label="Hinweis">
+                            <td role="cell" data-label="Zeitraum">{% include "workspace/session_period.html" with session=booking.session only %}</td>
+                            <td role="cell" data-label="Status">{{ booking.get_status_display }}</td>
+                            <td role="cell" data-label="Hinweis">
                                 {% if booking.possible_duplicate or booking.time_overlap %}
                                     <span>
                                         {% if booking.possible_duplicate %}<span class="booking-comparison">Möglicher Doppeleintrag</span>{% endif %}

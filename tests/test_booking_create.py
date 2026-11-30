@@ -103,6 +103,7 @@ class BookingCreateTests(WorkspaceTestCase):
                 response = self.client.post(self.url, self.data(**values))
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(field, response.context["form"].errors)
+                self.assertContains(response, f'href="#id_{field}"', status_code=400)
         self.assertFalse(Participant.objects.exists())
         self.assertFalse(CourseSession.objects.exists())
 

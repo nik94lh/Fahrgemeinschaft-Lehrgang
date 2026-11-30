@@ -14,9 +14,9 @@
     <section class="panel">
         {% if page_obj %}
             <div class="table-scroll" tabindex="0" role="region" aria-label="Personenliste">
-                <table class="mobile-table listing-table people-directory" role="table">
-                    <thead>
-                        <tr>
+                <table class="mobile-table listing-table people-directory" role="table" aria-label="Personenliste">
+                    <thead role="rowgroup">
+                        <tr role="row">
                             <th scope="col">Name</th><th scope="col">E-Mail-Adresse</th>
                             {% if show_bookings %}<th scope="col">Buchungen</th><th scope="col">Lehrgang</th>{% endif %}
                         </tr>

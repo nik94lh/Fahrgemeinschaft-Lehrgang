@@ -20,7 +20,7 @@
     <div class="page-heading"><h1>{% if edit_seat %}Buchungs-ID {{ edit_seat.pk|stringformat:'d' }} bearbeiten{% else %}Buchung anlegen{% endif %}</h1></div>
     <form class="panel booking-create" method="post">
         {% csrf_token %}
-        {{ form.non_field_errors }}
+        {% include "workspace/form_errors.html" with form=form only %}
         {% if stale %}<p class="warnings" role="alert">Diese Buchung wurde seit dem Öffnen geändert. Prüfe die aktuellen Angaben vor dem Speichern.</p>{% endif %}
         {% if edit_seat %}
             {{ form.snapshot }}

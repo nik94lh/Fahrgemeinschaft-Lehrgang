@@ -2,6 +2,10 @@
     "use strict";
 
     const menuSelector = 'details[name="workspace-menu"]';
+    const errors = document.getElementById("form-errors-title");
+    if (errors) {
+        window.addEventListener("pageshow", () => errors.focus(), { once: true });
+    }
 
     function closeOtherMenus(event) {
         for (const menu of document.querySelectorAll(`${menuSelector}[open]`)) {

@@ -7,6 +7,8 @@
     .brigade-list th[scope="row"] { background: transparent; color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
     @media (max-width: 700px) {
         .brigade-filters { grid-template-columns: minmax(0, 1fr); }
+    }
+    @container data-table (inline-size <= 39rem) {
         .brigade-list tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .brigade-list th[scope="row"] { display: block; grid-column: 1 / -1; padding: 0; border: 0; font-size: 1rem; }
         .brigade-list td::before { content: attr(data-label); display: block; color: var(--muted); font-size: .8rem; }
@@ -35,9 +37,9 @@
         <h2 id="brigades-list">Stammdaten</h2>
         {% if page_obj %}
             <div class="table-scroll" tabindex="0" role="region" aria-labelledby="brigades-list">
-                <table class="mobile-table listing-table brigade-list" role="table">
-                    <thead>
-                        <tr>
+                <table class="mobile-table listing-table brigade-list" role="table" aria-labelledby="brigades-list">
+                    <thead role="rowgroup">
+                        <tr role="row">
                             <th scope="col">Feuerwehr</th>
                             <th scope="col">Gemeinde</th>
                             <th scope="col">Ortsteil</th>

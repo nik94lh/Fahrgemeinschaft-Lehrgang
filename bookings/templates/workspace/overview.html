@@ -29,14 +29,14 @@
         <h2 id="upcoming-title">Anstehende Lehrgänge</h2>
         {% if upcoming_sessions %}
             <div class="table-scroll" tabindex="0" role="region" aria-labelledby="upcoming-title">
-                <table class="mobile-table dashboard-course-table">
-                    <thead><tr><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Zeitraum</th></tr></thead>
-                    <tbody>
+                <table role="table" class="mobile-table dashboard-course-table" aria-labelledby="upcoming-title">
+                    <thead role="rowgroup"><tr role="row"><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Zeitraum</th></tr></thead>
+                    <tbody role="rowgroup">
                         {% for session in upcoming_sessions %}
-                            <tr>
-                                <td data-label="Lehrgang">{% if workspace_view.calendar %}<a href="{% url 'calendar_detail' session.pk %}">{{ session.course.name }}</a>{% else %}{{ session.course.name }}{% endif %}</td>
-                                <td data-label="Schulungsort">{{ session.get_venue_display }}</td>
-                                <td data-label="Zeitraum">{% include "workspace/session_period.html" with session=session only %}</td>
+                            <tr role="row">
+                                <td role="cell" data-label="Lehrgang">{% if workspace_view.calendar %}<a href="{% url 'calendar_detail' session.pk %}">{{ session.course.name }}</a>{% else %}{{ session.course.name }}{% endif %}</td>
+                                <td role="cell" data-label="Schulungsort">{{ session.get_venue_display }}</td>
+                                <td role="cell" data-label="Zeitraum">{% include "workspace/session_period.html" with session=session only %}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

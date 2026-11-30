@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.28.2
+
+- Tabellen passen sich an den verfügbaren Platz im jeweiligen Bereich an. Tabellenname und Zellrollen bleiben auch in der kompakten Darstellung verfügbar.
+- Formulare für Buchungen, Versand und Rechtstexte führen bei Fehlern zu einer Übersicht mit Links auf die betroffenen Felder.
+- Hinweise der automatischen Aktualisierung können von Screenreadern als Statusmeldungen erkannt werden.
+
 ## 0.28.1
 
 - Die SMTP-Verbindungsprüfung zeigt, ob der Hostname, die Netzwerkverbindung, der TLS-Aufbau oder die Anmeldung fehlgeschlagen ist.

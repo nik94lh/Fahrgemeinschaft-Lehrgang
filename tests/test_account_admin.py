@@ -103,10 +103,10 @@ class AccountAdministrationTests(TestCase):
         self.assertContains(response, '<th scope="col">Letzte Anmeldung</th>', html=True)
         self.assertContains(
             response,
-            '<td data-label="Letzte Anmeldung"><time datetime="2030-07-12T00:42:00+02:00">'
+            '<td role="cell" data-label="Letzte Anmeldung"><time datetime="2030-07-12T00:42:00+02:00">'
             '12.07.2030, 00:42 Uhr</time></td>', html=True,
         )
-        self.assertContains(response, '<td data-label="Letzte Anmeldung">Noch nie</td>', html=True)
+        self.assertContains(response, '<td role="cell" data-label="Letzte Anmeldung">Noch nie</td>', html=True)
 
     def test_admin_creates_account_with_only_selected_workspace_rights(self):
         self.client.force_login(self.admin)
