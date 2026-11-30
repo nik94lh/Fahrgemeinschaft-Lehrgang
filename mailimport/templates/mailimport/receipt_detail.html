@@ -12,9 +12,13 @@
     <h1>Mail-Eingang {{ receipt.uid }}</h1>
     <p class="intro">Abgerufen am {{ receipt.observed_at|date:"d.m.Y, H:i" }} Uhr{% if receipt.sent_at %} · Datum im Mailkopf {{ receipt.sent_at|date:"d.m.Y, H:i" }} Uhr{% endif %}</p>
 
-    <section class="panel diagnostic-panel{% if receipt.outcome == 'review' or receipt.outcome == 'skipped' %} diagnostic-warning{% endif %}" aria-labelledby="receipt-outcome">
+    <section class="panel diagnostic-panel{% if receipt.outcome == 'review' or receipt.outcome == 'skipped' or receipt.outcome == 'unverified' %} diagnostic-warning{% endif %}" aria-labelledby="receipt-outcome">
         <h2 id="receipt-outcome">{{ receipt.get_outcome_display }}</h2>
         <p>{{ receipt.detail }}</p>
+        {% if receipt.outcome == 'unverified' %}
+            <p>Prüfe Buchung und Kontaktangaben über eine unabhängige Quelle. Übernimm bestätigte Änderungen anschließend manuell in der Buchung.</p>
+            {% if workspace_view.bookings %}<p><a class="button-link button-link--compact" href="{% url 'bookings' %}">Zu den Buchungen</a></p>{% endif %}
+        {% else %}
         <div class="receipt-detail-layout detail-note">
             <div>
                 <h3>Teilnehmeradresse</h3>
@@ -72,6 +76,7 @@
                 {% endif %}
             </div>
         </div>
+        {% endif %}
     </section>
 
     <div class="receipt-detail-layout">

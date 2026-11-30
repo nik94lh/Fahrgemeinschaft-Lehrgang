@@ -84,7 +84,7 @@ class MailPreviewTests(WorkspaceTestCase):
         self.assertIn("file", response.context["form"].errors)
 
     def test_oversized_upload_never_spills_to_disk_or_reaches_parser(self):
-        file = SimpleUploadedFile("beispiel.eml", b"x" * (MAX_EML_BYTES * 3))
+        file = SimpleUploadedFile("beispiel.eml", b"x" * (MAX_EML_BYTES + 1))
         with (
             patch("django.core.files.uploadhandler.TemporaryFileUploadHandler.new_file") as temporary,
             patch("mailimport.views.parse_eml") as parser,

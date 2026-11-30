@@ -363,6 +363,7 @@ class RideParticipation(models.Model):
     token_seed = models.UUIDField(default=uuid4, unique=True, editable=False)
     token_digest = models.CharField(max_length=64, unique=True, editable=False)
     short_token_digest = models.CharField(max_length=64, unique=True, null=True, editable=False)
+    legacy_code_redeemed_at = models.DateTimeField(null=True, blank=True, editable=False)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
     answer = models.CharField(max_length=7, choices=Answer.choices, default=Answer.PENDING)
@@ -407,6 +408,9 @@ class RideMailDelivery(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     claimed_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    access_code_digest = models.CharField(max_length=64, unique=True, null=True, editable=False)
+    access_code_expires_at = models.DateTimeField(null=True, blank=True, editable=False)
+    access_code_redeemed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at", "-pk"]

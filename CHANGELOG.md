@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.29.0
+
+- Anmeldeversuche werden pro Client-Adresse und Konto begrenzt. Administratoren können eine Authenticator-App als zweiten Faktor einrichten.
+- Anfragen und EML-Verarbeitung haben zusätzliche Größen- und Strukturgrenzen. Der Produktivimport ändert Buchungen nur aus serverseitig bestätigten Postfachquellen. Unbestätigte Eingänge sind im Mail-Eingang zur Prüfung sichtbar.
+- Teilnahmelinks sind einzeln einlösbar. Beim erneuten Versand erhalten Teilnehmende einen neuen Link an die hinterlegte Adresse.
+- Die Serverdokumentation enthält Einstellungen für einen vertrauenswürdigen Caddy-Zugang und getrennte PostgreSQL-Rollen für Migration und Betrieb.
+
 ## 0.28.2
 
 - Tabellen passen sich an den verfügbaren Platz im jeweiligen Bereich an. Tabellenname und Zellrollen bleiben auch in der kompakten Darstellung verfügbar.

@@ -1,6 +1,7 @@
 """Django settings for the isolated BMS development and test instances."""
 import os
 import re
+from ipaddress import ip_network
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -10,6 +11,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = os.environ.get("BMS_DEBUG") == "1"
 HTTPS = os.environ.get("BMS_HTTPS") == "1"
 BMS_PRODUCTION = os.environ.get("BMS_PRODUCTION") == "1"
+BMS_ADMIN_MFA_REQUIRED = os.environ.get("BMS_ADMIN_MFA_REQUIRED") == "1"
+BMS_IMAP_TRUSTED_SOURCE_A = os.environ.get("BMS_IMAP_TRUSTED_SOURCE_A", "").strip().lower()
+BMS_IMAP_TRUSTED_SOURCE_B = os.environ.get("BMS_IMAP_TRUSTED_SOURCE_B", "").strip().lower()
+try:
+    BMS_TRUSTED_PROXY_NETWORKS = tuple(
+        ip_network(value.strip())
+        for value in os.environ.get("BMS_TRUSTED_PROXY_NETWORKS", "").split(",")
+        if value.strip()
+    )
+except ValueError as error:
+    raise ImproperlyConfigured("BMS_TRUSTED_PROXY_NETWORKS must contain IP addresses or networks.") from error
 BMS_LEGAL_NOTICE_JSON = os.environ.get("BMS_LEGAL_NOTICE_JSON", "")
 BMS_SMTP_ENABLED = os.environ.get("BMS_SMTP_ENABLED") == "1"
 BMS_SMTP_PILOT_RECIPIENTS = os.environ.get("BMS_SMTP_PILOT_RECIPIENTS", "")
@@ -61,6 +73,7 @@ INSTALLED_APPS = [
     "mailimport",
 ]
 MIDDLEWARE = [
+    "config.middleware.RequestSecurityMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "config.middleware.ContentPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -104,6 +117,7 @@ TIME_ZONE = "Europe/Berlin"
 USE_I18N = True
 USE_TZ = True
 EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 
 if HTTPS:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

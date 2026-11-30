@@ -4,25 +4,29 @@ import imaplib
 import os
 import re
 import ssl
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from django.conf import settings
 from django.db import DatabaseError, transaction
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
-from bookings.services import ingest
+from bookings.services import ingest, receipt_fields
 
 from .imap_network import BoundedIMAP4_SSL, resolve_public_host, validate_public_hostname
 from .mailbox_settings import load_mailbox_settings, mailbox_source_id
 from .models import MailReceipt, MailboxConfiguration, MailboxCursor
-from .parser import MAX_EML_BYTES, MailParseError
+from .parser import MAX_EML_BYTES, MailParseError, parse_eml
+from .participant_settings import get_functional_addresses
 
 
 DEFAULT_BATCH_SIZE = 25
 MAX_BATCH_SIZE = 100
 SEARCH_WINDOW = 1000
 MAX_UID = (1 << 32) - 1
+UNVERIFIED_MAIL_DETAIL = "BMS hat keine Buchungs- oder Kontaktdaten aus dieser Nachricht übernommen."
 
 _NUMBER = re.compile(rb"[0-9]{1,10}")
 _UID = re.compile(rb"\bUID ([0-9]{1,10})(?= |\))", re.IGNORECASE)
@@ -53,12 +57,26 @@ class ImapConfig:
     def source_id(self) -> str:
         return mailbox_source_id(self.host, self.port, self.username, self.mailbox)
 
+    @property
+    def trusted_delivery(self) -> bool:
+        approved = (
+            settings.BMS_IMAP_TRUSTED_SOURCE_A if self.slot == MailboxConfiguration.Slot.FIRST
+            else settings.BMS_IMAP_TRUSTED_SOURCE_B
+        )
+        # A server-approved slot binds the trust decision to the complete import identity.
+        return settings.BMS_PRODUCTION and self.source_id == approved
+
+    @property
+    def automatic_import_allowed(self) -> bool:
+        return not settings.BMS_PRODUCTION or self.trusted_delivery
+
 
 @dataclass(frozen=True, slots=True)
 class SyncSummary:
     processed: int
     skipped: int
     has_more: bool
+    unverified: int = 0
 
 
 def _printable_ascii(value: str) -> bool:
@@ -233,21 +251,37 @@ def _read_message(client, uid: int) -> tuple[bytes | None, str]:
 
 
 @sensitive_variables()
-def _import_uid(client, cursor: MailboxCursor, uid: int, slot: MailboxConfiguration.Slot) -> bool:
-    receipt = MailReceipt(source_id=cursor.source_id, uid_validity=cursor.uid_validity, uid=uid, mailbox_slot=slot)
+def _journal_unverified_mail(raw, receipt):
+    parsed = parse_eml(raw, functional_addresses=get_functional_addresses())
+    receipt.outcome = MailReceipt.Outcome.UNVERIFIED
+    receipt.detail = UNVERIFIED_MAIL_DETAIL
+    receipt.sent_at = parsed.sent_at
+    receipt.fields = receipt_fields(parsed, include_addresses=False)
+    receipt.save()
+
+
+@sensitive_variables()
+def _import_uid(client, cursor: MailboxCursor, uid: int, config: ImapConfig):
+    receipt = MailReceipt(
+        source_id=cursor.source_id, uid_validity=cursor.uid_validity, uid=uid, mailbox_slot=config.slot,
+    )
     raw, detail = _read_message(client, uid)
     if raw is not None:
         try:
-            # UID order and arrival time of forwarded copies are not original event times.
-            ingest(raw, occurred_at=None, receipt=receipt)
+            if config.automatic_import_allowed:
+                receipt.trusted_delivery = config.trusted_delivery
+                # UID order and arrival time of forwarded copies are not original event times.
+                ingest(raw, occurred_at=None, receipt=receipt)
+            else:
+                _journal_unverified_mail(raw, receipt)
         except MailParseError as error:
             detail = str(error)
         else:
-            return True
+            return receipt.outcome
     receipt.outcome = MailReceipt.Outcome.SKIPPED
     receipt.detail = detail
     receipt.save()
-    return False
+    return receipt.outcome
 
 
 @transaction.atomic
@@ -267,17 +301,22 @@ def _sync_selected(client, config: ImapConfig, limit: int) -> SyncSummary:
     first_uid = cursor.last_uid + 1
     last_uid = min(newest_uid, cursor.last_uid + SEARCH_WINDOW)
     uids = _search(client, first_uid, last_uid) if first_uid <= last_uid else []
-    processed = sum(_import_uid(client, cursor, uid, config.slot) for uid in uids[:limit])
+    outcomes = Counter(_import_uid(client, cursor, uid, config) for uid in uids[:limit])
+    skipped = outcomes[MailReceipt.Outcome.SKIPPED]
+    unverified = outcomes[MailReceipt.Outcome.UNVERIFIED]
+    processed = outcomes.total() - skipped - unverified
     cursor.last_uid = uids[limit - 1] if len(uids) > limit else last_uid
     cursor.last_sync_at = timezone.now()
     cursor.last_sync_ok = True
     cursor.last_processed = processed
-    cursor.last_skipped = min(limit, len(uids)) - processed
+    cursor.last_skipped = skipped
+    cursor.last_unverified = unverified
     cursor.last_has_more = cursor.last_uid < newest_uid
     cursor.save(update_fields=(
-        "uid_validity", "last_uid", "last_sync_at", "last_sync_ok", "last_processed", "last_skipped", "last_has_more",
+        "uid_validity", "last_uid", "last_sync_at", "last_sync_ok", "last_processed", "last_skipped", "last_unverified",
+        "last_has_more",
     ))
-    return SyncSummary(processed, cursor.last_skipped, cursor.last_has_more)
+    return SyncSummary(processed, skipped, cursor.last_has_more, unverified)
 
 
 def sync_mailbox(config: ImapConfig, *, limit: int = DEFAULT_BATCH_SIZE) -> SyncSummary:

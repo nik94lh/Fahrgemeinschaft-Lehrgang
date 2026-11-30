@@ -25,7 +25,7 @@ class RidePortalThrottleTests(TestCase):
         with patch("django.utils.timezone.now", return_value=self.instant):
             for _ in range(10):
                 self.assertEqual(self.post_code({"code": ""}).status_code, 400)
-            with patch("bookings.ride_portal.participation_for_code") as lookup:
+            with patch("bookings.ride_portal.redeem_ride_code") as lookup:
                 blocked = self.post_code()
             lookup.assert_not_called()
             self.assertEqual(self.post_code(address="192.0.2.11").status_code, 400)
@@ -52,7 +52,7 @@ class RidePortalThrottleTests(TestCase):
             )
             self.assertEqual(login.status_code, 200)
 
-        self.assertCountEqual(LoginAttemptBucket.objects.values_list("attempts", flat=True), [1, 10])
+        self.assertCountEqual(LoginAttemptBucket.objects.values_list("attempts", flat=True), [1, 1, 10])
         with patch("django.utils.timezone.now", return_value=self.instant + timedelta(seconds=36)):
             self.assertEqual(self.post_code().status_code, 400)
 

@@ -1,5 +1,6 @@
 """Participant-host views for ride inquiries."""
 
+from datetime import timedelta
 from functools import wraps
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from django import forms
 from django.http import FileResponse
 from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
@@ -18,17 +20,18 @@ from .models import RideNotice, RideParticipation
 from .ride_participation import (
     CONTACT_CHANNELS,
     active_participation,
-    participation_for_code,
     portal_overview,
     record_ride_reply,
+    redeem_ride_code,
     validate_ride_phone,
 )
 
 
 PORTAL_GRANT = "ride_participation_grant"
-CODE_ERROR = "Dieser Zugangscode ist ungültig oder abgelaufen."
-SESSION_ERROR = "Dieser Zugang ist nicht mehr gültig. Gib deinen Zugangscode erneut ein."
-THROTTLE_ERROR = "Zu viele Versuche. Warte kurz und gib deinen Zugangscode erneut ein."
+SESSION_LIFETIME = timedelta(hours=24)
+CODE_ERROR = "Dieser Zugangscode ist ungültig, abgelaufen oder bereits verwendet. Wende dich bei Bedarf an die zuständige Stelle."
+SESSION_ERROR = "Dieser Zugang ist nicht mehr gültig. Verwende einen neuen Zugangscode."
+THROTTLE_ERROR = "Zu viele Versuche. Warte kurz und gib dann deinen Zugangscode ein."
 PHONE_CHANNELS = {"whatsapp", "call"}
 
 
@@ -153,7 +156,6 @@ def ride_portal(request):
             request.session.flush()
             rotate_token(request)
             return redirect("ride_portal")
-        request.session.pop(PORTAL_GRANT, None)
         retry_after = reserve_login_attempt(request, scope="bookings.ride-portal-throttle")
         if retry_after is not None:
             response = _render_portal(request, access_error=THROTTLE_ERROR, status=429)
@@ -162,15 +164,18 @@ def ride_portal(request):
         form = AccessCodeForm(request.POST)
         if request.POST.get("action", "code") == "code" and form.is_valid():
             code = form.cleaned_data["code"]
-            participation = participation_for_code(code)
+            participation = redeem_ride_code(code)
             if participation is not None:
                 request.session.flush()
                 request.session[PORTAL_GRANT] = {
                     "participation_id": participation.pk, "token_digest": participation.token_digest,
                 }
+                request.session.set_expiry(min(participation.expires_at, timezone.now() + SESSION_LIFETIME))
                 rotate_token(request)
                 return redirect("ride_portal")
-        return _render_portal(request, access_error=CODE_ERROR, status=400)
+        grant = _grant(request)
+        participation = active_participation(*grant) if grant[0] is not None else None
+        return _render_portal(request, participation=participation, access_error=CODE_ERROR, status=400)
 
     grant = _grant(request)
     participation = active_participation(*grant) if grant[0] is not None else None

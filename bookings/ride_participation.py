@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from secrets import token_hex
 
 from django.conf import settings
 from django.db import transaction
@@ -24,7 +25,7 @@ from .models import (
     RideNotice,
     RideParticipation,
 )
-from .ride_codes import code_digest, compact_code_v1, display_code, legacy_code, normalize_code
+from .ride_codes import code_digest, compact_code_v1, display_code, group_short_code, legacy_code, normalize_code
 from .ride_segments import ride_segments
 from .rides_matching import BERLIN, ride_scope
 from .services import _lock_import
@@ -36,6 +37,8 @@ _CHANNEL_LABELS = dict(CONTACT_CHANNELS)
 _PHONE_CHANNELS = {"whatsapp", "call"}
 _TEST_PHONE = re.compile(r"000(?:[ -]?[0-9]){3,12}")
 _PHONE = re.compile(r"\+?[0-9][0-9 ()/.-]*[0-9]")
+_POSSIBLY_DELIVERED = (RideMailDelivery.Status.SENT, RideMailDelivery.Status.UNCERTAIN)
+_ISSUED_DELIVERY_STATUSES = (RideMailDelivery.Status.SENDING, *_POSSIBLY_DELIVERED)
 
 
 class RideInquiryPilotRestricted(ValueError):
@@ -101,7 +104,7 @@ def with_case_membership(queryset):
     )
     issued_invitations = RideNotice.objects.filter(
         Q(participation__case__is_test=True)
-        | Q(deliveries__status__in=(RideMailDelivery.Status.SENT, RideMailDelivery.Status.UNCERTAIN)),
+        | Q(deliveries__status__in=_POSSIBLY_DELIVERED),
         participation_id=OuterRef("pk"), kind=RideNotice.Kind.INVITATION,
     )
     return queryset.annotate(is_case_member=Exists(seat_links), invitation_issued=Exists(issued_invitations))
@@ -160,12 +163,49 @@ def _check_access(entry):
     return None
 
 
+@sensitive_variables("code")
 def participation_for_code(code):
+    """Look up an eligible, unused code without consuming it."""
+    return _ride_code_candidate(code, now=timezone.now())[0]
+
+
+@sensitive_variables("code", "digest")
+def _ride_code_candidate(code, *, now):
     code = normalize_code(code)
     if not portal_enabled() or code is None:
-        return None
+        return None, None
+    digest = code_digest(code)
+    if len(code) == 16:
+        delivery = RideMailDelivery.objects.filter(access_code_digest=digest).values_list(
+            "pk", "notice__participation_id", "status", "access_code_expires_at", "access_code_redeemed_at",
+        ).first()
+        if delivery is not None:
+            delivery_id, participation_id, status, expires, redeemed = delivery
+            if redeemed is not None or expires is None or expires <= now or status not in _ISSUED_DELIVERY_STATUSES:
+                return None, None
+            return _check_access(_entries().filter(pk=participation_id).first()), delivery_id
     field = "short_token_digest" if len(code) == 16 else "token_digest"
-    return _check_access(_entries().filter(**{field: code_digest(code)}).first())
+    entry = _entries().filter(**{field: digest}, legacy_code_redeemed_at__isnull=True).first()
+    return _check_access(entry), None
+
+
+@sensitive_variables("code", "entry")
+def redeem_ride_code(code):
+    entry, delivery_id = _ride_code_candidate(code, now=timezone.now())
+    if entry is None:
+        return None
+    now = timezone.now()
+    if delivery_id is not None:
+        redeemed = RideMailDelivery.objects.filter(
+            pk=delivery_id, access_code_digest=code_digest(normalize_code(code)), access_code_redeemed_at__isnull=True,
+            access_code_expires_at__gt=now, status__in=_ISSUED_DELIVERY_STATUSES,
+        ).update(access_code_redeemed_at=now)
+    else:
+        # The two formats of a legacy invitation must share a single use.
+        redeemed = RideParticipation.objects.filter(
+            pk=entry.pk, legacy_code_redeemed_at__isnull=True, expires_at__gt=now,
+        ).update(legacy_code_redeemed_at=now)
+    return entry if redeemed else None
 
 
 def active_participation(participation_id, token_digest):
@@ -242,8 +282,12 @@ def start_ride_inquiry(case_id, *, automatic=False, now=None):
             case=case, seat=seat, session=seat.session, participant=seat.participant,
             email=seat.participant.email, expires_at=_period_expiry(ends_at),
         )
-        entry.token_digest = code_digest(legacy_code(entry.token_seed))
-        entry.short_token_digest = code_digest(compact_code_v1(entry.token_seed))
+        if case.is_test:
+            entry.token_digest = code_digest(legacy_code(entry.token_seed))
+            entry.short_token_digest = code_digest(compact_code_v1(entry.token_seed))
+        else:
+            # The stable digest is only a session verifier for new live participations.
+            entry.token_digest = token_hex(32)
         entries.append(entry)
     RideParticipation.objects.bulk_create(entries)
     _create_notices(case, [
@@ -412,7 +456,7 @@ def notice_message(notice):
 
 
 @sensitive_variables()
-def notice_preview(notice):
+def notice_preview(notice, *, access_code=None):
     participation = notice.participation
     case = participation.case
     school = case.get_school_display()
@@ -438,7 +482,7 @@ def notice_preview(notice):
             "Den aktuellen Stand findest du im Teilnahmeportal.",
         ),
     }[notice.kind]
-    code = invite_code(participation)
+    code = group_short_code(access_code) if access_code else invite_code(participation)
     portal = f"https://{settings.RIDE_PORTAL_HOST}{reverse('ride_portal')}"
     link = f"{portal}#{code}"
     return {
@@ -449,7 +493,9 @@ def notice_preview(notice):
             f"{course} · {school} · {period}\n\n"
             f"{notice_message(notice)} {action}\n\n"
             f"Direkt zum Teilnahmeportal: {link}\n"
-            f"Alternativ öffne {portal} und gib deinen persönlichen Zugangscode ein: {code}"
+            f"Alternativ öffne {portal} und gib deinen persönlichen Zugangscode ein: {code}\n"
+            + ("Der Zugangscode ist einmal verwendbar und 24 Stunden gültig."
+               if access_code else "Der Zugangscode ist einmal verwendbar.")
         ),
         "link": link,
         "code": code,
@@ -457,37 +503,36 @@ def notice_preview(notice):
 
 
 @sensitive_variables()
-def ride_mail_payload(notice, *, now):
+def ride_notice_can_deliver(notice, *, now):
     entry = notice.participation
     if not hasattr(entry, "is_case_member"):
         entry = _entries().filter(pk=entry.pk).first()
         if entry is None:
-            return None
+            return False
         notice.participation = entry
     case = entry.case
     if case.is_test or not portal_enabled() or not _open_ride_case(case):
-        return None
+        return False
     period = _accessible_ride_period(entry, now)
     if period is None:
-        return None
+        return False
     if notice.kind == RideNotice.Kind.INVITATION:
         if (period.legacy_whole_course or now >= min(case.earliest, period.starts_at)) and not any(
-            delivery.status == RideMailDelivery.Status.SENT for delivery in notice.deliveries.all()
+            delivery.status == RideMailDelivery.Status.SENT
+            or (delivery.status == RideMailDelivery.Status.UNCERTAIN
+                and (delivery.access_code_digest or entry.legacy_code_redeemed_at))
+            for delivery in notice.deliveries.all()
         ):
-            return None
+            return False
     else:
         consenting = _consenting_entries(case, now=now)
         if entry.pk not in consenting:
-            return None
+            return False
         if notice.kind != RideNotice.Kind.CONTACTS:
             latest = next((item for item in reversed(list(entry.notices.all()))
                            if item.kind != RideNotice.Kind.INVITATION), None)
             if latest is None or latest.pk != notice.pk:
-                return None
+                return False
         if notice.kind != RideNotice.Kind.WITHDRAWAL and len(consenting) < 2:
-            return None
-    preview = notice_preview(notice)
-    normalized = normalize_code(preview["code"])
-    if normalized is None or code_digest(normalized) not in {entry.short_token_digest, entry.token_digest}:
-        return None
-    return {key: preview[key] for key in ("recipient", "subject", "body")}
+            return False
+    return True

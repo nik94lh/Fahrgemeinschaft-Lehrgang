@@ -18,6 +18,7 @@ from .participant_settings import get_functional_addresses
 
 
 REPLAY_SKIP_LABELS = {
+    ContactReplayResult.UNVERIFIED_SOURCE: "Beim Import war keine geprüfte Herkunft belegt",
     ContactReplayResult.ADDRESS_REVIEW: "Adresse zur Bestätigung im Mail-Eingang",
     ContactReplayResult.NO_ADDRESS: "Keine eindeutig passende Teilnehmeradresse erkannt",
     ContactReplayResult.AMBIGUOUS_ADDRESS: "Mehrere mögliche Teilnehmeradressen",
@@ -59,6 +60,7 @@ def _input_status(slot, record):
         "enabled": config is not None or (record is not None and record.enabled),
         "password_saved": bool(record and record.encrypted_password),
         "source_id": _source_id(record) if record else config.source_id if config else None,
+        "journal_only": config is not None and not config.automatic_import_allowed,
         "live_region": "mailbox-status" if slot == INPUT_SLOTS.FIRST else "mailbox-status-second",
     }
 

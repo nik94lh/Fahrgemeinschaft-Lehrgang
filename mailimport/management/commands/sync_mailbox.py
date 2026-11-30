@@ -24,7 +24,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=DEFAULT_BATCH_SIZE, help="Nachrichten pro Postfach und Abruf")
-        parser.add_argument("--watch", action="store_true", help="Vordergrundprozess für wiederholten Abruf")
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument("--watch", action="store_true", help="Vordergrundprozess für wiederholten Abruf")
+        mode.add_argument("--show-source-ids", action="store_true", help="Kennungen der aktiven Eingänge ohne Abruf anzeigen")
         parser.add_argument("--interval", type=int, default=120, help="Wartezeit in Sekunden zwischen Abrufen")
 
     def handle(self, *args, **options):
@@ -34,7 +36,7 @@ class Command(BaseCommand):
 
         try:
             while True:
-                self._poll(limit, watch)
+                self._poll(limit, watch, show_source_ids=options["show_source_ids"])
                 if not watch:
                     return
                 try:
@@ -56,7 +58,7 @@ class Command(BaseCommand):
         except KeyboardInterrupt:
             return
 
-    def _poll(self, limit, watch):
+    def _poll(self, limit, watch, *, show_source_ids):
         sources = set()
         errors = []
         for slot, load in zip(MailboxConfiguration.Slot, (load_configuration, load_second_configuration), strict=True):
@@ -67,14 +69,20 @@ class Command(BaseCommand):
                 if config.source_id in sources:
                     raise ImapSyncError("Dieses Postfach ist beim anderen Eingang bereits aktiv.")
                 sources.add(config.source_id)
+                if show_source_ids:
+                    self.stdout.write(f"{slot.label}: {config.source_id}")
+                    continue
                 result = sync_mailbox(config, limit=limit)
             except ImapSyncError as error:
                 errors.append(f"{slot.label}: {error}")
             except Exception:
                 errors.append(f"{slot.label}: Der IMAP-Abruf wurde wegen eines unerwarteten Fehlers abgebrochen.")
             else:
-                if not watch or result.processed or result.skipped or result.has_more:
-                    self.stdout.write(f"{slot.label}: Gelesen: {result.processed}. Übersprungen: {result.skipped}.")
+                if not watch or result.processed or result.skipped or result.unverified or result.has_more:
+                    self.stdout.write(
+                        f"{slot.label}: Gelesen: {result.processed}. Übersprungen: {result.skipped}. "
+                        f"Herkunft ungeprüft: {result.unverified}."
+                    )
 
         if watch:
             for message in errors:

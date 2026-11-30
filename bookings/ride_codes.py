@@ -3,6 +3,7 @@
 import re
 from base64 import b32encode, urlsafe_b64encode
 from hashlib import sha256
+from secrets import token_bytes
 
 from django.utils.crypto import salted_hmac
 
@@ -16,6 +17,14 @@ _SHORT_CODE = re.compile(rf"[{_ALPHABET}]{{16}}")
 
 def code_digest(code):
     return sha256(code.encode("ascii")).hexdigest()
+
+
+def new_access_code():
+    return b32encode(token_bytes(10)).decode("ascii").translate(_ENCODE)
+
+
+def group_short_code(code):
+    return "-".join(code[offset:offset + 4] for offset in range(0, len(code), 4))
 
 
 def compact_code_v1(seed):
@@ -42,4 +51,4 @@ def display_code(participation):
     code = compact_code_v1(participation.token_seed)
     if code_digest(code) != participation.short_token_digest:
         return legacy_code(participation.token_seed)
-    return "-".join(code[offset:offset + 4] for offset in range(0, len(code), 4))
+    return group_short_code(code)

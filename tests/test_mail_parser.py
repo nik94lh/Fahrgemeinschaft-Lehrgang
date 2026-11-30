@@ -318,3 +318,16 @@ class MailParserTests(unittest.TestCase):
         ):
             with self.subTest(size=len(raw)), self.assertRaises(MailParseError):
                 parse_eml(raw)
+
+    def test_mime_part_limit_applies_inside_the_byte_limit(self):
+        email = message("Ihre Lehrgangsanmeldung", APPROVAL)
+        for _ in range(254):
+            email.add_attachment("Synthetische Notiz")
+
+        self.assertEqual(parse_eml(email.as_bytes()).participant_name, "Alex Beispiel")
+
+        email.add_attachment("Synthetische Notiz")
+        raw = email.as_bytes()
+        self.assertLess(len(raw), MAX_EML_BYTES)
+        with self.assertRaisesRegex(MailParseError, "zu viele MIME-Teile"):
+            parse_eml(raw)

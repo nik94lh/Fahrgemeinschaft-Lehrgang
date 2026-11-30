@@ -25,6 +25,7 @@ from .services import (
 
 class ContactReplayResult(StrEnum):
     ADDED = "Die fehlende Adresse wurde ergänzt. Der Buchungsstatus blieb gleich."
+    UNVERIFIED_SOURCE = "Für diesen Eingang ist keine geprüfte Herkunft beim Import belegt."
     UNREADABLE = "Die Mail war nicht verfügbar, zu groß oder nicht lesbar."
     UNSUPPORTED = "Die Mail ist keine unterstützte Genehmigung oder Teilnahmebestätigung."
     NO_ADDRESS = "Die Mail enthält keine eindeutig passende persönliche Teilnehmeradresse."

@@ -11,7 +11,7 @@ from bookings.ride_codes import code_digest, legacy_code
 from bookings.ride_mail import deliver_ride_mail
 from bookings.ride_participation import (
     expire_booking_participation, invite_code, participation_for_code, portal_overview, record_ride_reply,
-    ride_mail_payload, start_ride_inquiry,
+    ride_notice_can_deliver, start_ride_inquiry,
 )
 from bookings.rides_matching import BERLIN, sync_ride_cases
 
@@ -140,12 +140,12 @@ class WeeklyRideParticipationTests(TestCase):
 
         with patch("bookings.ride_participation.timezone.now", return_value=self.before):
             self.assertIsNone(participation_for_code(code))
-            self.assertIsNone(ride_mail_payload(notice, now=self.before))
+            self.assertFalse(ride_notice_can_deliver(notice, now=self.before))
             with self.assertRaises(ValueError):
                 start_ride_inquiry(legacy.pk)
             self.assertEqual(sync_ride_cases(), 2)
             self.assertIsNone(participation_for_code(code))
-            self.assertIsNone(ride_mail_payload(notice, now=self.before))
+            self.assertFalse(ride_notice_can_deliver(notice, now=self.before))
         self.assertEqual(sync_ride_cases(now=self.during_first_week), 1)
         with patch("bookings.ride_participation.timezone.now", return_value=self.during_first_week):
             self.assertEqual(participation_for_code(code), entry)
@@ -171,7 +171,7 @@ class WeeklyRideParticipationTests(TestCase):
             for entry, code, _ in invitations:
                 self.assertEqual(participation_for_code(code), entry)
 
-            self.assertIsNone(ride_mail_payload(invitations[1][2], now=self.before))
+            self.assertFalse(ride_notice_can_deliver(invitations[1][2], now=self.before))
             legacy.seats.remove(seats[0])
             self.assertIsNone(participation_for_code(invitations[0][1]))
             self.assertEqual(participation_for_code(invitations[1][1]), invitations[1][0])

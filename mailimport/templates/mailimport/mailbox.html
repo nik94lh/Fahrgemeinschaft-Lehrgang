@@ -50,6 +50,7 @@
     {% else %}
       <p class="note">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}. {% if input.password_saved %}Ein Passwort ist hinterlegt.{% endif %}</p>
     {% endif %}
+    {% if input.journal_only %}<p class="note">Dieser Importordner wird nur zur manuellen Prüfung gelesen. Die automatische Übernahme braucht eine serverseitige Freigabe.</p>{% endif %}
     {% if input.cursor.last_sync_at %}
       <p class="note">
         {% if input.cursor.last_sync_ok %}Letzter Abruf erfolgreich.{% else %}Letzter Abruf fehlgeschlagen.{% endif %}

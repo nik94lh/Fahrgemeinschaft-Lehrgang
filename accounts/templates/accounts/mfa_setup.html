@@ -1,0 +1,33 @@
+{% extends "workspace/base.html" %}
+{% block title %}Zwei-Faktor-Anmeldung{% endblock %}
+{% block page_styles %}{% include "accounts/styles.css" %}{% endblock %}
+{% block live_region %}{% endblock %}
+{% block content %}
+    <div class="page-heading"><h1>Zwei-Faktor-Anmeldung</h1></div>
+    {% if retry_after %}
+        <p class="status-strip status-strip-warning account-narrow" role="status">Zu viele Versuche. Warte {{ retry_after }} Sekunden.</p>
+    {% endif %}
+    <section class="panel account-narrow" aria-label="Authenticator-App">
+        {% if enabled %}
+            <p class="notice" role="status">Die Zwei-Faktor-Anmeldung ist aktiv.</p>
+            <p>Für die Wiederherstellung bei Verlust des Geräts ist Zugriff auf den BMS-Server erforderlich.</p>
+            <div class="account-controls"><a class="button-link" href="{% url 'account' %}">Mein Konto</a></div>
+        {% elif secret %}
+            <p>Füge in deiner Authenticator-App ein Konto mit dem Namen BMS hinzu. Wähle einen zeitbasierten Code und gib diesen Schlüssel manuell ein.</p>
+            <p><code>{{ secret }}</code></p>
+            <p>Gib den aktuellen Code aus der App ein, um die Einrichtung abzuschließen.</p>
+            <form method="post" class="account-form-fields">
+                {% csrf_token %}
+                {{ code_form.as_p }}
+                <div class="account-controls"><button type="submit" name="action" value="confirm">Zweiten Faktor aktivieren</button></div>
+            </form>
+        {% else %}
+            <p>Bestätige dein Passwort, um die Anmeldung mit einer Authenticator-App einzurichten.</p>
+            <form method="post" class="account-form-fields">
+                {% csrf_token %}
+                {{ password_form.as_p }}
+                <div class="account-controls"><button type="submit" name="action" value="start">Einrichtung starten</button></div>
+            </form>
+        {% endif %}
+    </section>
+{% endblock %}

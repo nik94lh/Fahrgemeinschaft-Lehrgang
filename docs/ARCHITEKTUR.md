@@ -33,7 +33,7 @@ Die Verwaltung läuft unter `portal.bms-ab.de` mit `bms.planspielplatte.de` als 
 
 1. Lege bei einer Neuinstallation eine eigene Konfiguration auf Basis von `.env.example` an. Erzeuge einen eigenen zufälligen `BMS_SECRET_KEY` mit mindestens 50 Zeichen und ein eigenes Datenbankpasswort. Bewahre den Schlüssel geschützt und getrennt von Datenbanksicherungen auf. Nach einem Schlüsselwechsel muss das Postfachpasswort erneut eingetragen werden. Setze `BMS_ALLOWED_HOSTS=portal.bms-ab.de,bms.planspielplatte.de`, `BMS_CSRF_TRUSTED_ORIGINS=https://portal.bms-ab.de,https://bms.planspielplatte.de`, `BMS_RIDE_PORTAL_HOST=mitfahren.bms-ab.de` und `BMS_DEBUG=0`.
 2. Starte die Datenbank, führe die Migrationen aus und starte die App mit dem Server-Overlay. Der Webdienst ist im bestehenden externen Netz `fpp-web` unter `bms-web:8000` erreichbar. Compose veröffentlicht keinen BMS-Port am Server.
-3. Richte in `/srv/fpp/proxy/conf/Caddyfile` die öffentlichen HTTPS-Hosts ein. Die Verwaltung verwendet persönliche BMS-Konten. Auf dem Teilnahmehost begrenzt Caddy den Zugriff auf die Routen für Teilnahme und Rechtstexte.
+3. Richte in `/srv/fpp/proxy/conf/Caddyfile` die öffentlichen HTTPS-Hosts ein. Die Verwaltung verwendet persönliche BMS-Konten. Auf dem Teilnahmehost begrenzt Caddy den Zugriff auf die Routen für Teilnahme und Rechtstexte. Übernimm die Größenbegrenzung und die Weiterleitungsheader nur in den BMS-Blöcken.
 4. Prüfe den Statusendpunkt `/health/` per HTTPS und öffne die Weboberfläche mit den eingerichteten Zugangsdaten. Halte den IMAP-Abruf bis zur ausdrücklichen Freigabe deaktiviert. Für Prüfung aus Codex benötigt die Umgebung eine Netzwerkfreigabe für den Hostnamen.
 
 ```bash
@@ -44,8 +44,13 @@ docker compose -f compose.yaml -f compose.server.yaml up -d
 
 ```caddyfile
 portal.bms-ab.de, bms.planspielplatte.de {
+    request_body {
+        max_size 2097152
+    }
     reverse_proxy bms-web:8000 {
         header_up -Authorization
+        header_up X-Forwarded-For {http.request.remote.host}
+        header_up X-Forwarded-Proto {http.request.scheme}
     }
 }
 
@@ -53,8 +58,13 @@ mitfahren.bms-ab.de {
     redir / /teilnahme/ 302
     @teilnahme path /teilnahme/ /teilnahme/antwort/ /teilnahme/code.js /impressum/ /datenschutz/
     handle @teilnahme {
+        request_body {
+            max_size 2097152
+        }
         reverse_proxy bms-web:8000 {
             header_up -Authorization
+            header_up X-Forwarded-For {http.request.remote.host}
+            header_up X-Forwarded-Proto {http.request.scheme}
         }
     }
     handle {
@@ -70,7 +80,43 @@ sudo docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile
 curl --fail https://portal.bms-ab.de/health/
 ```
 
-Caddy beschafft das Zertifikat, wenn DNS und öffentliche Erreichbarkeit für die Zertifikatsprüfung stimmen. Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Django vertraut im HTTPS-Betrieb der vom Proxy übermittelten Protokollinformation.
+Caddy beschafft das Zertifikat, wenn DNS und öffentliche Erreichbarkeit für die Zertifikatsprüfung stimmen. Das Beispiel setzt Caddy ab 2.10 als direkt erreichbaren HTTPS-Proxy voraus. Die Grenzen betragen 2 MiB für den gesamten HTTP-Anfragekörper und 1 MiB für die EML-Datei.
+
+Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Begrenze den direkten Zugang zu Gunicorn auf Caddy. Setze `BMS_TRUSTED_PROXY_NETWORKS` auf Caddys tatsächliche Quell-IP am Webcontainer oder auf das ausschließlich für die Proxy-Verbindung reservierte private Netz. Die Variable akzeptiert IPv4- oder IPv6-Adressen und CIDR-Netze als kommaseparierte Liste. Plane bei einer festen Adresse auch die Wiederherstellung des Containers mit dieser Adresse ein. Prüfe nach einer Änderung Anmeldung und Healthcheck und passe die Freigabe bei einem Netzwechsel zusammen mit Caddy an. Bei einem vorgeschalteten CDN muss Caddy dessen Quellen ausdrücklich vertrauen und nur die daraus ermittelte Client-IP weitergeben.
+
+### PostgreSQL-Rollen getrennt betreiben
+
+Das optionale Overlay [compose.db-roles.yaml](../compose.db-roles.yaml) trennt die Datenbankkonten. `DB_USER` und `DB_PASSWORD` bleiben beim Bootstrap-Administrator des PostgreSQL-Containers. `web` und `mailbox-worker` nutzen `bms_runtime` mit Leserechten und DML im BMS-Schema. Nur der einmalige Dienst `migrate` verwendet `bms_migrator` mit DDL-Rechten im BMS-Schema. Beide Anwendungsrollen kommen ohne Superuser-, Rollenverwaltungs- und Datenbankerstellungsrechte aus. Die Rollennamen und Skripte setzen eine eigene BMS-Datenbank auf einem BMS-PostgreSQL-Container voraus.
+
+Bei bestehender Installation verwende für das Bootstrap-Konto die Zugangsdaten, mit denen das vorhandene PostgreSQL-Volume initialisiert wurde. Plane ein Wartungsfenster, lege eine zugriffsgeschützte Datenbanksicherung an und prüfe die Wiederherstellung. Halte den Deployment-Timer an und warte auf das Ende eines laufenden Deployment-Dienstes. Bei einer Neuinstallation starte zuerst nur `db`.
+
+Ergänze `.env` mit zwei getrennten zufälligen Werten für `BMS_DB_MIGRATOR_PASSWORD` und `BMS_DB_RUNTIME_PASSWORD`. Halte `.env` für das Bedienkonto lesbar und die Werte aus Shell-Historie, Git und Protokollen heraus. Führe die folgenden Befehle im BMS-Verzeichnis mit den üblichen Docker-Rechten aus.
+
+```bash
+bms_compose=(docker compose -f compose.yaml -f compose.server.yaml -f compose.db-roles.yaml)
+"${bms_compose[@]}" up -d --wait db
+"${bms_compose[@]}" build web
+"${bms_compose[@]}" stop web mailbox-worker
+"${bms_compose[@]}" exec -T db sh -ec 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ops/provision-db-roles.sql
+"${bms_compose[@]}" exec db sh -ec 'exec psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Gib in der geöffneten `psql`-Sitzung die Passwörter aus `.env` über die verdeckten Abfragen ein.
+
+```text
+\password bms_migrator
+\password bms_runtime
+\q
+```
+
+```bash
+"${bms_compose[@]}" run --no-deps --rm migrate
+"${bms_compose[@]}" up -d --no-build web mailbox-worker
+```
+
+Prüfe Dienstprotokolle, Healthcheck und Anmeldung. Das Provisionierungsskript überträgt bei einer bestehenden Installation die Tabellen und Sequenzen des Schemas `public` an die Migrationsrolle. Die Datenbank bleibt im Besitz ihres Bootstrap-Kontos. Neue Tabellen und Sequenzen aus Django-Migrationen erhalten die Laufzeitrechte automatisch.
+
+Passe vor dem erneuten Start des Deployment-Timers den eingerichteten Deploy-Befehl an. Er muss für den Start das zusätzliche Overlay verwenden und Migrationen mit `run --no-deps --rm migrate` ausführen. Die bestehende Standardkonfiguration bleibt ohne Overlay verwendbar. Für die Rückkehr zum bisherigen Betrieb stoppe `web` und `mailbox-worker` und starte sie mit `docker compose -f compose.yaml -f compose.server.yaml up -d web mailbox-worker`. Daten und Rollen bleiben dabei erhalten. Ein Rollback der Anwendung und ihrer Datenbankmigrationen richtet sich nach dem jeweiligen Versionswechsel.
 
 ### Persönliche Konten
 
@@ -82,7 +128,9 @@ sudo docker compose -f compose.yaml -f compose.server.yaml exec web python manag
 
 Administratoren verwalten unter **Benutzer** die Konten und Reiterrechte. **Bearbeiten** umfasst **Ansehen**. Funktionen, die Buchungen verändern, brauchen zusätzlich das Bearbeitungsrecht für Buchungen. Prüfe in einem privaten Browserfenster die Anmeldung und den direkten Aufruf eines geschützten Buchungslinks.
 
-Die Anmeldung begrenzt Formularversuche pro Adresse und Minute in der gemeinsamen Datenbank. Im HTTPS-Betrieb ermittelt BMS die Adresse aus dem letzten von Caddy weitergegebenen Eintrag. Der Webdienst ist nur über den vertrauenswürdigen Proxy erreichbar. BMS speichert für die Begrenzung einen zeitgebundenen Hash und räumt abgelaufene Einträge bei weiteren Anmeldungen auf.
+Die Anmeldung begrenzt Formularversuche pro Adresse und pro Kontoname in der gemeinsamen Datenbank. Im HTTPS-Betrieb ermittelt BMS die Adresse aus dem letzten von Caddy weitergegebenen Eintrag, sofern die Anfrage aus einer konfigurierten Proxy-Quelle stammt. BMS speichert für die Begrenzung einen zeitgebundenen Hash und räumt abgelaufene Einträge bei weiteren Anmeldungen auf.
+
+Administratoren können die zusätzliche Anmeldung mit einem Authenticator-Code im eigenen Konto einrichten. Aktiviere die globale Pflicht nach der Einrichtung und Prüfung der vorhandenen Administratorkonten. [Einführung und Wiederherstellung](ADMIN-MFA.md)
 
 ## Pilot im Produktivmodus
 

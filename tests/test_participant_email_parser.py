@@ -305,11 +305,18 @@ class ParticipantEmailParserTests(TestCase):
 
     def test_subjectless_wrapper_ends_before_an_immediate_original_header(self):
         original = booking_message("Alex Beispiel <original@example.invalid>")
-        inner = forward_inline(original, layer=1)
-        wrapper = forward_inline(inner, layer=2, separator="Begin forwarded message:\n", omit_subject=True)
-        wrapper.set_content(wrapper.get_content().replace("\n\nZur Kenntnis.\n\nVon:", "\n\nVon:"))
+        original_to_line = f"An: {original['To']}\n"
+        for to_header in (
+            original_to_line,
+            "An: Alex Beispiel\n    <original@example.invalid>\nCc: Ausbildungsbüro <stelle@example.invalid>\n",
+        ):
+            with self.subTest(folded_to=to_header != original_to_line):
+                inner = forward_inline(original, layer=1)
+                inner.set_content(inner.get_content().replace(original_to_line, to_header))
+                wrapper = forward_inline(inner, layer=2, separator="Begin forwarded message:\n", omit_subject=True)
+                wrapper.set_content(wrapper.get_content().replace("\n\nZur Kenntnis.\n\nVon:", "\n\nVon:"))
 
-        self.assertEqual(parse_eml(wrapper.as_bytes()).participant_email, "original@example.invalid")
+                self.assertEqual(parse_eml(wrapper.as_bytes()).participant_email, "original@example.invalid")
 
     def test_ten_mixed_forwards_share_a_limit_with_attachments(self):
         message = booking_message("Alex Beispiel <alex@example.invalid>")
