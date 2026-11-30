@@ -60,3 +60,13 @@ class AdminMFA(models.Model):
 
     class Meta:
         default_permissions = ()
+
+
+class AdminMFAPolicy(models.Model):
+    """Workspace-wide second-factor setting, stored as a singleton with pk 1."""
+
+    required = models.BooleanField(default=False)
+    revision = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()

@@ -7,7 +7,7 @@
     .workspace-settings-top > .panel:only-child { max-inline-size: 32rem; }
     .ride-settings-panel .helptext { display: block; margin-block-start: .45rem; color: var(--muted); }
     .ride-settings-panel button { width: auto; margin-block-end: 0; }
-    .settings-mail-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; }
+    .settings-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; }
     {% include "workspace/legal_settings.css" %}
 {% endblock %}
 {% block live_region %}{% endblock %}
@@ -26,9 +26,21 @@
         {% if workspace_admin and workspace_secure %}
             <section class="panel" aria-labelledby="mail-settings-title">
                 <h2 id="mail-settings-title">Postfach</h2>
-                <div class="settings-mail-actions">
+                <div class="settings-actions">
                     <a class="button-link" href="{% url 'mailbox' %}">Postfach öffnen</a>
                     <a class="button-link" href="{% url 'outbound_settings' %}">Versandkonto einrichten</a>
+                </div>
+            </section>
+            <section class="panel" aria-labelledby="security-settings-title">
+                <h2 id="security-settings-title">Sicherheit</h2>
+                <p>Zwei-Faktor-Anmeldung für Administratorkonten</p>
+                {% if admin_mfa_required %}
+                    <span class="status-label status-confirmed">Verpflichtend</span>
+                {% else %}
+                    <span class="status-label">Freiwillige Einrichtung</span>
+                {% endif %}
+                <div class="settings-actions">
+                    <a class="button-link" href="{% url 'admin_mfa_policy' %}">Anmeldung konfigurieren</a>
                 </div>
             </section>
         {% endif %}

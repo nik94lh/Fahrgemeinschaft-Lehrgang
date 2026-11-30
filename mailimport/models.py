@@ -33,6 +33,18 @@ class MailboxCursor(models.Model):
     last_has_more = models.BooleanField(null=True, blank=True)
 
 
+class MailboxImportPolicy(models.Model):
+    slot = models.PositiveSmallIntegerField(primary_key=True, choices=MailboxConfiguration.Slot.choices)
+    # NULL defers to the server. An empty string explicitly revokes its fallback.
+    approved_source_id = models.CharField(max_length=64, null=True, blank=True)
+    revision = models.UUIDField(null=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(slot__in=(1, 2)), name="mailimport_two_import_policies"),
+        ]
+
+
 class MailReceipt(models.Model):
     class Outcome(models.TextChoices):
         APPLIED = "applied", "Verarbeitet"
@@ -88,6 +100,7 @@ class ContactReplayJob(models.Model):
 
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.QUEUED)
     source_id = models.CharField(max_length=64)
+    policy_revision = models.UUIDField(null=True, editable=False)
     uid_validity = models.PositiveBigIntegerField()
     upper_uid = models.PositiveBigIntegerField()
     last_uid = models.PositiveBigIntegerField(default=0)

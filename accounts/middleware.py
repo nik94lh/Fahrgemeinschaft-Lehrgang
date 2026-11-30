@@ -25,8 +25,8 @@ ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout"})
 MFA_SETUP_ROUTES = frozenset({"account", "account_mfa_setup", "logout"})
 ADMIN_ROUTES = frozenset({
     "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role",
-    "account_mfa_setup", "ride_automation",
-    "outbound_settings", "outbound_probe", "legal_draft", "legal_settings_save",
+    "account_mfa_setup", "admin_mfa_policy", "ride_automation",
+    "mailbox_trust", "outbound_settings", "outbound_probe", "legal_draft", "legal_settings_save",
 })
 VIEW_ROUTES = {
     "overview": "overview",

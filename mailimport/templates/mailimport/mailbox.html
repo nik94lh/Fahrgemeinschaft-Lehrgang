@@ -11,6 +11,13 @@
     gap: 1rem;
     max-width: 76rem;
 }
+.mailbox-approval {
+    margin-block-start: 1.2rem;
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--rule);
+}
+.mailbox-approval summary { cursor: pointer; color: var(--accent); }
+.mailbox-approval .approval-destination { overflow-wrap: anywhere; }
 #id_functional_addresses {
     display: block;
     width: 100%;
@@ -25,6 +32,7 @@
 
 {% block content %}
 <h1 class="visually-hidden">Postfach</h1>
+{% if trust_error %}<p class="errorlist" role="alert">{{ trust_error }}</p>{% endif %}
 {% if workspace_admin %}{% url 'outbound_settings' as outbound_settings_url %}{% endif %}
 {% if workspace_view.mail_receipts or outbound_settings_url %}
   <div class="page-heading page-heading--actions">
@@ -50,7 +58,7 @@
     {% else %}
       <p class="note">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}. {% if input.password_saved %}Ein Passwort ist hinterlegt.{% endif %}</p>
     {% endif %}
-    {% if input.journal_only %}<p class="note">Dieser Importordner wird nur zur manuellen Prüfung gelesen. Die automatische Übernahme braucht eine serverseitige Freigabe.</p>{% endif %}
+    {% if input.journal_only %}<p class="note">Dieser Importordner wird nur zur manuellen Prüfung gelesen.</p>{% endif %}
     {% if input.cursor.last_sync_at %}
       <p class="note">
         {% if input.cursor.last_sync_ok %}Letzter Abruf erfolgreich.{% else %}Letzter Abruf fehlgeschlagen.{% endif %}
@@ -65,7 +73,7 @@
   </div>
   {% if workspace_edit.mailbox and workspace_edit.bookings %}
   {% if input.server_configured or input.configuration_error and not input.configured %}<p class="note">Eine hier gespeicherte Postfachkonfiguration ersetzt die Servereinstellungen für diesen Eingang.</p>{% endif %}
-  <form method="post">
+  <form method="post" action="{% url 'mailbox' %}">
     {% csrf_token %}
     <input type="hidden" name="slot" value="{{ input.slot.value }}">
     {{ input.form.as_p }}
@@ -79,6 +87,41 @@
       <div><dt>Ordner</dt><dd>{{ input.form.mailbox.value }}</dd></div>
     </dl>
   {% endif %}
+  {% if workspace_admin and show_import_approval and not input.duplicate %}
+    <section class="mailbox-approval" aria-labelledby="import-approval-{{ input.slot.value }}">
+      <h3 id="import-approval-{{ input.slot.value }}">Automatische Übernahme</h3>
+      {% if trust_saved.slot == input.slot.value %}
+        {% if trust_saved.action == "grant" %}<p class="notice" role="status">Automatische Übernahme freigegeben.</p>{% endif %}
+        {% if trust_saved.action == "revoke" %}<p class="notice" role="status">Freigabe widerrufen. Neue Nachrichten kommen zur manuellen Prüfung.</p>{% endif %}
+      {% endif %}
+      {% if input.approval_current %}
+        <p class="note">Der Ordner ist freigegeben{% if input.approval_fallback %} über die Serverkonfiguration{% endif %}.{% if not input.approval_available %} Für diesen Eingang läuft derzeit kein Abruf.{% endif %}</p>
+      {% elif input.approval_available %}
+        <p class="note">Neue Nachrichten landen zur manuellen Prüfung im Mail-Eingang.</p>
+      {% else %}
+        <p class="note">Richte den Eingang ein und aktiviere den Abruf, um den Ordner freizugeben.</p>
+      {% endif %}
+      {% if input.approval_available or input.approval_current %}
+        <details>
+          <summary>{% if input.approval_current %}Freigabe widerrufen{% else %}Importordner freigeben{% endif %}</summary>
+          <p class="note approval-destination">{{ input.approval_destination }}</p>
+          <form method="post" action="{% url 'mailbox_trust' %}">
+            {% csrf_token %}
+            <input type="hidden" name="slot" value="{{ input.slot.value }}">
+            <input type="hidden" name="source" value="{{ input.source_id }}">
+            <input type="hidden" name="revision" value="{{ input.approval_revision }}">
+            <input type="hidden" name="action" value="{% if input.approval_current %}revoke{% else %}grant{% endif %}">
+            {% if not input.approval_current %}
+              <p><label><input type="checkbox" name="acknowledged" required> Mein Anbieter prüft die Herkunft der Nachrichten in diesem Ordner. Das gilt auch für bereits vorhandene Nachrichten.</label></p>
+            {% endif %}
+            <p><label for="import-approval-password-{{ input.slot.value }}">Aktuelles BMS-Passwort</label>
+              <input type="password" id="import-approval-password-{{ input.slot.value }}" name="password" autocomplete="current-password" maxlength="4096" required></p>
+            <button type="submit" class="secondary-button">{% if input.approval_current %}Freigabe widerrufen{% else %}Importordner freigeben{% endif %}</button>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+  {% endif %}
 </section>
 {% endfor %}
 </div>
@@ -89,7 +132,7 @@
   {% endif %}
   {% if workspace_edit.mailbox %}
   <p class="note">Trage Sammel- und Verteileradressen ein, damit BMS sie bei der Adresszuordnung auslässt.</p>
-  <form method="post" style="margin-block-start: 1rem;">
+  <form method="post" action="{% url 'mailbox' %}" style="margin-block-start: 1rem;">
     {% csrf_token %}
     <input type="hidden" name="action" value="save-functional-addresses">
     {{ addresses_form.as_p }}
@@ -127,7 +170,7 @@
     {% if replay_job.error_message %}<p class="note" role="status">{{ replay_job.error_message }}</p>{% endif %}
   {% endif %}
   {% if not replay_active and workspace_edit.mailbox and workspace_edit.bookings %}
-    <form method="post">
+    <form method="post" action="{% url 'mailbox' %}">
       {% csrf_token %}
       <input type="hidden" name="action" value="start-contact-replay">
       <p><label for="id_replay_slot">Importpostfach</label>

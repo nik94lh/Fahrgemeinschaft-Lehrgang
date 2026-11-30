@@ -7,6 +7,7 @@ import ssl
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from uuid import UUID
 
 from django.conf import settings
 from django.db import DatabaseError, transaction
@@ -16,6 +17,7 @@ from django.views.decorators.debug import sensitive_variables
 from bookings.services import ingest, receipt_fields
 
 from .imap_network import BoundedIMAP4_SSL, resolve_public_host, validate_public_hostname
+from .mailbox_policy import approved_mailbox_source, lock_mailbox_policy, mailbox_policy
 from .mailbox_settings import load_mailbox_settings, mailbox_source_id
 from .models import MailReceipt, MailboxConfiguration, MailboxCursor
 from .parser import MAX_EML_BYTES, MailParseError, parse_eml
@@ -52,6 +54,8 @@ class ImapConfig:
     mailbox: str = "INBOX"
     pin_public_host: bool = False
     slot: MailboxConfiguration.Slot = MailboxConfiguration.Slot.FIRST
+    policy_revision: UUID | None = None
+    approved_source_id: str | None = None
 
     @property
     def source_id(self) -> str:
@@ -59,12 +63,7 @@ class ImapConfig:
 
     @property
     def trusted_delivery(self) -> bool:
-        approved = (
-            settings.BMS_IMAP_TRUSTED_SOURCE_A if self.slot == MailboxConfiguration.Slot.FIRST
-            else settings.BMS_IMAP_TRUSTED_SOURCE_B
-        )
-        # A server-approved slot binds the trust decision to the complete import identity.
-        return settings.BMS_PRODUCTION and self.source_id == approved
+        return settings.BMS_PRODUCTION and self.source_id == approved_mailbox_source(self.slot, self.approved_source_id)
 
     @property
     def automatic_import_allowed(self) -> bool:
@@ -86,18 +85,21 @@ def _printable_ascii(value: str) -> bool:
 @sensitive_variables()
 def load_configuration(slot=MailboxConfiguration.Slot.FIRST, *, only_source_id=None) -> ImapConfig | None:
     try:
-        settings = load_mailbox_settings(slot, only_source_id=only_source_id)
-        if settings is not None:
-            if not settings.enabled:
+        policy = mailbox_policy(slot)
+        stored = load_mailbox_settings(slot, only_source_id=only_source_id)
+        if stored is not None:
+            if not stored.enabled:
                 return None
             config = ImapConfig(
-                host=validate_public_hostname(settings.host),
-                port=settings.port,
-                username=settings.username,
-                password=settings.password,
-                mailbox=settings.mailbox,
+                host=validate_public_hostname(stored.host),
+                port=stored.port,
+                username=stored.username,
+                password=stored.password,
+                mailbox=stored.mailbox,
                 pin_public_host=True,
                 slot=slot,
+                policy_revision=policy.revision,
+                approved_source_id=policy.approved_source_id,
             )
         elif slot == MailboxConfiguration.Slot.FIRST and os.environ.get("BMS_IMAP_ENABLED") == "1":
             config = ImapConfig(
@@ -106,6 +108,8 @@ def load_configuration(slot=MailboxConfiguration.Slot.FIRST, *, only_source_id=N
                 username=os.environ.get("BMS_IMAP_USERNAME", ""),
                 password=os.environ.get("BMS_IMAP_PASSWORD", ""),
                 mailbox=os.environ.get("BMS_IMAP_MAILBOX", "INBOX"),
+                policy_revision=policy.revision,
+                approved_source_id=policy.approved_source_id,
             )
         else:
             return None
@@ -140,6 +144,11 @@ def configuration_for_source(source_id, *, load_first=load_configuration) -> Ima
     if load_error is not None:
         raise load_error
     return None
+
+
+def require_current_import_policy(config):
+    if settings.BMS_PRODUCTION and lock_mailbox_policy(config.slot).revision != config.policy_revision:
+        raise ImapSyncError("Die Freigabe oder das Postfach wurde geändert. Der nächste Abruf lädt die aktuellen Einstellungen.")
 
 
 def _open_mailbox(config):
@@ -302,6 +311,8 @@ def _sync_selected(client, config: ImapConfig, limit: int) -> SyncSummary:
     last_uid = min(newest_uid, cursor.last_uid + SEARCH_WINDOW)
     uids = _search(client, first_uid, last_uid) if first_uid <= last_uid else []
     outcomes = Counter(_import_uid(client, cursor, uid, config) for uid in uids[:limit])
+    # Validate at commit so the policy row is never locked during IMAP network reads.
+    require_current_import_policy(config)
     skipped = outcomes[MailReceipt.Outcome.SKIPPED]
     unverified = outcomes[MailReceipt.Outcome.UNVERIFIED]
     processed = outcomes.total() - skipped - unverified

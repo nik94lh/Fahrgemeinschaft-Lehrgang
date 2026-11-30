@@ -4,11 +4,17 @@ In **Mein Konto → Zwei-Faktor-Anmeldung** bestätigt ein Administrator sein ak
 
 Die Anmeldung verlangt für eingerichtete Konten immer Passwort und Authenticator-Code. Anmelde- und Einrichtungsschritte laufen nach fünf Minuten ab. BMS akzeptiert jeden Code-Zeitschritt nur einmal.
 
-## Einführung auf dem Server
+## Pflicht im Portal aktivieren
 
-1. Stelle das Update mit der normalen Migration bereit. `BMS_ADMIN_MFA_REQUIRED` ist bei einer bestehenden Installation standardmäßig aus.
-2. Richte den zweiten Faktor für die vorhandenen Administratorkonten ein und prüfe die Anmeldung in einem privaten Browserfenster. Halte dabei den autorisierten Serverzugang für die Wiederherstellung bereit.
-3. Setze `BMS_ADMIN_MFA_REQUIRED=1` in der Server-Konfiguration und starte den Dienst mit der neuen Einstellung. Ein Administratorkonto ohne eingerichteten Faktor gelangt nach dem Passwort nur in den eigenen Kontobereich und zur Einrichtung. Sobald die Einrichtung abgeschlossen ist, werden die Arbeitsbereiche freigeschaltet.
+1. Richte deinen zweiten Faktor ein und prüfe die Anmeldung in einem privaten Browserfenster. Informiere die übrigen Administratoren über die Umstellung. Halte den autorisierten Serverzugang für die Wiederherstellung bereit.
+2. Öffne **Einstellungen → Sicherheit** über HTTPS. Wähle **Verpflichtend**, bestätige dein aktuelles Passwort und speichere die Einstellung.
+3. Administratorkonten ohne eingerichteten Faktor gelangen nach dem Passwort in den eigenen Kontobereich und zur Einrichtung. Nach der Einrichtung steht der Arbeitsbereich zur Verfügung.
+
+Die Einstellung **Freiwillige Einrichtung** erlaubt die Nutzung durch Administratorkonten ohne eingerichteten Faktor. Jedes eingerichtete Konto verwendet weiterhin seinen Faktor zur Anmeldung.
+
+Betreiber können die Pflicht mit `BMS_ADMIN_MFA_REQUIRED=1` in der Serverkonfiguration dauerhaft vorgeben. Bei dieser Vorgabe zeigt das Portal die Einstellung zur Information an.
+
+Wenn die MFA-Pflicht bei einem Rückwechsel auf 0.29.0 gelten soll, setze davor `BMS_ADMIN_MFA_REQUIRED=1` in der Serverkonfiguration. Eingerichtete Konten verwenden auch in 0.29.0 ihren Faktor.
 
 ## Wiederherstellung
 

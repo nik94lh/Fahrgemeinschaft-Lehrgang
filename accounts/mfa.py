@@ -7,7 +7,7 @@ from django.conf import settings
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.debug import sensitive_variables
 
-from .models import AdminMFA
+from .models import AdminMFA, AdminMFAPolicy
 
 
 MFA_VERIFIED = "bms_admin_mfa_verified"
@@ -21,9 +21,13 @@ def factor_for(user):
     return AdminMFA.objects.filter(user_id=user.pk).first()
 
 
+def portal_policy():
+    return AdminMFAPolicy.objects.filter(pk=1).first() or AdminMFAPolicy()
+
+
 def setup_required(factor):
     if factor is None:
-        return settings.BMS_ADMIN_MFA_REQUIRED
+        return settings.BMS_ADMIN_MFA_REQUIRED or portal_policy().required
     return not factor.secret_encrypted
 
 

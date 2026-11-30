@@ -1,0 +1,31 @@
+{% extends "workspace/base.html" %}
+{% block title %}Sicherheit{% endblock %}
+{% block page_styles %}{% include "accounts/styles.css" %}{% endblock %}
+{% block live_region %}{% endblock %}
+{% block content %}
+    <div class="page-heading"><h1>Sicherheit</h1></div>
+    {% if saved %}<p class="notice" role="status">Die Einstellung wurde gespeichert.</p>{% endif %}
+    {% if stale %}<p class="status-strip status-strip-warning" role="status">Die Einstellung wurde zwischenzeitlich geändert. Prüfe den aktuellen Stand und bestätige deine Auswahl erneut.</p>{% endif %}
+    {% if retry_after %}<p class="status-strip status-strip-warning" role="status">Zu viele Versuche. Warte {{ retry_after }} Sekunden.</p>{% endif %}
+    <section class="panel account-narrow" aria-labelledby="admin-mfa-title">
+        <h2 id="admin-mfa-title">Zwei-Faktor-Anmeldung für Administratorkonten</h2>
+        <dl class="details">
+            <div><dt>Aktuelle Einstellung</dt><dd>{% if required %}Verpflichtend{% else %}Freiwillige Einrichtung{% endif %}</dd></div>
+        </dl>
+        {% if server_required %}
+            <p>Diese Pflicht wird in der Serverkonfiguration verwaltet.</p>
+        {% elif form %}
+            <p>Bei einer Pflicht müssen Administratorkonten den zweiten Faktor einrichten, bevor sie auf den Arbeitsbereich zugreifen können. Eingerichtete Konten verwenden bei jeder Anmeldung ihren zweiten Faktor.</p>
+            <form method="post" class="account-form-fields">
+                {% csrf_token %}
+                {% include "workspace/form_errors.html" with form=form only %}
+                {{ form.as_p }}
+                <div class="account-controls"><button type="submit">Einstellung speichern</button></div>
+            </form>
+        {% else %}
+            <p>Richte zuerst für dein eigenes Konto die Zwei-Faktor-Anmeldung ein, um diese Einstellung ändern zu können.</p>
+            <div class="account-controls"><a class="button-link" href="{% url 'account_mfa_setup' %}">Eigenen zweiten Faktor einrichten</a></div>
+        {% endif %}
+        <div class="account-controls"><a class="button-link" href="{% url 'workspace_settings' %}">Zurück zu den Einstellungen</a></div>
+    </section>
+{% endblock %}
