@@ -24,7 +24,7 @@ Die Kontaktdatenfreigabe setzt ausdrückliche gegenseitige Zustimmung zur konkre
 
 Für Buchungen, Mailbelege, Versandstatus und Kontaktdaten gelten getrennt festzulegende Aufbewahrungsfristen. Ein abgelaufener Portalzugang entzieht den Zugriff, seine gespeicherten Daten haben eigene Löschfristen. Das Reiterrecht **Mail-Eingang** erlaubt die Einsicht in erkannte Namen und Adressen. Beschränke es auf die zuständigen Personen. Prüfe die Protokollierung beim Proxy und vermeide Querystrings von Suchen mit Namen oder Buchungsreferenzen in Zugriffsprotokollen.
 
-Im Produktivmodus darf der automatische Import nur aus einem serverseitig freigegebenen Kopienordner mit kontrollierter Zustellung beim Mailanbieter Buchungs- und Kontaktdaten verändern. Der Betreiber prüft die Herkunft beim Anbieter und beschränkt den Schreibzugriff auf den Ordner. Nachrichten aus anderen Eingängen erscheinen zur manuellen Prüfung mit den erforderlichen Buchungsangaben im Mail-Eingang. [Freigabe eines Importordners](MAILIMPORT.md#automatische-übernahme-im-produktivmodus-freigeben)
+Im Produktivmodus darf der automatische Import nur aus einem freigegebenen Kopienordner mit kontrollierter Zustellung beim Mailanbieter Buchungs- und Kontaktdaten verändern. Der Betreiber prüft die Herkunft beim Anbieter und beschränkt den Schreibzugriff auf den Ordner. Die Freigabe erteilt ein BMS-Administrator unter **Postfach**. Nachrichten aus anderen Eingängen erscheinen zur manuellen Prüfung mit den erforderlichen Buchungsangaben im Mail-Eingang. [Freigabe eines Importordners](MAILIMPORT.md#automatische-übernahme-im-produktivmodus-freigeben)
 
 ## Technische Schutzmaßnahmen
 

@@ -130,7 +130,11 @@ Administratoren verwalten unter **Benutzer** die Konten und Reiterrechte. **Bear
 
 Die Anmeldung begrenzt Formularversuche pro Adresse und pro Kontoname in der gemeinsamen Datenbank. Im HTTPS-Betrieb ermittelt BMS die Adresse aus dem letzten von Caddy weitergegebenen Eintrag, sofern die Anfrage aus einer konfigurierten Proxy-Quelle stammt. BMS speichert für die Begrenzung einen zeitgebundenen Hash und räumt abgelaufene Einträge bei weiteren Anmeldungen auf.
 
-Administratoren können die zusätzliche Anmeldung mit einem Authenticator-Code im eigenen Konto einrichten. Aktiviere die globale Pflicht nach der Einrichtung und Prüfung der vorhandenen Administratorkonten. [Einführung und Wiederherstellung](ADMIN-MFA.md)
+Administratoren können die zusätzliche Anmeldung mit einem Authenticator-Code im eigenen Konto einrichten. Aktiviere die globale Pflicht danach unter **Einstellungen → Sicherheit**. [Einführung und Wiederherstellung](ADMIN-MFA.md)
+
+### BMS-Einstellungen im Portal
+
+Unter **Einstellungen → Postfach** verwalten Administratoren die Eingänge, die Freigabe für den automatischen Import und das SMTP-Versandkonto. Die Zustellregeln für den freizugebenden Ordner richtest du beim Mailanbieter ein. Einstellungen für die Domain, den HTTPS-Proxy und PostgreSQL gehören zur Serverbereitstellung. [Mailimport und Versand](MAILIMPORT.md)
 
 ## Pilot im Produktivmodus
 

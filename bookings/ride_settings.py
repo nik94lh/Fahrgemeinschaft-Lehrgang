@@ -7,6 +7,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from accounts.access import is_workspace_admin
+from accounts.mfa import portal_policy
 
 from .models import DEFAULT_RIDE_LEAD_DAYS, MAX_RIDE_LEAD_DAYS, RideConfiguration
 
@@ -35,6 +36,7 @@ def render_workspace_settings(request, *, form=None, legal_form=None, status=200
         from config.legal_pages import legal_editor_context
 
         context.update(legal_editor_context(legal_form))
+        context["admin_mfa_required"] = settings.BMS_ADMIN_MFA_REQUIRED or portal_policy().required
         if request.method == "GET":
             context["legal_result"] = request.GET.get("rechtliches")
     return render(request, "workspace/ride_settings.html", context, status=status)

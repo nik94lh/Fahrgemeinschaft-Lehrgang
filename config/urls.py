@@ -7,6 +7,7 @@ from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_safe
 
 from accounts import views as account_views
+from accounts.mfa_policy_views import admin_mfa_policy
 from accounts.mfa_views import account_mfa_challenge, account_mfa_setup
 from bookings import views
 from bookings.booking_create import booking_create
@@ -31,6 +32,7 @@ from bookings.ride_simulation import (
 )
 from bookings.rides import ride_detail, rides, rides_sync
 from bookings.statistics import statistics
+from mailimport.mailbox_trust_views import mailbox_trust
 from mailimport.mailbox_views import mailbox_view
 from mailimport.outbound_views import outbound_probe, outbound_settings
 from mailimport.receipt_views import mail_receipt, mail_receipt_recheck, mail_receipts
@@ -95,6 +97,7 @@ urlpatterns = [
     path("personen/", people, name="people"),
     path("statistik/", statistics, name="statistics"),
     path("einstellungen/", workspace_settings, name="workspace_settings"),
+    path("einstellungen/sicherheit/", admin_mfa_policy, name="admin_mfa_policy"),
     path("einstellungen/rechtliches/", legal_settings_save, name="legal_settings_save"),
     path("einstellungen/impressum-entwurf/", legal_draft, name="legal_draft"),
     path("kalender/", calendar, name="calendar"),
@@ -127,6 +130,7 @@ urlpatterns = [
     path("importieren/", manual_import, name="manual_import"),
     path("testmail.eml", sample_eml, name="sample_eml"),
     path("postfach/", mailbox_view, name="mailbox"),
+    path("postfach/importfreigabe/", mailbox_trust, name="mailbox_trust"),
     path("postfach/versand/", outbound_settings, name="outbound_settings"),
     path("postfach/versand/verbindung-pruefen/", outbound_probe, name="outbound_probe"),
     path("mail-eingang/", mail_receipts, name="mail_receipts"),

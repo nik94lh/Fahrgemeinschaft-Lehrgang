@@ -16,7 +16,7 @@ Die ersten inhaltlichen Muster beruhen auf synthetischen Genehmigungs- und Best�
 
 1. Öffne **Postfach** auf dem zugriffsgeschützten BMS-Server per HTTPS. Die vorhandene Konfiguration steht in **Eingang A**. **Eingang B** ist optional. Beide Eingänge lassen sich einzeln oder gemeinsam betreiben.
 2. Gib den öffentlichen IMAP-Hostnamen, den TLS-Port, den Benutzernamen, den Ordner und das Postfachpasswort ein. Üblich sind Port `993` und Ordner `INBOX`. Verwende ein separates Postfach mit Kopien der Lehrgangskommunikation. Falls der Anbieter ein gesondertes App-Passwort verlangt, trage dieses ein.
-3. Aktiviere **Lesenden Postfachabruf aktivieren** erst nach ausdrücklicher Freigabe und speichere. Der Server übernimmt die Einstellung beim nächsten Abruf. Bei Standardeinstellungen wartet er nach einem Abruf zwei Minuten und liest bis zu 25 Nachrichten pro Lauf. Der letzte Abrufstatus erscheint unter **Postfach** und **Mail-Eingang**. Automatische Buchungs- und Kontaktänderungen brauchen im Produktivmodus zusätzlich die Freigabe des kontrollierten Importordners.
+3. Aktiviere **Lesenden Postfachabruf aktivieren** erst nach ausdrücklicher Freigabe und speichere. Der Server übernimmt die Einstellung beim nächsten Abruf. Bei Standardeinstellungen wartet er nach einem Abruf zwei Minuten und liest bis zu 25 Nachrichten pro Lauf. Der letzte Abrufstatus erscheint unter **Postfach** und **Mail-Eingang**. Automatische Buchungs- und Kontaktänderungen brauchen im Produktivmodus zusätzlich die Freigabe des kontrollierten Importordners durch einen BMS-Administrator.
 
 Das Formular gibt gespeicherte Passwörter nicht aus. Ein leeres Passwortfeld behält den vorhandenen Wert nur bei unverändertem Server, Port, Konto und Ordner. Zum Pausieren deaktiviere den Abruf und speichere. Die gespeicherten Buchungen bleiben erhalten. Benutzernamen, Passwörter und Ordnernamen verwenden derzeit druckbare ASCII-Zeichen.
 
@@ -27,15 +27,16 @@ Administratoren können stattdessen `BMS_IMAP_ENABLED=1` und die Variablen `BMS_
 Ohne Freigabe liest BMS neue Nachrichten und zeigt erkannte Buchungsangaben unter **Mail-Eingang → Herkunft ungeprüft**. Die Rohmail bleibt im Postfach. Der Eintrag enthält die IMAP-UID und Ordnergeneration zum Auffinden des Originals. Prüfe Buchungs- und Kontaktangaben anhand einer unabhängigen, bestätigten Quelle. Bedienstete mit Buchungsrechten können verifizierte Änderungen anschließend manuell in **Buchungen** erfassen.
 
 1. Richte beim Postfachanbieter einen eigenen Ordner ein, in den ausschließlich authentifiziert zugestellte Nachrichten der erwarteten Absender gelangen. Die Zustellregel muss den erwarteten Absender und seine Authentifizierung prüfen. Bei Weiterleitungen muss die Quelle die Herkunft des Originals vor dem Weiterleiten prüfen. Prüfe auch, wer Nachrichten in den Ordner verschieben oder kopieren kann. Verwende einen neuen Ordner oder prüfe, dass alle bereits darin liegenden Nachrichten derselben Regel unterlagen. Absender- und Authentifizierungsangaben innerhalb einer eingegangenen Mail sind für BMS keine Herkunftsnachweise.
-2. Zeige auf dem Server für jeden aktiven Eingang seine Kennung an. Der Befehl gibt die Kennungen aus und baut keine IMAP-Verbindung auf.
+2. Wähle als BMS-Administrator unter **Postfach → IMAP-Eingang A oder B → Automatische Übernahme** den richtigen Eingang und öffne **Importordner freigeben**. Prüfe Konto, Host, TLS-Port und Ordner. Bestätige die kontrollierte Zustellung und gib dein aktuelles BMS-Passwort ein.
+3. Wähle **Freigabe widerrufen**, wenn die kontrollierte Zustellung wegfällt. Der Abrufdienst verwendet danach den gespeicherten Stand. Neue Nachrichten landen zur manuellen Prüfung im Mail-Eingang.
 
-   ```bash
-   docker compose -f compose.yaml -f compose.server.yaml exec web python manage.py sync_mailbox --show-source-ids
-   ```
+Die Freigabe ist an Eingang, Server, Port, Konto und Ordner gebunden. Nach einem Wechsel braucht der Eingang eine erneute Freigabe. Beim Pausieren stoppt die Verarbeitung. Für denselben Ordner bleibt die Freigabe gespeichert, bis ein Administrator sie widerruft oder der Ordner gewechselt wird.
 
-3. Setze die ausgegebene Kennung für Eingang A in `BMS_IMAP_TRUSTED_SOURCE_A` oder für Eingang B in `BMS_IMAP_TRUSTED_SOURCE_B` in der geschützten Serverkonfiguration. Übernimm die Konfiguration mit `docker compose -f compose.yaml -f compose.server.yaml up -d web mailbox-worker`. Die Freigabe gilt nur für diesen Eingang und die Kombination aus Server, Port, Konto und Ordner. Bei einer Abweichung landet der Eingang wieder in der manuellen Prüfung. Leere die jeweilige Variable und übernimm die Konfiguration erneut, wenn die kontrollierte Zustellung wegfällt.
+Bestehende Vorgaben aus `BMS_IMAP_TRUSTED_SOURCE_A` und `BMS_IMAP_TRUSTED_SOURCE_B` greifen, solange für den Eingang keine abweichende Entscheidung in BMS gespeichert ist. Du kannst auch eine solche Freigabe im Portal widerrufen. Änderungen im Portal greifen ohne Neustart. Bereits gespeicherte Buchungen, Protokolle und Abrufpositionen bleiben erhalten. Bearbeite zurückgestellte Eingänge nach unabhängiger Prüfung manuell. Eine nachweislich verifizierte Neuzustellung in den freigegebenen Ordner wird als neuer Eingang bewertet.
 
-Nach dem Update gelten leere Freigaben auch für bisher aktive Postfächer. Bereits gespeicherte Buchungen, Protokolle und Abrufpositionen bleiben erhalten. Die Freigabe übernimmt zurückgestellte Eingänge nicht rückwirkend. Bearbeite sie nach unabhängiger Prüfung manuell. Eine nachweislich verifizierte Neuzustellung in den freigegebenen Ordner zählt als neuer Eingang.
+Wenn du auf eine Version vor der Freigabe im Portal zurückgehst, pausiere vor dem Wechsel den Abruf oder entferne widerrufene Freigaben aus der Serverkonfiguration. Ältere Versionen entscheiden anhand der Serverkonfiguration.
+
+Bei einem Rückwechsel auf 0.29.0 wertet der Abrufdienst wieder die Serverfreigaben aus. Entferne vor dem Rückwechsel eine dort noch eingetragene, im Portal widerrufene Freigabe oder pausiere den Eingang.
 
 ## Ablauf und Grenzen des Imports
 

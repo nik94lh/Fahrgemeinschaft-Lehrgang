@@ -24,6 +24,7 @@ from .imap_sync import (
     configuration_for_source,
     load_configuration,
     load_second_configuration,
+    require_current_import_policy,
 )
 from .models import ContactReplayJob, MailboxConfiguration, MailboxCursor, MailReceipt
 
@@ -58,11 +59,12 @@ def _replay_cursor(config) -> MailboxCursor:
     return cursor
 
 
-def _create_replay_job(cursor: MailboxCursor, *, last_uid: int, upper_uid: int) -> ContactReplayJob:
+def _create_replay_job(cursor: MailboxCursor, *, last_uid: int, upper_uid: int, policy_revision) -> ContactReplayJob:
     try:
         with transaction.atomic():
             return ContactReplayJob.objects.create(
                 source_id=cursor.source_id,
+                policy_revision=policy_revision,
                 uid_validity=cursor.uid_validity,
                 last_uid=last_uid,
                 upper_uid=upper_uid,
@@ -85,8 +87,13 @@ def queue_contact_replay(slot=MailboxConfiguration.Slot.FIRST) -> ContactReplayJ
         raise ContactReplayError("Aktiviere zuerst den Abruf des freigegebenen Postfachs.")
     _require_approved_source(config)
     cursor = _replay_cursor(config)
-    active = _active_jobs().first() or _create_replay_job(cursor, last_uid=0, upper_uid=cursor.last_uid)
-    if active.source_id == cursor.source_id and active.uid_validity == cursor.uid_validity:
+    active = _active_jobs().first() or _create_replay_job(
+        cursor, last_uid=0, upper_uid=cursor.last_uid, policy_revision=config.policy_revision,
+    )
+    if (
+        active.source_id == cursor.source_id and active.uid_validity == cursor.uid_validity
+        and active.policy_revision == config.policy_revision
+    ):
         return active
     raise ContactReplayError("Ein anderer Adressabgleich läuft. Versuche es nach dessen Abschluss erneut.")
 
@@ -111,9 +118,12 @@ def queue_receipt_contact_replay(receipt: MailReceipt) -> ContactReplayJob:
     cursor = _replay_cursor(config)
     if receipt.uid_validity != cursor.uid_validity or not 1 <= receipt.uid <= cursor.last_uid:
         raise ContactReplayError("Dieser Eingang gehört nicht zum aktuellen Importordner oder zur aktuellen Ordnergeneration.")
-    job = _active_jobs().first() or _create_replay_job(cursor, last_uid=receipt.uid - 1, upper_uid=receipt.uid)
+    job = _active_jobs().first() or _create_replay_job(
+        cursor, last_uid=receipt.uid - 1, upper_uid=receipt.uid, policy_revision=config.policy_revision,
+    )
     if (
         job.source_id == receipt.source_id and job.uid_validity == receipt.uid_validity
+        and job.policy_revision == config.policy_revision
         and job.last_uid < receipt.uid <= job.upper_uid
     ):
         return job
@@ -126,6 +136,8 @@ def _scan_step(job: ContactReplayJob) -> tuple[int, Counter[str]]:
     if config is None:
         raise ContactReplayError("Das ausgewählte Postfach wurde geändert oder der Abruf wurde deaktiviert.")
     _require_approved_source(config)
+    if settings.BMS_PRODUCTION and config.policy_revision != job.policy_revision:
+        raise ContactReplayError("Postfach oder Freigabe wurden geändert. Starte den Abgleich bei Bedarf erneut.")
     if job.last_uid > job.upper_uid:
         raise ContactReplayError("Der gespeicherte UID-Bereich des Auftrags ist ungültig.")
     if job.last_uid == job.upper_uid:
@@ -183,6 +195,7 @@ def _scan_step(job: ContactReplayJob) -> tuple[int, Counter[str]]:
             receipt.address_checked_at = checked_at
             receipt.address_check_detail = detail
     MailReceipt.objects.bulk_update(receipts.values(), ("address_checked_at", "address_check_detail", "fields"))
+    require_current_import_policy(config)
     return end_uid, outcomes
 
 

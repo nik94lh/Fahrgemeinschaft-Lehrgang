@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.30.0
+
+- Administratoren können die automatische Übernahme für jeden bestätigten IMAP-Importordner unter **Postfach** freigeben und widerrufen. Die Freigabe gilt für die exakt eingerichtete Quelle.
+- Die MFA-Pflicht für Administratorkonten lässt sich unter **Einstellungen → Sicherheit** verwalten. Eine verbindliche Vorgabe des Servers gilt weiterhin.
+
 ## 0.29.0
 
 - Anmeldeversuche werden pro Client-Adresse und Konto begrenzt. Administratoren können eine Authenticator-App als zweiten Faktor einrichten.
