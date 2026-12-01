@@ -14,6 +14,7 @@ BMS_PRODUCTION = os.environ.get("BMS_PRODUCTION") == "1"
 BMS_ADMIN_MFA_REQUIRED = os.environ.get("BMS_ADMIN_MFA_REQUIRED") == "1"
 BMS_IMAP_TRUSTED_SOURCE_A = os.environ.get("BMS_IMAP_TRUSTED_SOURCE_A", "").strip().lower()
 BMS_IMAP_TRUSTED_SOURCE_B = os.environ.get("BMS_IMAP_TRUSTED_SOURCE_B", "").strip().lower()
+BMS_IMAP_TRUSTED_SOURCE_C = os.environ.get("BMS_IMAP_TRUSTED_SOURCE_C", "").strip().lower()
 try:
     BMS_TRUSTED_PROXY_NETWORKS = tuple(
         ip_network(value.strip())

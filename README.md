@@ -43,7 +43,7 @@ In einer Python-Umgebung mit den Projektabhängigkeiten funktioniert auch `pytho
 
 ## Automatischer Postfachimport
 
-Unter **Postfach** lassen sich auf dem geschützten HTTPS-Host bis zu zwei IMAP-Eingänge getrennt einrichten und aktivieren. Verwende freigegebene Postfächer mit Kopien der Lehrgangskommunikation. Jeder Eingang hat einen eigenen Abrufstatus. Die Passwörter werden verschlüsselt gespeichert. [Mailimport](docs/MAILIMPORT.md)
+Unter **Postfach** lassen sich auf dem geschützten HTTPS-Host bis zu drei IMAP-Eingänge getrennt einrichten und aktivieren. Verwende freigegebene Postfächer mit Kopien der Lehrgangskommunikation. Jeder Eingang hat einen eigenen Abrufstatus. Die Passwörter werden verschlüsselt gespeichert. [Mailimport](docs/MAILIMPORT.md)
 
 Der Postfachdienst verarbeitet standardmäßig bis zu 25 Nachrichten pro aktivem Eingang und wartet danach 120 Sekunden bis zum nächsten Durchlauf. Sichtbare BMS-Ansichten prüfen den Datenbankstand alle 15 Sekunden im Hintergrund. Der Abgleich verwendet die aktuellen Filter und wartet in bearbeiteten Bereichen auf das Ende der Eingabe.
 

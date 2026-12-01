@@ -63,8 +63,9 @@
                 <label>Importpostfach
                     <select name="postfach">
                         <option value="">Alle Eingänge</option>
-                        <option value="1"{% if mailbox_slot == "1" %} selected{% endif %}>IMAP-Eingang A</option>
-                        <option value="2"{% if mailbox_slot == "2" %} selected{% endif %}>IMAP-Eingang B</option>
+                        {% for mailbox in mailbox_statuses %}
+                            <option value="{{ mailbox.slot.value }}"{% if mailbox_slot == mailbox.slot %} selected{% endif %}>{{ mailbox.slot.label }}</option>
+                        {% endfor %}
                     </select>
                 </label>
                 <button type="submit">Suchen</button>

@@ -31,8 +31,9 @@ _PROBE_TIMEOUT = 4
 _PROBE_ADDRESS_LIMIT = 2
 _MESSAGE_ID = re.compile(r"<[A-Za-z0-9._%+:-]+@[A-Za-z0-9.-]+>")
 _INPUT_SLOTS = {
-    OutboundMailConfiguration.SenderSource.INPUT_ONE: 1,
-    OutboundMailConfiguration.SenderSource.INPUT_TWO: 2,
+    OutboundMailConfiguration.SenderSource.INPUT_ONE: MailboxConfiguration.Slot.FIRST,
+    OutboundMailConfiguration.SenderSource.INPUT_TWO: MailboxConfiguration.Slot.SECOND,
+    OutboundMailConfiguration.SenderSource.INPUT_THREE: MailboxConfiguration.Slot.THIRD,
 }
 
 
@@ -121,7 +122,7 @@ def linked_sender_credentials(source):
             password = _imap_cipher().decrypt(record.encrypted_password.encode("ascii")).decode("utf-8")
         except (InvalidToken, UnicodeError):
             return None
-    elif slot == 1:
+    elif slot == MailboxConfiguration.Slot.FIRST:
         host = os.environ.get("BMS_IMAP_HOST", "")
         port = os.environ.get("BMS_IMAP_PORT", "993")
         username = os.environ.get("BMS_IMAP_USERNAME", "")

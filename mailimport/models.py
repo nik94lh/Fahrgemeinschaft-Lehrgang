@@ -3,10 +3,14 @@ from django.db import models
 from django.utils import timezone
 
 
+class MailboxSlot(models.IntegerChoices):
+    FIRST = 1, "IMAP-Eingang A"
+    SECOND = 2, "IMAP-Eingang B"
+    THIRD = 3, "IMAP-Eingang C"
+
+
 class MailboxConfiguration(models.Model):
-    class Slot(models.IntegerChoices):
-        FIRST = 1, "IMAP-Eingang A"
-        SECOND = 2, "IMAP-Eingang B"
+    Slot = MailboxSlot
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     host = models.CharField(max_length=253)
@@ -18,7 +22,7 @@ class MailboxConfiguration(models.Model):
 
     class Meta:
         constraints = [
-            models.CheckConstraint(condition=models.Q(id__in=(1, 2)), name="mailimport_two_mailbox_slots"),
+            models.CheckConstraint(condition=models.Q(id__in=MailboxSlot.values), name="mailimport_valid_mailbox_slot"),
             models.UniqueConstraint(fields=("host", "port", "username", "mailbox"), name="mailimport_unique_mailbox"),
         ]
 
@@ -43,7 +47,9 @@ class MailboxImportPolicy(models.Model):
 
     class Meta:
         constraints = [
-            models.CheckConstraint(condition=models.Q(slot__in=(1, 2)), name="mailimport_two_import_policies"),
+            models.CheckConstraint(
+                condition=models.Q(slot__in=MailboxSlot.values), name="mailimport_valid_import_policy_slot",
+            ),
         ]
 
 
@@ -149,8 +155,9 @@ class ContactReplayJob(models.Model):
 class OutboundMailConfiguration(models.Model):
     class SenderSource(models.TextChoices):
         SEPARATE = "separate", "Separates Versandkonto"
-        INPUT_ONE = "input1", "Zugangsdaten von Eingang 1"
-        INPUT_TWO = "input2", "Zugangsdaten von Eingang 2"
+        INPUT_ONE = "input1", "Zugangsdaten von IMAP-Eingang A"
+        INPUT_TWO = "input2", "Zugangsdaten von IMAP-Eingang B"
+        INPUT_THREE = "input3", "Zugangsdaten von IMAP-Eingang C"
 
     class Security(models.TextChoices):
         STARTTLS = "starttls", "STARTTLS"

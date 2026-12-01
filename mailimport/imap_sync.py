@@ -125,17 +125,13 @@ def load_configuration(slot=MailboxConfiguration.Slot.FIRST, *, only_source_id=N
     return config
 
 
-def load_second_configuration(*, only_source_id=None) -> ImapConfig | None:
-    return load_configuration(MailboxConfiguration.Slot.SECOND, only_source_id=only_source_id)
-
-
 @sensitive_variables()
-def configuration_for_source(source_id, *, load_first=load_configuration) -> ImapConfig | None:
-    """Find the original active account even if the other input cannot be loaded."""
+def configuration_for_source(source_id, *, load=load_configuration) -> ImapConfig | None:
+    """Find the original active source even if another input cannot be loaded."""
     load_error = None
-    for load in (load_first, load_second_configuration):
+    for slot in MailboxConfiguration.Slot:
         try:
-            config = load(only_source_id=source_id)
+            config = load(slot, only_source_id=source_id)
         except ImapSyncError as error:
             load_error = error
             continue

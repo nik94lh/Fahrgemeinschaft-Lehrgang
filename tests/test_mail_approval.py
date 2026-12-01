@@ -84,12 +84,12 @@ class MailApprovalTests(TestCase):
         MailReceipt.objects.filter(pk=receipt.pk).update(message_sha256="")
         queue_mail_approvals([receipt.pk], user=self.editor)
         self.mailbox.delete()
-        store_mailbox(MailboxConfiguration.Slot.SECOND)
+        store_mailbox(MailboxConfiguration.Slot.THIRD)
 
         with patch("mailimport.imap_sync._open_mailbox", return_value=nullcontext(exact_mail())) as connect:
             self.assertEqual(process_mail_approvals(), 1)
 
-        self.assertEqual(connect.call_args.args[0].slot, MailboxConfiguration.Slot.SECOND)
+        self.assertEqual(connect.call_args.args[0].slot, MailboxConfiguration.Slot.THIRD)
         receipt.refresh_from_db()
         self.assertEqual(receipt.mailbox_slot, MailboxConfiguration.Slot.FIRST)
         self.assertEqual(receipt.message_sha256, sha256(booking_mail()).hexdigest())

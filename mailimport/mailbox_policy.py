@@ -6,10 +6,11 @@ from .models import MailboxConfiguration, MailboxImportPolicy
 def approved_mailbox_source(slot, saved_source):
     if saved_source is not None:
         return saved_source
-    return (
-        settings.BMS_IMAP_TRUSTED_SOURCE_A if slot == MailboxConfiguration.Slot.FIRST
-        else settings.BMS_IMAP_TRUSTED_SOURCE_B
-    )
+    return {
+        MailboxConfiguration.Slot.FIRST: settings.BMS_IMAP_TRUSTED_SOURCE_A,
+        MailboxConfiguration.Slot.SECOND: settings.BMS_IMAP_TRUSTED_SOURCE_B,
+        MailboxConfiguration.Slot.THIRD: settings.BMS_IMAP_TRUSTED_SOURCE_C,
+    }.get(slot, "")
 
 
 def mailbox_policy(slot):

@@ -22,7 +22,7 @@ from bookings.services import ACTIVATION_EVENTS, ACTIVE_STATUSES
 from bookings.visibility import visible_event_condition, visible_events
 
 from .contact_replay import ACTIVE_STATES, ContactReplayError, queue_receipt_contact_replay, receipt_can_be_rechecked
-from .imap_sync import ImapSyncError, configuration_for_source, load_configuration, load_second_configuration
+from .imap_sync import ImapSyncError, configuration_for_source, load_configuration
 from .mail_approval import MAX_MAIL_APPROVALS, MailApprovalError, queue_mail_approvals, receipt_can_be_approved
 from .models import ContactReplayJob, MailApproval, MailReceipt, MailboxConfiguration, MailboxCursor
 
@@ -32,6 +32,7 @@ CASE_STATES = (
 )
 RECHECK_ERROR_SESSION_KEY = "mail_receipt_recheck_error"
 APPROVAL_FEEDBACK_SESSION_KEY = "mail_receipt_approval_feedback"
+MAILBOX_FILTER_SLOTS = {str(slot.value): slot for slot in MailboxConfiguration.Slot}
 
 
 def _recent_receipts(request, *, unverified):
@@ -51,9 +52,9 @@ def _recent_receipts(request, *, unverified):
         if len(query) <= 10 and query.isascii() and query.isdecimal():
             matches |= Q(uid=int(query))
         records = records.filter(matches)
-    if mailbox_slot in ("1", "2"):
+    if slot := MAILBOX_FILTER_SLOTS.get(mailbox_slot):
         filters["postfach"] = mailbox_slot
-        records = records.filter(mailbox_slot=int(mailbox_slot))
+        records = records.filter(mailbox_slot=slot)
     if unverified:
         filters["herkunft"] = "ungeprueft"
         records = records.filter(outcome=MailReceipt.Outcome.UNVERIFIED)
@@ -117,7 +118,7 @@ def mail_receipts(request):
         "archive": archive,
         "unverified": unverified,
         "mailbox_statuses": mailbox_statuses,
-        "mailbox_slot": filters.get("postfach", ""),
+        "mailbox_slot": MAILBOX_FILTER_SLOTS.get(filters.get("postfach")),
         "query": filters.get("q", ""),
         "case_states": CASE_STATES,
         "page_obj": page,
@@ -153,22 +154,22 @@ def mail_receipt_approve_batch(request):
 
 def _mailbox_statuses():
     statuses = []
-    sources = set()
-    for slot, load in zip(MailboxConfiguration.Slot, (load_configuration, load_second_configuration), strict=True):
+    sources = {}
+    for slot in MailboxConfiguration.Slot:
         source = None
         journal_only = False
         message = "Der automatische Abruf ist deaktiviert."
         try:
-            config = load()
+            config = load_configuration(slot)
         except ImapSyncError:
             message = "Die Importkonfiguration ist unvollständig oder konnte nicht geladen werden."
         else:
             if config is not None:
                 if config.source_id in sources:
-                    message = "Dieses Postfach ist bereits bei Eingang A aktiv."
+                    message = f"Dieses Postfach ist bereits beim {sources[config.source_id].label} aktiv."
                 else:
                     source = config.source_id
-                    sources.add(source)
+                    sources[source] = slot
                     journal_only = not config.automatic_import_allowed
                     message = "Für das aktive Importpostfach wurde noch kein Abruf erfasst."
         statuses.append({"slot": slot, "source_id": source, "message": message, "journal_only": journal_only})
@@ -231,7 +232,7 @@ def mail_receipt(request, receipt_id):
     receipt = _get_mail_receipt(receipt_id)
     seat = receipt.event.seat if receipt.event_id else None
     try:
-        config = configuration_for_source(receipt.source_id, load_first=load_configuration)
+        config = configuration_for_source(receipt.source_id, load=load_configuration)
     except ImapSyncError:
         config = None
     can_recheck = _can_recheck(receipt, seat, config)

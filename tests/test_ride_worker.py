@@ -13,7 +13,6 @@ class RideWorkerTests(SimpleTestCase):
     def test_watch_reconciles_ride_cases_even_without_active_imap(self):
         with (
             patch(f"{COMMAND}.load_configuration", return_value=None),
-            patch(f"{COMMAND}.load_second_configuration", return_value=None),
             patch(f"{COMMAND}.process_mail_approvals") as approve,
             patch(f"{COMMAND}.sync_ride_cases") as reconcile,
             patch(f"{COMMAND}.process_contact_replay") as replay,
@@ -31,7 +30,6 @@ class RideWorkerTests(SimpleTestCase):
         errors = StringIO()
         with (
             patch(f"{COMMAND}.load_configuration", return_value=None),
-            patch(f"{COMMAND}.load_second_configuration", return_value=None),
             patch(f"{COMMAND}.process_mail_approvals"),
             patch(f"{COMMAND}.sync_ride_cases", side_effect=[DatabaseError("internal detail"), None]) as reconcile,
             patch(f"{COMMAND}.process_contact_replay"),

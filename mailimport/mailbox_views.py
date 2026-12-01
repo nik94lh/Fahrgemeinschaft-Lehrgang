@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from bookings.contact_replay import ContactReplayResult
 
 from .contact_replay import ContactReplayError, queue_contact_replay
-from .imap_sync import ImapSyncError, load_configuration, load_second_configuration, mailbox_source_id
+from .imap_sync import ImapSyncError, load_configuration, mailbox_source_id
 from .mailbox_forms import FunctionalAddressesForm, MailboxForm
 from .mailbox_policy import approved_mailbox_source, lock_mailbox_policy, mailbox_policy
 from .models import ContactReplayJob, MailboxConfiguration, MailboxCursor, ParticipantRecognitionConfiguration
@@ -51,10 +51,9 @@ def _source_id(mailbox):
 
 def _input_status(slot, record, *, policy=None):
     policy = policy or mailbox_policy(slot)
-    load = load_configuration if slot == INPUT_SLOTS.FIRST else load_second_configuration
     config_error = False
     try:
-        config = load()
+        config = load_configuration(slot)
     except ImapSyncError:
         config = None
         config_error = True
@@ -76,7 +75,7 @@ def _input_status(slot, record, *, policy=None):
             f"{destination.username} · {destination.host}:{destination.port} · {destination.mailbox}"
             if destination else ""
         ),
-        "live_region": "mailbox-status" if slot == INPUT_SLOTS.FIRST else "mailbox-status-second",
+        "live_region": "mailbox-status" if slot == INPUT_SLOTS.FIRST else f"mailbox-status-{slot.name.lower()}",
     }
 
 
@@ -93,9 +92,10 @@ def _save_mailbox_form(data, slot):
             for field in ("host", "port", "username", "mailbox", "encrypted_password", "enabled")
         }
         source_id = mailbox_source_id(values["host"], values["port"], values["username"], values["mailbox"])
-        other_slot = INPUT_SLOTS.SECOND if slot == INPUT_SLOTS.FIRST else INPUT_SLOTS.FIRST
-        other = _input_status(other_slot, records.get(other_slot))
-        if source_id == other["source_id"]:
+        if any(
+            source_id == _input_status(other_slot, records.get(other_slot))["source_id"]
+            for other_slot in INPUT_SLOTS if other_slot != slot
+        ):
             form.add_error(None, DUPLICATE_MAILBOX)
             return form
         previous = _input_status(slot, records.get(slot), policy=policy)
@@ -114,7 +114,9 @@ def _save_mailbox_form(data, slot):
 
 
 def _mailbox_form(slot, record, **kwargs):
-    auto_id = "id_%s" if slot == INPUT_SLOTS.FIRST else "id_imap_b_%s"
+    auto_id = {
+        INPUT_SLOTS.FIRST: "id_%s", INPUT_SLOTS.SECOND: "id_imap_b_%s", INPUT_SLOTS.THIRD: "id_imap_c_%s",
+    }[slot]
     return MailboxForm(configuration=record, auto_id=auto_id, **kwargs)
 
 
@@ -141,10 +143,7 @@ def mailbox_view(request):
     replay_error = ""
     if action == "start-contact-replay":
         try:
-            if slot == INPUT_SLOTS.FIRST:
-                queue_contact_replay()
-            else:
-                queue_contact_replay(slot)
+            queue_contact_replay(slot)
         except ContactReplayError as error:
             replay_error = str(error)
         else:
@@ -180,18 +179,21 @@ def render_mailbox(request, *, slot=None, bound_form=None, addresses_form=None, 
         )
     records = MailboxConfiguration.objects.in_bulk()
     inputs = []
+    source_slots = {}
     saved = "" if is_post else request.GET.get("gespeichert")
     for input_slot in INPUT_SLOTS:
         record = records.get(input_slot)
+        source = _input_status(input_slot, record)
+        if source_id := source["source_id"]:
+            source["duplicate"] = source_slots.get(source_id)
+            source_slots.setdefault(source_id, input_slot)
         inputs.append({
-            **_input_status(input_slot, record),
+            **source,
             "slot": input_slot,
             "form": bound_form if bound_form is not None and slot == input_slot else _mailbox_form(input_slot, record),
             "saved": saved == str(input_slot.value),
         })
-    if inputs[0]["source_id"] and inputs[0]["source_id"] == inputs[1]["source_id"]:
-        inputs[1]["duplicate"] = True
-    cursors = MailboxCursor.objects.in_bulk([source["source_id"] for source in inputs if source["source_id"]])
+    cursors = MailboxCursor.objects.in_bulk(source_slots)
     for source in inputs:
         source["cursor"] = cursors.get(source["source_id"])
 

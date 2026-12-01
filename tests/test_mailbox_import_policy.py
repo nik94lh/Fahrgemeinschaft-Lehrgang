@@ -55,7 +55,10 @@ def inbox_with_new_mail(uid=1):
     return mock
 
 
-@override_settings(HTTPS=True, BMS_PRODUCTION=True, BMS_IMAP_TRUSTED_SOURCE_A="", BMS_IMAP_TRUSTED_SOURCE_B="")
+@override_settings(
+    HTTPS=True, BMS_PRODUCTION=True,
+    BMS_IMAP_TRUSTED_SOURCE_A="", BMS_IMAP_TRUSTED_SOURCE_B="", BMS_IMAP_TRUSTED_SOURCE_C="",
+)
 class MailboxImportPolicyTests(WorkspaceTestCase):
     def setUp(self):
         super().setUp()
@@ -71,12 +74,16 @@ class MailboxImportPolicyTests(WorkspaceTestCase):
     def test_grant_requires_admin_https_post_csrf_correct_password_and_acknowledgment(self):
         page = self.client.get(reverse("mailbox"), secure=True)
         self.assertContains(page, "Importordner freigeben")
+        self.assertContains(page, "Passwort für deine Anmeldung im BMS-Portal")
+        self.assertContains(page, 'aria-describedby="import-approval-password-hint-1"')
         self.assertEqual(self.client.get(self.url, secure=True).status_code, 405)
         with override_settings(HTTPS=False):
             self.assertEqual(self.submit().status_code, 404)
         strict = self.authenticated_client(enforce_csrf_checks=True)
         self.assertEqual(strict.post(self.url, trust_payload(self.record), secure=True).status_code, 403)
-        self.assertContains(self.submit(password="synthetic-incorrect"), "Das aktuelle Passwort stimmt nicht", status_code=400)
+        self.assertContains(
+            self.submit(password="fixture-imap-password"), "Das Passwort für die BMS-Anmeldung stimmt nicht", status_code=400,
+        )
         self.assertContains(self.submit(acknowledged=""), "Bestätige zuerst", status_code=400)
         self.assertFalse(MailboxImportPolicy.objects.exists())
 
@@ -87,6 +94,19 @@ class MailboxImportPolicyTests(WorkspaceTestCase):
         )
         self.assertRedirects(valid, reverse("mailbox", fragment="import-approval-1"), fetch_redirect_response=False)
         self.assertTrue(load_configuration().automatic_import_allowed)
+
+    def test_grant_for_third_slot_leaves_other_scopes_unverified(self):
+        slots = MailboxConfiguration.Slot
+        second = store_mailbox(slots.SECOND, mailbox="INBOX")
+        third = store_mailbox(slots.THIRD, mailbox="OTHER")
+        self.assertFalse(load_configuration(third.pk).automatic_import_allowed)
+
+        response = self.client.post(self.url, trust_payload(third), secure=True)
+
+        self.assertRedirects(response, reverse("mailbox", fragment="import-approval-3"), fetch_redirect_response=False)
+        self.assertTrue(load_configuration(third.pk).automatic_import_allowed)
+        self.assertFalse(load_configuration(second.pk).automatic_import_allowed)
+        self.assertFalse(load_configuration().automatic_import_allowed)
 
     def test_delegated_editor_has_no_import_approval_control_or_write_permission(self):
         editor = get_user_model().objects.create_user("fixture-mail-editor", password=PASSWORD)

@@ -225,6 +225,20 @@ class OutboundSettingsTests(WorkspaceTestCase):
         mailbox.refresh_from_db()
         self.assertFalse(mailbox.enabled)
 
+    @override_settings(BMS_SMTP_LINKED_HOSTS=("smtp.example.org",))
+    def test_third_input_is_available_as_a_sender(self):
+        mailbox = MailboxConfiguration.objects.create(
+            pk=MailboxConfiguration.Slot.THIRD, host="imap.example.org", username="input-three@example.org",
+            encrypted_password=encrypt_password("synthetic-third-input-secret"), enabled=False,
+        )
+        response = self.client.post(URL, self.separate_account(sender_source="input3", password=""), secure=True)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(OutboundMailConfiguration.objects.get().sender_source, "input3")
+        self.assertTrue(outbound_enabled())
+        mailbox.refresh_from_db()
+        self.assertFalse(mailbox.enabled)
+
     @override_settings(BMS_SMTP_LINKED_HOSTS=())
     def test_first_input_accepts_the_same_normalized_host_from_the_environment(self):
         environment = {

@@ -9,7 +9,7 @@ from django.core.management.base import CommandError
 from django.test import TestCase
 
 from bookings.models import CourseSeat, EmailEvent
-from mailimport.imap_sync import ImapConfig, ImapSyncError, SyncSummary, mailbox_source_id, sync_mailbox
+from mailimport.imap_sync import ImapConfig, ImapSyncError, SyncSummary, load_configuration, mailbox_source_id, sync_mailbox
 from mailimport.mailbox_settings import encrypt_password
 from mailimport.models import MailReceipt, MailboxConfiguration, MailboxCursor
 from mailimport.parser import MAX_EML_BYTES
@@ -34,10 +34,10 @@ def mock_mailbox(uid_validity=11, uid_next=3):
     return client
 
 
-def second_mailbox_setting(*, enabled=True):
+def additional_mailbox_setting(slot=MailboxConfiguration.Slot.SECOND):
     return MailboxConfiguration.objects.create(
-        pk=2, host="imap.second.example.org", username="second@example.invalid", mailbox="IMPORT",
-        encrypted_password=encrypt_password("second-fixture-mail-password"), enabled=enabled,
+        pk=slot, host=f"imap.{slot.name.lower()}.example.org", username="other@example.invalid", mailbox="IMPORT",
+        encrypted_password=encrypt_password("additional-fixture-mail-password"), enabled=True,
     )
 
 
@@ -148,20 +148,22 @@ class ImapSyncTests(TestCase):
 
     def test_source_ids_command_reports_only_scope_identifiers_without_opening_mail(self):
         output = StringIO()
-        secondary = second_mailbox_setting()
-        second_id = mailbox_source_id(secondary.host, secondary.port, secondary.username, secondary.mailbox)
+        slots = MailboxConfiguration.Slot
+        additional_mailbox_setting(slots.SECOND)
+        additional_mailbox_setting(slots.THIRD)
+        configs = [self.config, load_configuration(slots.SECOND), load_configuration(slots.THIRD)]
         with (
-            patch("mailimport.management.commands.sync_mailbox.load_configuration", return_value=self.config),
+            patch("mailimport.management.commands.sync_mailbox.load_configuration", side_effect=configs),
             patch("mailimport.imap_sync._open_mailbox") as open_mailbox,
         ):
             call_command("sync_mailbox", show_source_ids=True, stdout=output)
 
         open_mailbox.assert_not_called()
         self.assertEqual(output.getvalue().splitlines(), [
-            f"IMAP-Eingang A: {self.config.source_id}", f"IMAP-Eingang B: {second_id}",
+            f"{config.slot.label}: {config.source_id}" for config in configs
         ])
 
-    def test_watch_checks_outbox_even_when_both_imap_inputs_are_disabled(self):
+    def test_watch_checks_outbox_even_when_all_imap_inputs_are_disabled(self):
         command = "mailimport.management.commands.sync_mailbox"
         with (
             patch.dict("os.environ", {}, clear=True),
@@ -188,14 +190,19 @@ class ImapSyncTests(TestCase):
         output = StringIO()
         errors = StringIO()
         command = "mailimport.management.commands.sync_mailbox"
+        slots = MailboxConfiguration.Slot
+        primary_lookups = iter([None, self.config, self.config])
         with (
-            patch(f"{command}.load_configuration", side_effect=[None, self.config, self.config]) as load,
+            patch(
+                f"{command}.load_configuration",
+                side_effect=lambda slot: next(primary_lookups) if slot == slots.FIRST else None,
+            ) as load,
             patch(f"{command}.sync_mailbox", side_effect=[ImapSyncError("Abruf fehlgeschlagen."), SyncSummary(1, 0, False)]) as sync,
             patch(f"{command}.sleep", side_effect=[None, None, KeyboardInterrupt]) as pause,
         ):
             call_command("sync_mailbox", watch=True, interval=9, stdout=output, stderr=errors)
 
-        self.assertEqual(load.call_count, 3)
+        self.assertEqual(load.call_args_list, [call(slot) for slot in slots] * 3)
         self.assertEqual(sync.call_args_list, [call(self.config, limit=25)] * 2)
         self.assertEqual(pause.call_args_list, [call(9)] * 3)
         self.assertIn("Abruf fehlgeschlagen.", errors.getvalue())
@@ -208,7 +215,7 @@ class ImapSyncTests(TestCase):
             "BMS_IMAP_USERNAME": "first@example.invalid", "BMS_IMAP_PASSWORD": "first-fixture-password",
         }
         primary_source = mailbox_source_id(env["BMS_IMAP_HOST"], 993, env["BMS_IMAP_USERNAME"], "INBOX")
-        secondary = second_mailbox_setting()
+        secondary = additional_mailbox_setting()
         secondary_source = mailbox_source_id(secondary.host, secondary.port, secondary.username, secondary.mailbox)
         client = mock_mailbox(uid_next=2)
         client.uid.return_value = "OK", [b""]
@@ -224,14 +231,15 @@ class ImapSyncTests(TestCase):
         self.assertTrue(MailboxCursor.objects.get(pk=secondary_source).last_sync_ok)
         client.select.assert_called_once_with('"IMPORT"', readonly=True)
 
-    def test_same_mail_in_two_inboxes_creates_two_receipts_and_one_import(self):
+    def test_same_mail_in_three_inboxes_creates_three_receipts_and_one_import(self):
         env = {
             "BMS_IMAP_ENABLED": "1", "BMS_IMAP_HOST": "imap.first.example.invalid",
             "BMS_IMAP_USERNAME": "first@example.invalid", "BMS_IMAP_PASSWORD": "first-fixture-password",
         }
-        second_mailbox_setting()
+        additional_mailbox_setting()
+        additional_mailbox_setting(MailboxConfiguration.Slot.THIRD)
         raw = booking_mail()
-        clients = [mock_mailbox(uid_validity=11, uid_next=2) for _ in range(2)]
+        clients = [mock_mailbox(uid_validity=11, uid_next=2) for _ in MailboxConfiguration.Slot]
         for client in clients:
             client.uid.side_effect = [
                 ("OK", [b"1"]), ("OK", [f"1 (UID 1 RFC822.SIZE {len(raw)})".encode()]),
@@ -246,8 +254,7 @@ class ImapSyncTests(TestCase):
 
         self.assertEqual(EmailEvent.objects.count(), 1)
         self.assertEqual(CourseSeat.objects.count(), 1)
-        self.assertEqual(MailReceipt.objects.count(), 2)
-        self.assertEqual(MailReceipt.objects.get(mailbox_slot=1).outcome, MailReceipt.Outcome.APPLIED)
-        self.assertEqual(MailReceipt.objects.get(mailbox_slot=2).outcome, MailReceipt.Outcome.DUPLICATE)
-        self.assertEqual(MailReceipt.objects.values("source_id").distinct().count(), 2)
-        self.assertEqual(set(MailReceipt.objects.values_list("mailbox_slot", flat=True)), {1, 2})
+        self.assertEqual(dict(MailReceipt.objects.values_list("mailbox_slot", "outcome")), {
+            1: MailReceipt.Outcome.APPLIED, 2: MailReceipt.Outcome.DUPLICATE, 3: MailReceipt.Outcome.DUPLICATE,
+        })
+        self.assertEqual(MailReceipt.objects.values("source_id").distinct().count(), 3)
