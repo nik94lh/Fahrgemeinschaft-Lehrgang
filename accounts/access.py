@@ -14,11 +14,25 @@ SECTIONS = {
     "preview": "E-Mail-Vorschau",
     "mailbox": "Postfach",
     "mail_receipts": "Mail-Eingang",
+    "workspace_settings": "Vermittlung",
 }
 HTTPS_SECTIONS = frozenset({"mailbox", "mail_receipts"})
 READ_ONLY_SECTIONS = frozenset({"people", "statistics"})
-PRIMARY_NAVIGATION = ("overview", "bookings", "people", "calendar", "rides", "statistics", "review")
-SECONDARY_NAVIGATION = ("brigades", "mail_receipts", "preview", "mailbox")
+NAVIGATION_GROUPS = (
+    ("Lehrgänge", ("overview", "bookings", "calendar", "people", "brigades", "review")),
+    ("Fahrten", ("rides", "ride_history", "statistics")),
+    ("E-Mail", ("mail_receipts", "preview", "mailbox", "outbound_settings")),
+    ("Verwaltung", ("account_list", "workspace_settings", "admin_mfa_policy", "legal_settings_save")),
+)
+NAVIGATION_LABELS = SECTIONS | {
+    "ride_history": "Verlauf",
+    "preview": "Vorschau",
+    "outbound_settings": "Versandkonto",
+    "account_list": "Benutzer",
+    "admin_mfa_policy": "Sicherheit",
+    "legal_settings_save": "Rechtstexte",
+}
+_SECURE_ADMIN_PAGES = frozenset({"outbound_settings", "admin_mfa_policy", "legal_settings_save"})
 
 
 def section_actions(section):
@@ -63,32 +77,35 @@ def home_url(user):
     return reverse("account")
 
 
-def _navigation_items(sections, view_permissions, is_secure):
-    return [
-        {"section": section, "label": SECTIONS[section], "href": reverse(section)}
-        for section in sections
-        if view_permissions[section] and (is_secure or section not in HTTPS_SECTIONS)
-    ]
-
-
 def workspace_permissions(request):
     user = request.user
     view_permissions = {section: can_view(user, section) for section in SECTIONS}
     edit_permissions = {section: can_edit(user, section) for section in SECTIONS}
     admin = is_workspace_admin(user)
     secure = settings.HTTPS and request.is_secure()
-    primary = _navigation_items(PRIMARY_NAVIGATION, view_permissions, secure)
-    secondary = _navigation_items(SECONDARY_NAVIGATION, view_permissions, secure)
-    if edit_permissions["rides"]:
-        primary.append({"section": "workspace_settings", "label": "Einstellungen", "href": reverse("workspace_settings")})
+    visible_pages = {
+        section for section, allowed in view_permissions.items() if allowed and (secure or section not in HTTPS_SECTIONS)
+    }
+    if view_permissions["rides"]:
+        visible_pages.add("ride_history")
     if admin:
-        secondary.append({"section": "accounts", "label": "Benutzer", "href": reverse("account_list")})
+        visible_pages.add("account_list")
+        if secure:
+            visible_pages.update(_SECURE_ADMIN_PAGES)
+
+    groups = []
+    for label, pages in NAVIGATION_GROUPS:
+        links = [
+            {"section": page, "label": NAVIGATION_LABELS[page], "href": reverse(page)}
+            for page in pages if page in visible_pages
+        ]
+        if links:
+            groups.append({"label": label, "links": links})
     return {
         "workspace_view": view_permissions,
         "workspace_edit": edit_permissions,
         "workspace_admin": admin,
         "workspace_secure": secure,
         "workspace_home": home_url(user),
-        "workspace_primary_navigation": primary,
-        "workspace_secondary_navigation": secondary,
+        "workspace_navigation_groups": groups,
     }

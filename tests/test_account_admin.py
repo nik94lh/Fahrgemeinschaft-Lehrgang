@@ -176,6 +176,23 @@ class AccountAdministrationTests(TestCase):
         self.assertRedirects(response, "/benutzer/?gespeichert=1")
         self.assertFalse(self.member.user_permissions.filter(pk=permission.pk).exists())
 
+    def test_vorlauf_access_is_assigned_independently_in_the_administration_group(self):
+        self.client.force_login(self.admin)
+        edit_url = f"/benutzer/{self.member.pk}/"
+        page = self.client.get(edit_url)
+        self.assertContains(page, "<legend>Verwaltung</legend>", html=True)
+        self.assertContains(page, 'name="access_workspace_settings"')
+
+        saved = self.client.post(edit_url, self.rights(workspace_settings="edit") | {"is_active": "on"})
+        self.assertRedirects(saved, "/benutzer/?gespeichert=1")
+        legacy = self.rights()
+        del legacy["access_workspace_settings"]
+        self.assertRedirects(self.client.post(edit_url, legacy | {"is_active": "on"}), "/benutzer/?gespeichert=1")
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get("/einstellungen/").status_code, 200)
+        self.assertEqual(self.client.post("/einstellungen/", {"lead_days": 10}).status_code, 302)
+        self.assertEqual(self.client.get("/fahrgemeinschaften/").status_code, 403)
+
     def test_edit_form_displays_and_replaces_direct_workspace_rights(self):
         self.client.force_login(self.admin)
         account_permissions = Permission.objects.filter(content_type__app_label="accounts")

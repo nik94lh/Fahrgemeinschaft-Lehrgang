@@ -40,6 +40,8 @@ VIEW_ROUTES = {
     "rides": "rides",
     "ride_history": "rides",
     "ride_detail": "rides",
+    "rides_settings": "workspace_settings",
+    "workspace_settings": "workspace_settings",
     "brigades": "brigades",
     "review": "review",
     "review_detail": "review",
@@ -57,8 +59,6 @@ EDIT_ROUTES = {
     "ride_remove": "rides",
     "ride_restore": "rides",
     "ride_confirm": "rides",
-    "rides_settings": "rides",
-    "workspace_settings": "rides",
     "ride_inquiry_start": "rides",
     "ride_live_inquiry_start": "rides",
     "ride_notice_resend": "rides",
@@ -72,7 +72,9 @@ EDIT_ROUTES = {
     "mail_receipt_approve_batch": "mail_receipts",
     "mail_receipt_recheck": "mail_receipts",
 }
-EDIT_ON_POST = frozenset({"booking_participant", "ride_detail", "review_detail", "mailbox"})
+EDIT_ON_POST = frozenset({
+    "booking_participant", "ride_detail", "review_detail", "mailbox", "rides_settings", "workspace_settings",
+})
 BOOKING_EDIT_ROUTES = frozenset({"manual_import", "review_detail", "mail_receipt_approve_batch", "mail_receipt_recheck"})
 
 

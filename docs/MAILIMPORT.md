@@ -14,9 +14,9 @@ Die ersten inhaltlichen Muster beruhen auf synthetischen Genehmigungs- und Best�
 
 ## Lesenden IMAP-Abruf einrichten
 
-1. Öffne **Postfach** auf dem zugriffsgeschützten BMS-Server per HTTPS. Unter **IMAP-Eingang A**, **B** und **C** lassen sich bis zu drei Eingänge unabhängig einrichten. Du kannst für dasselbe Postfach verschiedene IMAP-Ordner auf separate Eingänge verteilen.
+1. Öffne **E-Mail → Postfach** auf dem zugriffsgeschützten BMS-Server per HTTPS. Die **IMAP-Eingänge A bis D** lassen sich unabhängig einrichten. Du kannst für dasselbe Postfach verschiedene IMAP-Ordner auf separate Eingänge verteilen.
 2. Gib den öffentlichen IMAP-Hostnamen, den TLS-Port, den Benutzernamen und das Postfachpasswort ein. Üblich ist Port `993`. Wähle **Gesamter Posteingang (INBOX)** oder **Bestimmter IMAP-Ordner** und gib bei Bedarf den IMAP-Pfad an. Verwende ein separates Postfach mit Kopien der Lehrgangskommunikation. Falls der Anbieter ein gesondertes App-Passwort verlangt, trage dieses ein.
-3. Aktiviere **Lesenden Postfachabruf aktivieren** erst nach ausdrücklicher Freigabe und speichere. Der Server übernimmt die Einstellung beim nächsten Abruf. Bei Standardeinstellungen wartet er nach einem Abruf zwei Minuten und liest bis zu 25 Nachrichten pro Lauf. Der letzte Abrufstatus erscheint unter **Postfach** und **Mail-Eingang**. Automatische Buchungs- und Kontaktänderungen brauchen im Produktivmodus zusätzlich die Freigabe des kontrollierten Importordners durch einen BMS-Administrator.
+3. Wähle **Abruf aktivieren** erst nach ausdrücklicher Freigabe und speichere. Der Server übernimmt die Einstellung beim nächsten Abruf. Bei Standardeinstellungen wartet er nach einem Abruf zwei Minuten und liest bis zu 25 Nachrichten pro Lauf. Der letzte Abrufstatus erscheint unter **Postfach** und **Mail-Eingang**. Automatische Buchungs- und Kontaktänderungen brauchen im Produktivmodus zusätzlich die Freigabe des kontrollierten Importordners durch einen BMS-Administrator.
 
 Das Formular gibt gespeicherte Passwörter nicht aus. Ein leeres Passwortfeld behält den vorhandenen Wert nur bei unverändertem Server, Port, Konto und Ordner. Zum Pausieren deaktiviere den Abruf und speichere. Die gespeicherten Buchungen bleiben erhalten. Benutzernamen, Passwörter und Ordnernamen verwenden derzeit druckbare ASCII-Zeichen.
 
@@ -27,12 +27,12 @@ Administratoren können stattdessen `BMS_IMAP_ENABLED=1` und die Variablen `BMS_
 Ohne Ordnerfreigabe liest BMS neue Nachrichten und zeigt erkannte Buchungsangaben unter **Mail-Eingang → Herkunft ungeprüft**. Die Rohmail bleibt im Postfach. Der Eintrag enthält die IMAP-UID und Ordnergeneration zum Auffinden des Originals.
 
 1. Richte beim Postfachanbieter einen eigenen Ordner ein, in den ausschließlich authentifiziert zugestellte Nachrichten der erwarteten Absender gelangen. Die Zustellregel muss den erwarteten Absender und seine Authentifizierung prüfen. Bei Weiterleitungen muss die Quelle die Herkunft des Originals vor dem Weiterleiten prüfen. Prüfe auch, wer Nachrichten in den Ordner verschieben oder kopieren kann. Verwende einen neuen Ordner oder prüfe, dass alle bereits darin liegenden Nachrichten derselben Regel unterlagen. Absender- und Authentifizierungsangaben innerhalb einer eingegangenen Mail sind für BMS keine Herkunftsnachweise.
-2. Wähle als BMS-Administrator unter **Postfach → IMAP-Eingang A, B oder C → Automatische Übernahme** den richtigen Eingang und öffne **Importordner freigeben**. Prüfe Konto, Host, TLS-Port und Ordner. Bestätige die kontrollierte Zustellung und gib das Passwort für deine Anmeldung im BMS-Portal ein.
+2. Wähle als BMS-Administrator unter **E-Mail → Postfach** den richtigen Eingang und öffne unter **Automatische Übernahme** die Aktion **Importordner freigeben**. Prüfe Konto, Host, TLS-Port und Ordner. Bestätige die kontrollierte Zustellung und gib das Passwort für deine Anmeldung im BMS-Portal ein.
 3. Wähle **Freigabe widerrufen**, wenn die kontrollierte Zustellung wegfällt. Der Abrufdienst verwendet danach den gespeicherten Stand. Neue Nachrichten landen zur manuellen Prüfung im Mail-Eingang.
 
 Die Freigabe ist an Eingang, Server, Port, Konto und Ordner gebunden. Nach einem Wechsel braucht der Eingang eine erneute Freigabe. Beim Pausieren stoppt die Verarbeitung. Für denselben Ordner bleibt die Freigabe gespeichert, bis ein Administrator sie widerruft oder der Ordner gewechselt wird.
 
-Serverseitige Vorgaben aus `BMS_IMAP_TRUSTED_SOURCE_A`, `BMS_IMAP_TRUSTED_SOURCE_B` und `BMS_IMAP_TRUSTED_SOURCE_C` greifen, solange für den Eingang keine abweichende Entscheidung in BMS gespeichert ist. Du kannst auch eine solche Freigabe im Portal widerrufen. Änderungen im Portal greifen ohne Neustart. Die Ordnerfreigabe gilt ab dem nächsten Abruf für neue Eingänge. Bereits erfasste Mails kannst du nach Prüfung gesammelt vormerken.
+Serverseitige Vorgaben aus `BMS_IMAP_TRUSTED_SOURCE_A`, `BMS_IMAP_TRUSTED_SOURCE_B`, `BMS_IMAP_TRUSTED_SOURCE_C` und `BMS_IMAP_TRUSTED_SOURCE_D` greifen, solange für den Eingang keine abweichende Entscheidung in BMS gespeichert ist. Du kannst auch eine solche Freigabe im Portal widerrufen. Änderungen im Portal greifen ohne Neustart. Die Ordnerfreigabe gilt ab dem nächsten Abruf für neue Eingänge. Bereits erfasste Mails kannst du nach Prüfung gesammelt vormerken.
 
 Wenn du auf eine Version vor der Freigabe im Portal zurückgehst, pausiere vor dem Wechsel den Abruf oder entferne widerrufene Freigaben aus der Serverkonfiguration. Ältere Versionen entscheiden anhand der Serverkonfiguration.
 
@@ -82,7 +82,7 @@ BMS ordnet eine erneut gelesene Mail anhand von Importpostfach, IMAP-Ordnergener
 
 ## Teilnahme-E-Mails per SMTP
 
-Der Versand ist standardmäßig aus. Ein Administrator richtet unter **Einstellungen → Postfach → Versandkonto einrichten** den SMTP-Server, Port, die TLS-Verbindungsart und die vom Anbieter freigegebene Absenderadresse ein. Für den Zugang stehen die Eingänge A, B und C sowie ein separates SMTP-Konto zur Auswahl. Bei unterschiedlichen IMAP- und SMTP-Hostnamen lässt sich der SMTP-Zugang direkt als separates Versandkonto speichern. Die bereits eingerichtete Wiederverwendung von Eingangsdaten für per `BMS_SMTP_LINKED_HOSTS` freigegebene Hostnamen bleibt möglich.
+Der Versand ist standardmäßig aus. Ein Administrator richtet unter **E-Mail → Versandkonto** den SMTP-Server, Port, die TLS-Verbindungsart und die vom Anbieter freigegebene Absenderadresse ein. Für den Zugang stehen die Eingänge A bis D sowie ein separates SMTP-Konto zur Auswahl. Bei unterschiedlichen IMAP- und SMTP-Hostnamen lässt sich der SMTP-Zugang direkt als separates Versandkonto speichern. Die bereits eingerichtete Wiederverwendung von Eingangsdaten für per `BMS_SMTP_LINKED_HOSTS` freigegebene Hostnamen bleibt möglich.
 
 Speichere das Konto zunächst bei ausgeschaltetem Versand und wähle **Verbindung prüfen**. Die Prüfung endet nach der SMTP-Anmeldung. Unter **Vorgemerkte E-Mails** steht die Zahl der ausstehenden Fahrgemeinschaftsmails. Für einen Einzelversuch sollte diese Zahl vor der Freigabe null sein.
 

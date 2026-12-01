@@ -10,6 +10,7 @@ def approved_mailbox_source(slot, saved_source):
         MailboxConfiguration.Slot.FIRST: settings.BMS_IMAP_TRUSTED_SOURCE_A,
         MailboxConfiguration.Slot.SECOND: settings.BMS_IMAP_TRUSTED_SOURCE_B,
         MailboxConfiguration.Slot.THIRD: settings.BMS_IMAP_TRUSTED_SOURCE_C,
+        MailboxConfiguration.Slot.FOURTH: settings.BMS_IMAP_TRUSTED_SOURCE_D,
     }.get(slot, "")
 
 

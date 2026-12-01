@@ -1,51 +1,25 @@
 {% extends "workspace/base.html" %}
 {% block main_layout %} class="workspace-main-wide"{% endblock %}
-{% block title %}Einstellungen{% endblock %}
+{% block title %}Vermittlung{% endblock %}
 {% block page_styles %}
-    .workspace-settings-top { max-inline-size: 72rem; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-block-end: 1rem; }
-    .workspace-settings-top > .panel { flex: 1 1 22rem; min-inline-size: 0; }
-    .workspace-settings-top > .panel:only-child { max-inline-size: 32rem; }
+    .ride-settings-panel { max-inline-size: 32rem; }
     .ride-settings-panel .helptext { display: block; margin-block-start: .45rem; color: var(--muted); }
     .ride-settings-panel button { width: auto; margin-block-end: 0; }
-    .settings-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; }
-    {% include "workspace/legal_settings.css" %}
 {% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
-    <h1 class="visually-hidden">Einstellungen</h1>
+    <h1 class="visually-hidden">Vermittlung</h1>
     {% if saved %}<p class="notice" role="status">Der Vermittlungsvorlauf wurde gespeichert.</p>{% endif %}
-    <div class="workspace-settings-top">
-        <section class="panel ride-settings-panel" aria-labelledby="ride-settings-title">
-            <h2 id="ride-settings-title">Fahrgemeinschaften</h2>
+    <section class="panel ride-settings-panel" aria-labelledby="ride-settings-title">
+        <h2 id="ride-settings-title">Vermittlungsvorlauf</h2>
+        {% if workspace_edit.workspace_settings %}
             <form method="post" action="{% url 'workspace_settings' %}">
                 {% csrf_token %}
                 {{ form.as_p }}
                 <button type="submit">Speichern</button>
             </form>
-        </section>
-        {% if workspace_admin and workspace_secure %}
-            <section class="panel" aria-labelledby="mail-settings-title">
-                <h2 id="mail-settings-title">Postfach</h2>
-                <div class="settings-actions">
-                    <a class="button-link" href="{% url 'mailbox' %}">Postfach öffnen</a>
-                    <a class="button-link" href="{% url 'outbound_settings' %}">Versandkonto einrichten</a>
-                </div>
-            </section>
-            <section class="panel" aria-labelledby="security-settings-title">
-                <h2 id="security-settings-title">Sicherheit</h2>
-                <p>Zwei-Faktor-Anmeldung für Administratorkonten</p>
-                {% if admin_mfa_required %}
-                    <span class="status-label status-confirmed">Verpflichtend</span>
-                {% else %}
-                    <span class="status-label">Freiwillige Einrichtung</span>
-                {% endif %}
-                <div class="settings-actions">
-                    <a class="button-link" href="{% url 'admin_mfa_policy' %}">Anmeldung konfigurieren</a>
-                </div>
-            </section>
+        {% else %}
+            <p>{{ form.lead_days.value }} Kalendertage vor der Hinfahrt</p>
         {% endif %}
-    </div>
-    {% if workspace_admin and workspace_secure and legal_form %}
-        {% include "workspace/legal_settings_panel.html" %}
-    {% endif %}
+    </section>
 {% endblock %}

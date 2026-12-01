@@ -79,37 +79,41 @@ class MailboxSettingsViewTests(WorkspaceTestCase):
         self.assertContains(response, "ist bereits beim anderen IMAP-Eingang eingerichtet")
         self.assertFalse(MailboxConfiguration.objects.filter(pk=2).exists())
 
-    def test_third_input_accepts_another_folder_of_the_same_account(self):
-        self.client.post("/postfach/", self.config(), secure=True)
-        self.client.post("/postfach/", self.config(slot="2", mailbox="BMS-Import"), secure=True)
-        for folder in ("INBOX", "BMS-Import"):
+    def test_fourth_input_accepts_another_folder_of_the_same_account(self):
+        folders = ("INBOX", "BMS-Import", "Archiv")
+        for slot, folder in enumerate(folders, 1):
+            self.assertEqual(self.client.post("/postfach/", self.config(slot=str(slot), mailbox=folder), secure=True).status_code, 302)
+        for folder in folders:
             with self.subTest(folder=folder):
-                duplicate = self.client.post("/postfach/", self.config(slot="3", mailbox=folder), secure=True)
+                duplicate = self.client.post("/postfach/", self.config(slot="4", mailbox=folder), secure=True)
                 self.assertContains(duplicate, "ist bereits beim anderen IMAP-Eingang eingerichtet")
-        self.assertFalse(MailboxConfiguration.objects.filter(pk=3).exists())
+        self.assertFalse(MailboxConfiguration.objects.filter(pk=4).exists())
 
-        data = self.config(slot="3", read_scope="folder", mailbox="Weiterleitungen")
+        data = self.config(slot="4", read_scope="folder", mailbox="Weiterleitungen")
         saved = self.client.post("/postfach/", data, secure=True)
-        self.assertRedirects(saved, "/postfach/?gespeichert=3", fetch_redirect_response=False)
-        self.assertTrue(load_configuration(3).pin_public_host)
+        self.assertRedirects(saved, "/postfach/?gespeichert=4", fetch_redirect_response=False)
+        self.assertTrue(load_configuration(4).pin_public_host)
         self.client.post("/postfach/", data | {"enabled": "", "password": ""}, secure=True)
-        self.assertEqual(MailboxConfiguration.objects.filter(enabled=True).count(), 2)
-        self.assertIsNone(load_configuration(3))
-        self.assertTrue(MailboxConfiguration.objects.get(pk=3).encrypted_password)
+        self.assertEqual(MailboxConfiguration.objects.filter(enabled=True).count(), 3)
+        self.assertIsNone(load_configuration(4))
+        self.assertTrue(MailboxConfiguration.objects.get(pk=4).encrypted_password)
 
     def test_scopes_are_shown_for_all_slots_and_existing_custom_folder_is_selected(self):
         backup = self.config(slot="2", username="second@example.invalid", mailbox="Import/Lehrgaenge")
         self.assertEqual(self.client.post("/postfach/", backup, secure=True).status_code, 302)
         response = self.client.get("/postfach/", secure=True)
-        first, second, third = response.context["inputs"]
-        self.assertContains(response, "Gesamter Posteingang (INBOX)", count=3)
-        self.assertContains(response, "Bestimmter IMAP-Ordner", count=3)
+        first, second, third, fourth = response.context["inputs"]
+        self.assertContains(response, "Gesamter Posteingang (INBOX)", count=4)
+        self.assertContains(response, "Bestimmter IMAP-Ordner", count=4)
         self.assertContains(response, 'id="mailbox-3-heading">IMAP-Eingang C')
+        self.assertContains(response, 'id="mailbox-4-heading">IMAP-Eingang D')
         self.assertEqual(first["form"]["read_scope"].value(), "inbox")
         self.assertEqual(second["form"]["read_scope"].value(), "folder")
         self.assertEqual(second["form"]["mailbox"].value(), backup["mailbox"])
         self.assertEqual(third["form"]["read_scope"].value(), "inbox")
         self.assertFalse(third["enabled"])
+        self.assertEqual(fourth["form"]["read_scope"].value(), "inbox")
+        self.assertFalse(fourth["enabled"])
 
     def test_posteingang_scope_sets_inbox_independently_of_the_custom_folder_input(self):
         saved = self.client.post(

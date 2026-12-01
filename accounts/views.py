@@ -160,7 +160,7 @@ def account_home(request):
 def account_list(request):
     users = User.objects.order_by("username", "pk")
     return render(request, "accounts/list.html", {
-        "section": "accounts",
+        "section": "account_list",
         "page_obj": Paginator(users, 25).get_page(request.GET.get("page")),
         "saved": request.GET.get("gespeichert") == "1",
         "role_saved": request.GET.get("rolle") == "1",
@@ -187,7 +187,7 @@ def account_create(request):
         else:
             return redirect(f"{reverse('account_list')}?gespeichert=1")
     return render(request, "accounts/form.html", {
-        "section": "accounts", "title": "Benutzer anlegen", "form": form, "creating": True,
+        "section": "account_list", "title": "Benutzer anlegen", "form": form, "creating": True,
     }, status=400 if request.method == "POST" else 200)
 
 
@@ -224,7 +224,7 @@ def account_edit(request, user_id):
         user = _managed_account(request, user_id)
         form = AccountEditForm(instance=user)
     return render(request, "accounts/form.html", {
-        "section": "accounts", "title": "Benutzer bearbeiten", "form": form, "managed_user": user,
+        "section": "account_list", "title": "Benutzer bearbeiten", "form": form, "managed_user": user,
     }, status=400 if request.method == "POST" else 200)
 
 
@@ -266,7 +266,7 @@ def account_admin_role(request, user_id):
         form = AccountAdminRoleForm(initial={"action": action, "confirmation": _admin_role_confirmation(user, action)})
     title = "Admin-Recht entziehen" if user.is_superuser else "Admin-Recht vergeben"
     return render(request, "accounts/admin_role.html", {
-        "section": "accounts", "title": title, "form": form, "managed_user": user,
+        "section": "account_list", "title": title, "form": form, "managed_user": user,
         "role_conflict": status == 409,
     }, status=status)
 
@@ -288,5 +288,5 @@ def account_password_reset(request, user_id):
         user = _managed_account(request, user_id)
         form = SetPasswordForm(user)
     return render(request, "accounts/password.html", {
-        "section": "accounts", "title": "Passwort zurücksetzen", "form": form, "managed_user": user,
+        "section": "account_list", "title": "Passwort zurücksetzen", "form": form, "managed_user": user,
     }, status=400 if request.method == "POST" else 200)

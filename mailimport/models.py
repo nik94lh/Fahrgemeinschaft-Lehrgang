@@ -7,6 +7,7 @@ class MailboxSlot(models.IntegerChoices):
     FIRST = 1, "IMAP-Eingang A"
     SECOND = 2, "IMAP-Eingang B"
     THIRD = 3, "IMAP-Eingang C"
+    FOURTH = 4, "IMAP-Eingang D"
 
 
 class MailboxConfiguration(models.Model):
@@ -158,6 +159,7 @@ class OutboundMailConfiguration(models.Model):
         INPUT_ONE = "input1", "Zugangsdaten von IMAP-Eingang A"
         INPUT_TWO = "input2", "Zugangsdaten von IMAP-Eingang B"
         INPUT_THREE = "input3", "Zugangsdaten von IMAP-Eingang C"
+        INPUT_FOUR = "input4", "Zugangsdaten von IMAP-Eingang D"
 
     class Security(models.TextChoices):
         STARTTLS = "starttls", "STARTTLS"

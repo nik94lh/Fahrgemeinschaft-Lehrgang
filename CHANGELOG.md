@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.33.0
+
+- Das Hauptmenü bündelt die direkt erreichbaren Seiten unter **Lehrgänge**, **Fahrten**, **E-Mail** und **Verwaltung**. Verlauf, Versandkonto, Sicherheit und Rechtstexte sind eigene Ziele.
+- Die Benutzerverwaltung gruppiert Bereichsrechte wie im Menü. Der Vermittlungsvorlauf hat eigene Lese- und Bearbeitungsrechte. Bestehende Fahrgemeinschaftsbearbeiter erhalten beim Upgrade ihren bisherigen Zugriff auf den Vorlauf.
+- Das Postfach unterstützt die Eingänge A bis D. Auf breiten Bildschirmen stehen die vier Karten gleich breit nebeneinander. Eingang D lässt sich auch im Mail-Eingang und als Zugang für das Versandkonto auswählen.
+
 ## 0.32.0
 
 - **Postfach** unterstützt den optionalen IMAP-Eingang C mit eigenem Lesebereich, Abrufstatus und eigener Freigabe. Der Mail-Eingang lässt sich danach filtern. C steht auch als Zugang für das Versandkonto zur Auswahl.

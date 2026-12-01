@@ -7,7 +7,7 @@ Die Anmeldung verlangt für eingerichtete Konten immer Passwort und Authenticato
 ## Pflicht im Portal aktivieren
 
 1. Richte deinen zweiten Faktor ein und prüfe die Anmeldung in einem privaten Browserfenster. Informiere die übrigen Administratoren über die Umstellung. Halte den autorisierten Serverzugang für die Wiederherstellung bereit.
-2. Öffne **Einstellungen → Sicherheit** über HTTPS. Wähle **Verpflichtend**, bestätige dein aktuelles Passwort und speichere die Einstellung.
+2. Öffne **Verwaltung → Sicherheit** über HTTPS. Wähle **Verpflichtend**, bestätige dein aktuelles Passwort und speichere die Einstellung.
 3. Administratorkonten ohne eingerichteten Faktor gelangen nach dem Passwort in den eigenen Kontobereich und zur Einrichtung. Nach der Einrichtung steht der Arbeitsbereich zur Verfügung.
 
 Die Einstellung **Freiwillige Einrichtung** erlaubt die Nutzung durch Administratorkonten ohne eingerichteten Faktor. Jedes eingerichtete Konto verwendet weiterhin seinen Faktor zur Anmeldung.

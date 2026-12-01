@@ -23,11 +23,10 @@ class MailboxForm(forms.Form):
         choices=(("inbox", "Gesamter Posteingang (INBOX)"), ("folder", "Bestimmter IMAP-Ordner")),
         initial="inbox",
         widget=forms.RadioSelect,
-        help_text="Für die automatische Übernahme im Produktivbetrieb ist eine separate Freigabe nötig.",
     )
     mailbox = forms.CharField(
         label="IMAP-Ordner", max_length=255, required=False, strip=False,
-        help_text="Gib bei einem bestimmten Ordner den exakten Namen im Postfach ein.",
+        help_text="Genauer Name im Postfach",
     )
     password = forms.CharField(
         label="Postfachpasswort",
@@ -35,13 +34,15 @@ class MailboxForm(forms.Form):
         required=False,
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text="Leer lassen, um das gespeicherte Passwort bei unverändertem Postfach zu behalten.",
+        help_text="Bei unverändertem Zugang und Ordner leer lassen.",
     )
-    enabled = forms.BooleanField(label="Lesenden Postfachabruf aktivieren", required=False)
+    enabled = forms.BooleanField(label="Abruf aktivieren", required=False)
 
     def __init__(self, *args, configuration=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.configuration = configuration
+        if not (configuration and configuration.encrypted_password):
+            self.fields["password"].help_text = ""
         if self.is_bound and self.add_prefix("read_scope") not in self.data:
             # Older clients supply the folder name without a scope choice.
             self.fields["read_scope"].required = False

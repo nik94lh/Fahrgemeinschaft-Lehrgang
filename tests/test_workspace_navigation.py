@@ -6,14 +6,18 @@ from tests.workspace_client import WorkspaceTestCase
 
 
 class WorkspaceNavigationTests(WorkspaceTestCase):
-    def test_desktop_primary_links_and_secondary_disclosure_keep_existing_routes(self):
-        response = self.client.get("/konto/")
+    @override_settings(HTTPS=True)
+    def test_desktop_groups_show_direct_links_for_all_available_pages(self):
+        response = self.client.get("/konto/", secure=True)
 
         html = response.content.decode()
         desktop = html.split('class="workspace-nav-desktop"', 1)[-1].split('class="workspace-nav-mobile"', 1)[0]
-        self.assertRegex(desktop, r"(?s)>Übersicht<.*>Buchungen<.*>Personen<.*>Kalender<.*>Fahrgemeinschaften<.*>Klärung<")
-        self.assertRegex(desktop, r'(?s)<summary[^>]*>\s*<span class="workspace-more-label">Weitere</span>\s*</summary>.*href="/feuerwehren/".*href="/benutzer/"')
-        self.assertContains(response, '>Navigation</summary>')
+        self.assertRegex(desktop, r"(?s)>Lehrgänge<.*>Übersicht<.*>Buchungen<.*>Kalender<.*>Personen<.*>Feuerwehren<.*>Klärung<")
+        self.assertRegex(desktop, r"(?s)>Fahrten<.*>Fahrgemeinschaften<.*>Verlauf<.*>Statistik<")
+        self.assertRegex(desktop, r"(?s)>E-Mail<.*>Mail-Eingang<.*>Vorschau<.*>Postfach<.*>Versandkonto<")
+        self.assertRegex(desktop, r"(?s)>Verwaltung<.*>Benutzer<.*>Vermittlung<.*>Sicherheit<.*>Rechtstexte<")
+        self.assertNotIn("<details", desktop)
+        self.assertContains(response, '<span class="workspace-nav-trigger">Navigation</span>', html=True)
         self.assertContains(response, '>Mein Konto</summary>')
         self.assertContains(response, 'href="/konto/passwort/"')
 
@@ -25,17 +29,24 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
             ("/klaerung/", "Klärungsfälle"), ("/statistik/", "Statistik"), ("/feuerwehren/", "Feuerwehren"),
             ("/vorschau/", "E-Mail-Vorschau"), ("/postfach/", "Postfach"),
             ("/mail-eingang/", "Mail-Eingang"), ("/benutzer/", "Benutzerverwaltung"),
-            ("/einstellungen/", "Einstellungen"),
+            ("/einstellungen/", "Vermittlung"), ("/einstellungen/rechtliches/", "Rechtstexte"),
         ):
             with self.subTest(path=path):
                 response = self.client.get(path, secure=True)
                 self.assertContains(response, '<main id="main-content" class="workspace-main-wide"')
                 self.assertRegex(response.content.decode(), rf'<h1(?: id="[^"]+")? class="visually-hidden">{heading}</h1>')
 
-    def test_secondary_tab_name_is_present_in_the_desktop_menu_trigger(self):
-        response = self.client.get("/benutzer/")
-
-        self.assertContains(response, '<span class="workspace-more-current">Benutzer</span>', html=True)
+    @override_settings(HTTPS=True)
+    def test_separate_pages_mark_their_own_current_link(self):
+        for path, label in (
+            ("/benutzer/", "Benutzer"), ("/fahrgemeinschaften/verlauf/", "Verlauf"),
+            ("/postfach/versand/", "Versandkonto"), ("/einstellungen/sicherheit/", "Sicherheit"),
+            ("/einstellungen/rechtliches/", "Rechtstexte"),
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path, secure=True)
+                self.assertContains(response, f'href="{path}" aria-current="page"', count=2)
+                self.assertContains(response, f'<strong class="workspace-nav-current">{label}</strong>', html=True)
 
     def test_create_form_and_historical_rides_keep_their_visible_headings(self):
         for path, heading in (("/benutzer/neu/", "Benutzer anlegen"), ("/fahrgemeinschaften/?archiv=1", "Frühere Einzelstrecken")):
@@ -101,13 +112,15 @@ class WorkspaceNavigationPermissionsTests(TestCase):
         ))
         self.client.force_login(user)
 
-    def test_no_secondary_disclosure_when_no_secondary_section_is_allowed(self):
+    def test_groups_without_allowed_links_are_absent(self):
         self.sign_in_with("view_calendar")
 
         response = self.client.get("/konto/")
 
         self.assertContains(response, 'href="/kalender/"')
-        self.assertNotContains(response, 'class="workspace-nav-more"')
+        self.assertNotContains(response, 'role="group" aria-label="Verwaltung"')
+        self.assertNotContains(response, 'role="group" aria-label="E-Mail"')
+        self.assertNotContains(response, 'role="group" aria-label="Fahrten"')
         self.assertNotContains(response, 'href="/buchungen/"')
         self.assertNotContains(response, 'href="/benutzer/"')
 
@@ -146,6 +159,15 @@ class WorkspaceNavigationPermissionsTests(TestCase):
 
         self.assertNotContains(response, 'href="/postfach/"')
         self.assertNotContains(response, 'href="/mail-eingang/"')
+
+    @override_settings(HTTPS=True)
+    def test_mailbox_edit_right_does_not_grant_admin_pages(self):
+        self.sign_in_with("edit_mailbox", "view_mail_receipts")
+        page = self.client.get("/postfach/", secure=True)
+        for path in ("/postfach/versand/", "/einstellungen/sicherheit/", "/einstellungen/rechtliches/", "/benutzer/"):
+            with self.subTest(path=path):
+                self.assertNotContains(page, f'href="{path}"')
+                self.assertEqual(self.client.get(path, secure=True).status_code, 403)
 
     def test_public_login_still_has_version_without_account_or_workspace_navigation(self):
         response = self.client.get("/anmelden/")

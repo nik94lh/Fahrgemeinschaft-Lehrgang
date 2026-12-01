@@ -71,7 +71,7 @@ def outbound_settings(request):
     mode = effective_release_mode(record)
     pilot = pilot_ride_recipients(record) if mode == ReleaseMode.PILOT else None
     return render(request, "mailimport/outbound_settings.html", {
-        "section": "mailbox",
+        "section": "outbound_settings",
         "form": form,
         "saved": request.method == "GET" and request.GET.get("gespeichert") == "1",
         "smtp_release_mode": mode,

@@ -48,7 +48,6 @@
     .ride-empty .quiet { margin-block-start: .35rem; }
     .ride-match-help { margin-block-start: 1rem; }
     .ride-match-help .ride-page-actions { margin-block-start: .65rem; }
-    .ride-history-link { margin-block-start: 1rem; }
     @media (max-width: 680px) {
         .ride-filter { flex: 1 1 100%; }
         .ride-filter > div { flex: 1 1 8.25rem; }
@@ -174,9 +173,6 @@
                     </div>
                 {% endif %}
             </div>
-        {% endif %}
-        {% if not archived %}
-            <p class="ride-history-link"><a class="button-link button-link--compact" href="{% url 'ride_history' %}">Verlauf ansehen</a></p>
         {% endif %}
     </section>
 {% endblock %}

@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.http import require_http_methods, require_safe
 
 from accounts.access import is_workspace_admin
 from accounts.models import LegalNoticeSettings
@@ -142,7 +142,7 @@ def _draft_revision(record):
 @require_safe
 def legal_draft(request):
     _require_editor_access(request)
-    return redirect(reverse("workspace_settings", fragment=EDITOR_SECTION))
+    return redirect(reverse("legal_settings_save", fragment=EDITOR_SECTION))
 
 
 @sensitive_variables()
@@ -193,24 +193,29 @@ def _save_notices(values, *, publish):
 @sensitive_post_parameters("impressum", "datenschutz")
 @sensitive_variables()
 @never_cache
-@require_POST
+@require_http_methods(["GET", "HEAD", "POST"])
 @csrf_protect
 def legal_settings_save(request):
     _require_editor_access(request)
-    action = request.POST.get("action")
-    if action not in {"save", "publish"}:
-        return HttpResponseBadRequest("Wähle, ob der Entwurf gespeichert oder veröffentlicht werden soll.")
+    status = 200
+    form = None
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action not in {"save", "publish"}:
+            return HttpResponseBadRequest("Wähle, ob der Entwurf gespeichert oder veröffentlicht werden soll.")
 
-    publish = action == "publish"
-    form = LegalNoticeForm(request.POST, publishing=publish)
-    status = 400
-    if form.is_valid():
-        if _save_notices(form.cleaned_data, publish=publish):
-            result = "veroeffentlicht" if publish else "gespeichert"
-            return redirect(reverse("workspace_settings", query={"rechtliches": result}, fragment=EDITOR_SECTION))
-        form.add_error(None, "Die Rechtstexte wurden inzwischen geändert. Kopiere deine Änderungen und lade die Einstellungen neu.")
-        status = 409
+        publish = action == "publish"
+        form = LegalNoticeForm(request.POST, publishing=publish)
+        status = 400
+        if form.is_valid():
+            if _save_notices(form.cleaned_data, publish=publish):
+                result = "veroeffentlicht" if publish else "gespeichert"
+                return redirect(reverse("legal_settings_save", query={"rechtliches": result}, fragment=EDITOR_SECTION))
+            form.add_error(None, "Die Rechtstexte wurden inzwischen geändert. Kopiere deine Änderungen und lade die Seite neu.")
+            status = 409
 
-    from bookings.ride_settings import render_workspace_settings
-
-    return render_workspace_settings(request, legal_form=form, status=status)
+    return render(request, "workspace/legal_settings.html", {
+        **legal_editor_context(form),
+        "section": "legal_settings_save",
+        "legal_result": request.GET.get("rechtliches") if request.method == "GET" else None,
+    }, status=status)

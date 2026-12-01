@@ -85,16 +85,16 @@ class MailApprovalViewTests(WorkspaceTestCase):
                 self.assertContains(self.redirected_page(response), 'role="alert"')
                 self.assertFalse(MailApproval.objects.exists())
 
-    def test_third_input_filter_and_approval_stay_on_the_selected_source(self):
-        slot = MailboxConfiguration.Slot.THIRD
+    def test_fourth_input_filter_and_approval_stay_on_the_selected_source(self):
+        slot = MailboxConfiguration.Slot.FOURTH
         additional_mailbox_setting(slot)
         receipt = MailReceipt.objects.create(
             source_id=load_configuration(slot).source_id, mailbox_slot=slot,
             uid_validity=11, uid=1, outcome=MailReceipt.Outcome.UNVERIFIED,
         )
-        filters = {"postfach": "3"}
+        filters = {"postfach": "4"}
         page = self.client.get(self.listing(**filters), secure=True)
-        self.assertContains(page, '<option value="3" selected>IMAP-Eingang C</option>', html=True)
+        self.assertContains(page, '<option value="4" selected>IMAP-Eingang D</option>', html=True)
         self.assertEqual(list(page.context["page_obj"]), [receipt])
 
         excluded = self.client.post(

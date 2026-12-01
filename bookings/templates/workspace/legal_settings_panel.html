@@ -1,6 +1,6 @@
 <section class="panel legal-settings-panel" id="rechtliche-angaben" aria-labelledby="legal-settings-title">
     <div class="legal-settings-heading">
-        <h2 id="legal-settings-title">Rechtliche Angaben</h2>
+        <h2 id="legal-settings-title">Impressum und Datenschutz</h2>
         <div class="legal-settings-status">
             {% if legal_source == 'published' %}
                 <span class="status-label status-confirmed">Veröffentlicht</span>
@@ -15,7 +15,6 @@
     </div>
     {% if legal_result == 'gespeichert' and legal_has_draft %}<p class="notice" role="status">Entwurf gespeichert.</p>{% endif %}
     {% if legal_result == 'veroeffentlicht' and legal_source == 'published' %}<p class="notice" role="status">Rechtliche Angaben veröffentlicht.</p>{% endif %}
-    <p class="quiet">Speichere Zwischenstände als Entwurf. Veröffentlichen schaltet beide Texte für Besucher frei.</p>
     {% if legal_source != 'none' %}
         <nav class="legal-settings-public" aria-label="Veröffentlichte rechtliche Angaben">
             <a class="button-link button-link--compact" href="{% url 'legal_notice' %}">Impressum ansehen</a>
