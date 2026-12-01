@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from mailimport.imap_sync import load_configuration, mailbox_source_id
+from mailimport.imap_sync import ImapSyncError, load_configuration, mailbox_source_id, sync_mailbox
 from mailimport.mailbox_policy import mailbox_policy
 from mailimport.mailbox_settings import MailboxSettingsError, load_mailbox_settings
 from mailimport.models import MailboxConfiguration, MailboxCursor
@@ -230,6 +230,22 @@ class MailboxSettingsViewTests(WorkspaceTestCase):
         response = self.client.get("/postfach/", secure=True)
         self.assertNotContains(response, "Letzter Abruf fehlgeschlagen.")
         self.assertContains(response, "Für dieses Postfach liegt noch kein Abrufstatus vor.")
+
+    def test_shows_why_a_configured_mailbox_failed_in_both_views(self):
+        self.client.post("/postfach/", self.config(), secure=True)
+        mailbox = load_mailbox_settings()
+        source_id = mailbox_source_id(mailbox.host, mailbox.port, mailbox.username, mailbox.mailbox)
+        with patch("mailimport.imap_sync._open_mailbox", side_effect=OSError("interne Serverantwort")):
+            with self.assertRaises(ImapSyncError):
+                sync_mailbox(load_configuration())
+
+        for path in ("/postfach/", "/mail-eingang/"):
+            with self.subTest(path=path):
+                response = self.client.get(path, secure=True)
+                self.assertContains(response, "Die Netzwerkverbindung zum IMAP-Server ist fehlgeschlagen.")
+                self.assertNotContains(response, "interne Serverantwort")
+                self.assertNotContains(response, mailbox.password)
+                self.assertNotContains(response, source_id)
 
     def test_server_configured_mailbox_shows_its_status_without_connection_details(self):
         env = self.server_configuration()

@@ -18,6 +18,7 @@ SECTIONS = {
 }
 HTTPS_SECTIONS = frozenset({"mailbox", "mail_receipts"})
 READ_ONLY_SECTIONS = frozenset({"people", "statistics"})
+PRIMARY_NAVIGATION = ("overview", "bookings", "calendar", "review", "rides", "mail_receipts", "statistics")
 NAVIGATION_GROUPS = (
     ("Lehrgänge", ("overview", "bookings", "calendar", "people", "brigades", "review")),
     ("Fahrten", ("rides", "ride_history", "statistics")),
@@ -93,19 +94,21 @@ def workspace_permissions(request):
         if secure:
             visible_pages.update(_SECURE_ADMIN_PAGES)
 
+    navigation_links = {
+        page: {"section": page, "label": NAVIGATION_LABELS[page], "href": reverse(page)}
+        for page in visible_pages
+    }
     groups = []
     for label, pages in NAVIGATION_GROUPS:
-        links = [
-            {"section": page, "label": NAVIGATION_LABELS[page], "href": reverse(page)}
-            for page in pages if page in visible_pages
-        ]
+        links = [navigation_links[page] for page in pages if page in navigation_links and page not in PRIMARY_NAVIGATION]
         if links:
-            groups.append({"label": label, "links": links})
+            groups.append({"label": "Stammdaten" if label == "Lehrgänge" else label, "links": links})
     return {
         "workspace_view": view_permissions,
         "workspace_edit": edit_permissions,
         "workspace_admin": admin,
         "workspace_secure": secure,
         "workspace_home": home_url(user),
+        "workspace_primary_links": [navigation_links[page] for page in PRIMARY_NAVIGATION if page in navigation_links],
         "workspace_navigation_groups": groups,
     }

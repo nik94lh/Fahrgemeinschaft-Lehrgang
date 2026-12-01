@@ -2,7 +2,7 @@
 
 LFM verwaltet Lehrgänge und Buchungen für die Feuerwehren eines Landkreises. Die Anwendung enthält eine Buchungsübersicht, einen Kalender, eine EML-Vorschau und einen optionalen lesenden IMAP-Import. Aus bestätigten Buchungen ermittelt sie Fahrgemeinschaftsvorschläge für gemeinsame Hin- und Rückfahrten. Das Teilnahmeportal nimmt Antworten entgegen und zeigt nach Einwilligung die freigegebenen Kontaktdaten. [Versand einrichten](docs/MAILIMPORT.md#teilnahme-e-mails-per-smtp)
 
-Der BMS-Arbeitsbereich verwendet persönliche Konten. Das Hauptmenü bündelt die Seiten nach **Lehrgänge**, **Fahrten**, **E-Mail** und **Verwaltung**. Unter **Verwaltung → Benutzer** legen Administratoren Konten an und vergeben Bereichsrechte. Unter **Mein Konto** kannst du dein Passwort ändern. Impressum und Datenschutzhinweise stehen für Administratoren unter **Verwaltung → Rechtstexte**. [Erstes Administratorkonto einrichten](docs/ARCHITEKTUR.md#persönliche-konten)
+Der BMS-Arbeitsbereich verwendet persönliche Konten. Die Kopfleiste verlinkt direkt auf Übersicht, Buchungen, Kalender, Fahrgemeinschaften, Klärung, Mail-Eingang und Statistik. Weitere Seiten stehen in den Dropdowns **Stammdaten**, **Fahrten**, **E-Mail** und **Verwaltung**. Unter **Verwaltung → Benutzer** legen Administratoren Konten an und vergeben Bereichsrechte. Unter **Mein Konto** kannst du dein Passwort ändern. Impressum und Datenschutzhinweise stehen für Administratoren unter **Verwaltung → Rechtstexte**. [Erstes Administratorkonto einrichten](docs/ARCHITEKTUR.md#persönliche-konten)
 
 ## Lokaler Start mit Docker Compose
 

@@ -12,6 +12,8 @@
 }
 .mailbox-inputs > .panel { min-inline-size: 0; padding: 1rem; }
 .mailbox-inputs h2 { font-size: 1.24rem; margin-block-end: .4rem; }
+.mailbox-inputs time { white-space: nowrap; }
+.mailbox-sync-error { margin-block: .35rem 0; color: #653907; font-size: .88rem; }
 .mailbox-config { margin-block-start: .7rem; }
 .mailbox-config > div { margin-block-end: .6rem; }
 .mailbox-inputs .panel .mailbox-config input:is([type=text], [type=number], [type=password]) { padding-block: .43rem; }
@@ -80,6 +82,9 @@
         {% if input.cursor.last_sync_ok %}Letzter Abruf erfolgreich.{% else %}Letzter Abruf fehlgeschlagen.{% endif %}
         <time datetime="{{ input.cursor.last_sync_at|date:'c' }}">{{ input.cursor.last_sync_at|date:"d.m.Y, H:i" }} Uhr</time>
       </p>
+      {% if not input.cursor.last_sync_ok and input.cursor.last_sync_error %}
+        <p class="mailbox-sync-error">{{ input.cursor.last_sync_error }}</p>
+      {% endif %}
     {% elif input.enabled %}
       <p class="note">Für dieses Postfach liegt noch kein Abrufstatus vor.</p>
     {% endif %}

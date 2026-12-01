@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import Client, TestCase, override_settings
@@ -7,17 +9,27 @@ from tests.workspace_client import WorkspaceTestCase
 
 class WorkspaceNavigationTests(WorkspaceTestCase):
     @override_settings(HTTPS=True)
-    def test_desktop_groups_show_direct_links_for_all_available_pages(self):
+    def test_primary_links_and_thematic_dropdowns(self):
         response = self.client.get("/konto/", secure=True)
 
         html = response.content.decode()
-        desktop = html.split('class="workspace-nav-desktop"', 1)[-1].split('class="workspace-nav-mobile"', 1)[0]
-        self.assertRegex(desktop, r"(?s)>Lehrgänge<.*>Übersicht<.*>Buchungen<.*>Kalender<.*>Personen<.*>Feuerwehren<.*>Klärung<")
-        self.assertRegex(desktop, r"(?s)>Fahrten<.*>Fahrgemeinschaften<.*>Verlauf<.*>Statistik<")
-        self.assertRegex(desktop, r"(?s)>E-Mail<.*>Mail-Eingang<.*>Vorschau<.*>Postfach<.*>Versandkonto<")
-        self.assertRegex(desktop, r"(?s)>Verwaltung<.*>Benutzer<.*>Vermittlung<.*>Sicherheit<.*>Rechtstexte<")
-        self.assertNotIn("<details", desktop)
-        self.assertContains(response, '<span class="workspace-nav-trigger">Navigation</span>', html=True)
+        navigation = html.split('aria-label="Hauptnavigation"', 1)[1].split("</nav>", 1)[0]
+        self.assertIn('class="workspace-nav-categories"', navigation)
+        primary, menus = navigation.split('class="workspace-nav-categories"', 1)
+        self.assertEqual(re.findall(r"<a [^>]+>([^<]+)</a>", primary), [
+            "Übersicht", "Buchungen", "Kalender", "Klärung", "Fahrgemeinschaften", "Mail-Eingang", "Statistik",
+        ])
+        dropdowns = re.findall(r"<details [^>]+>\s*<summary[^>]*>\s*([^<]+?)\s*</summary>(.*?)</details>", menus, re.S)
+        self.assertEqual(
+            [(label, re.findall(r"<a [^>]+>([^<]+)</a>", links)) for label, links in dropdowns],
+            [
+                ("Stammdaten", ["Personen", "Feuerwehren"]),
+                ("Fahrten", ["Verlauf"]),
+                ("E-Mail", ["Vorschau", "Postfach", "Versandkonto"]),
+                ("Verwaltung", ["Benutzer", "Vermittlung", "Sicherheit", "Rechtstexte"]),
+            ],
+        )
+        self.assertNotIn("<details", primary)
         self.assertContains(response, '>Mein Konto</summary>')
         self.assertContains(response, 'href="/konto/passwort/"')
 
@@ -45,8 +57,8 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
         ):
             with self.subTest(path=path):
                 response = self.client.get(path, secure=True)
-                self.assertContains(response, f'href="{path}" aria-current="page"', count=2)
-                self.assertContains(response, f'<strong class="workspace-nav-current">{label}</strong>', html=True)
+                self.assertContains(response, f'href="{path}" aria-current="page"', count=1)
+                self.assertContains(response, f'<span class="visually-hidden">· aktuelle Seite {label}</span>', html=True)
 
     def test_create_form_and_historical_rides_keep_their_visible_headings(self):
         for path, heading in (("/benutzer/neu/", "Benutzer anlegen"), ("/fahrgemeinschaften/?archiv=1", "Frühere Einzelstrecken")):
@@ -55,11 +67,10 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
                 self.assertNotContains(response, '<main id="main-content" class="workspace-main-wide"')
                 self.assertRegex(response.content.decode(), rf'<h1(?: id="[^"]+")?>{heading}</h1>')
 
-    def test_current_section_is_marked_in_both_responsive_lists(self):
+    def test_current_primary_link_is_marked_once(self):
         response = self.client.get("/kalender/")
 
-        self.assertContains(response, 'href="/kalender/" aria-current="page"', count=2)
-        self.assertContains(response, '<strong class="workspace-nav-current">Kalender</strong>', html=True)
+        self.assertContains(response, 'href="/kalender/" aria-current="page"', count=1)
 
     def test_account_menu_contains_a_working_csrf_logout(self):
         client = Client(enforce_csrf_checks=True)
@@ -76,7 +87,7 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
         response = self.client.get("/kalender/", headers={"X-BMS-Live": "1"})
 
         self.assertContains(response, '<main id="main-content"')
-        self.assertNotContains(response, 'class="workspace-nav-desktop"')
+        self.assertNotContains(response, 'aria-label="Hauptnavigation"')
         self.assertNotContains(response, 'id="live-update-status"')
         self.assertNotContains(response, 'src="/assets/workspace-chrome.js')
 
@@ -118,9 +129,7 @@ class WorkspaceNavigationPermissionsTests(TestCase):
         response = self.client.get("/konto/")
 
         self.assertContains(response, 'href="/kalender/"')
-        self.assertNotContains(response, 'role="group" aria-label="Verwaltung"')
-        self.assertNotContains(response, 'role="group" aria-label="E-Mail"')
-        self.assertNotContains(response, 'role="group" aria-label="Fahrten"')
+        self.assertNotContains(response, 'class="workspace-nav-categories"')
         self.assertNotContains(response, 'href="/buchungen/"')
         self.assertNotContains(response, 'href="/benutzer/"')
 
@@ -130,8 +139,7 @@ class WorkspaceNavigationPermissionsTests(TestCase):
 
         response = self.client.get("/statistik/")
 
-        self.assertContains(response, 'href="/statistik/" aria-current="page"', count=2)
-        self.assertContains(response, '<strong class="workspace-nav-current">Statistik</strong>', html=True)
+        self.assertContains(response, 'href="/statistik/" aria-current="page"', count=1)
         self.assertNotContains(response, 'href="/buchungen/"')
 
     def test_booking_readers_need_a_separate_statistics_grant(self):
@@ -148,7 +156,8 @@ class WorkspaceNavigationPermissionsTests(TestCase):
         secure = self.client.get("/konto/", secure=True)
 
         self.assertNotContains(insecure, 'href="/postfach/"')
-        self.assertContains(secure, 'href="/postfach/"', count=2)
+        self.assertContains(secure, 'href="/postfach/"', count=1)
+        self.assertRegex(secure.content.decode(), r'(?s)<summary class="workspace-menu-trigger">\s*E-Mail\s*</summary>')
         self.assertNotContains(secure, 'href="/mail-eingang/"')
 
     @override_settings(HTTPS=False)

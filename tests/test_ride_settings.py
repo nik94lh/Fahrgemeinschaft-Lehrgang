@@ -76,9 +76,8 @@ class RideSettingsTests(TestCase):
                 settings_page = self.client.get(SETTINGS_URL)
                 ride_list = self.client.get("/fahrgemeinschaften/")
 
-                self.assertContains(settings_page, f'href="{SETTINGS_URL}" aria-current="page"', count=2)
-                self.assertContains(settings_page, '<strong class="workspace-nav-current">Vermittlung</strong>', html=True)
-                self.assertContains(ride_list, f'href="{SETTINGS_URL}"', count=2)
+                self.assertContains(settings_page, f'href="{SETTINGS_URL}" aria-current="page"', count=1)
+                self.assertContains(ride_list, f'href="{SETTINGS_URL}"', count=1)
                 self.assertNotContains(ride_list, f'href="{LEGACY_URL}"')
 
     def test_read_only_settings_access_cannot_save_or_open_rides(self):

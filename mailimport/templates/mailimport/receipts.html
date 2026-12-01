@@ -21,7 +21,7 @@
             <span>Letzter Abruf</span>
             <time datetime="{{ cursor.last_sync_at|date:'c' }}">{{ cursor.last_sync_at|date:"d.m.Y, H:i" }} Uhr</time>
             {% if not cursor.last_sync_ok %}
-                <span>Fehlgeschlagen. Prüfe die Einstellungen unter Postfach.</span>
+                <span>Fehlgeschlagen. {{ cursor.last_sync_error|default:"Prüfe die Einstellungen unter Postfach." }}</span>
             {% elif cursor.last_has_more %}
                 <span>{{ cursor.last_processed }} ausgewertet · {{ cursor.last_skipped }} übersprungen{% if cursor.last_unverified %} · {{ cursor.last_unverified }} Herkunft ungeprüft{% endif %}. Weitere Nachrichten werden noch geprüft.</span>
             {% elif cursor.last_processed == 0 and cursor.last_skipped == 0 and not cursor.last_unverified %}
