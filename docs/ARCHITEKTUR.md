@@ -4,7 +4,7 @@
 
 Django stellt die Übersicht unter `/`, die Buchungsliste unter `/buchungen/`, die Klärungsfälle unter `/klaerung/`, den Monatskalender unter `/kalender/`, mögliche Fahrten unter `/fahrgemeinschaften/` und die EML-Vorschau unter `/vorschau/` und den Statusendpunkt unter `/health/` bereit. Unter `/postfach/` lässt sich der IMAP-Abruf im HTTPS-Betrieb einrichten. Gunicorn betreibt den Webdienst. PostgreSQL hält die relationalen Daten. Compose startet den Webdienst `web` und die Datenbank `db`. Die Konfiguration kommt aus Umgebungsvariablen. Die Anwendung verwendet Deutsch und `Europe/Berlin`. Außerhalb von Compose nutzt Django ohne gesetzten `DB_HOST` eine lokale SQLite-Datenbank. Die isolierte EML-Vorschau nutzt die Python-Standardbibliothek und benötigt weder Datenbank noch Netzwerk.
 
-Der Dienst `mailbox-worker` ruft bis zu drei freigegebene IMAP-Eingänge per TLS und lesend ab. Die Eingänge haben eigene Abrufpositionen. Der Dienst verarbeitet außerdem vorgemerkte Fahrgemeinschaftsmails gemäß der Versandfreigabe in BMS. Der Webprozess stellt die Konfiguration bereit und legt Versandaufträge in der Datenbank ab. Die Datenbank speichert Postfachpasswörter mit Fernet verschlüsselt. Der dafür abgeleitete Schlüssel hängt am serverseitigen `BMS_SECRET_KEY`.
+Der Dienst `mailbox-worker` ruft bis zu vier aktivierte IMAP-Eingänge per TLS und lesend ab. Die Eingänge haben eigene Abrufpositionen. Der Dienst verarbeitet außerdem vorgemerkte Fahrgemeinschaftsmails gemäß der Versandfreigabe in BMS. Der Webprozess stellt die Konfiguration bereit und legt Versandaufträge in der Datenbank ab. Die Datenbank speichert Postfachpasswörter mit Fernet verschlüsselt. Der dafür abgeleitete Schlüssel hängt am serverseitigen `BMS_SECRET_KEY`.
 
 ## Domänenmodell
 
@@ -130,16 +130,16 @@ Administratoren verwalten unter **Benutzer** die Konten und Reiterrechte. **Bear
 
 Die Anmeldung begrenzt Formularversuche pro Adresse und pro Kontoname in der gemeinsamen Datenbank. Im HTTPS-Betrieb ermittelt BMS die Adresse aus dem letzten von Caddy weitergegebenen Eintrag, sofern die Anfrage aus einer konfigurierten Proxy-Quelle stammt. BMS speichert für die Begrenzung einen zeitgebundenen Hash und räumt abgelaufene Einträge bei weiteren Anmeldungen auf.
 
-Administratoren können die zusätzliche Anmeldung mit einem Authenticator-Code im eigenen Konto einrichten. Aktiviere die globale Pflicht danach unter **Einstellungen → Sicherheit**. [Einführung und Wiederherstellung](ADMIN-MFA.md)
+Administratoren können die zusätzliche Anmeldung mit einem Authenticator-Code im eigenen Konto einrichten. Aktiviere die globale Pflicht danach unter **Verwaltung → Sicherheit**. [Einführung und Wiederherstellung](ADMIN-MFA.md)
 
 ### BMS-Einstellungen im Portal
 
-Unter **Einstellungen → Postfach** verwalten Administratoren die Eingänge, die Freigabe für den automatischen Import und das SMTP-Versandkonto. Die Zustellregeln für den freizugebenden Ordner richtest du beim Mailanbieter ein. Einstellungen für die Domain, den HTTPS-Proxy und PostgreSQL gehören zur Serverbereitstellung. [Mailimport und Versand](MAILIMPORT.md)
+Unter **E-Mail → Postfach** verwalten Administratoren die Eingänge und die Freigabe für den automatischen Import. Unter **E-Mail → Versandkonto** richten sie SMTP ein. Die Zustellregeln für den freizugebenden Ordner richtest du beim Mailanbieter ein. Einstellungen für die Domain, den HTTPS-Proxy und PostgreSQL gehören zur Serverbereitstellung. [Mailimport und Versand](MAILIMPORT.md)
 
 ## Pilot im Produktivmodus
 
 1. Sichere vor dem Wechsel die Datenbank und die Serverkonfiguration. Prüfe, dass Caddy der einzige öffentliche Zugang zum Webdienst ist und die Anmeldung des Verwaltungsportals sowie das Teilnahmeportal über HTTPS erreichbar sind.
-2. Ergänze unter **Einstellungen → Rechtliche Angaben** das Impressum und die Datenschutzhinweise. Speichere Zwischenstände mit **Entwurf speichern**. Wähle **Veröffentlichen**, sobald beide Texte vollständig sind. Prüfe `/impressum/` und `/datenschutz/` auf dem Verwaltungs- und dem Teilnahmehost ohne Anmeldung. Eine bisherige Veröffentlichung aus `BMS_LEGAL_NOTICE_JSON` gilt bis zur ersten Veröffentlichung aus den Einstellungen.
+2. Ergänze unter **Verwaltung → Rechtstexte** das Impressum und die Datenschutzhinweise. Speichere Zwischenstände mit **Entwurf speichern**. Wähle **Veröffentlichen**, sobald beide Texte vollständig sind. Prüfe `/impressum/` und `/datenschutz/` auf dem Verwaltungs- und dem Teilnahmehost ohne Anmeldung. Eine bisherige Veröffentlichung aus `BMS_LEGAL_NOTICE_JSON` gilt bis zur ersten Veröffentlichung aus dem Portal.
 3. Im Serverbetrieb erscheinen reguläre Buchungen und Vorschläge. Markierte frühere Testeinträge bleiben gespeichert und ausschließlich in der Entwicklungsumgebung sichtbar. Prüfe ältere Einträge aus Testmail-Importen ohne Kennzeichnung einzeln.
 4. Speichere das SMTP-Konto mit der Versandfreigabe **Aus** und wähle **Verbindung prüfen**. Trage für den ersten Versuch unter **Pilotadressen** ausschließlich deine beiden erreichbaren E-Mail-Adressen ein. Die Adressen dürfen auf dasselbe Postfach weiterleiten. Der Abgleich behandelt zwei Buchungen mit derselben normalisierten E-Mail-Adresse als dieselbe Person.
 5. Prüfe die vorgemerkten Nachrichten und speichere die Versandfreigabe **Pilotversand**. Kontrolliere die Zahl freigegebener Pilotadressen auf der Seite. Halte **Automatik** während des Pilots aus. Lege zwei reguläre Buchungen mit deinen Adressen für denselben künftigen Termin und dieselbe Schule an. Starte die Abfrage auf genau dieser Kachel.

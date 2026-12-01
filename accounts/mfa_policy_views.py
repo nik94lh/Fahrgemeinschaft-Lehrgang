@@ -46,7 +46,7 @@ def _policy_page(request, policy, *, form=None, status=200, retry_after=None):
             "revision": policy.revision,
         })
     response = render(request, "accounts/mfa_policy.html", {
-        "section": "workspace_settings",
+        "section": "admin_mfa_policy",
         "required": server_required or policy.required,
         "server_required": server_required,
         "form": form,

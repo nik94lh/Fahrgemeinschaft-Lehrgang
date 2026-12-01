@@ -64,7 +64,6 @@ def _input_status(slot, record, *, policy=None):
         "server_configured": record is None and config is not None,
         "configuration_error": config_error,
         "enabled": config is not None or (record is not None and record.enabled),
-        "password_saved": bool(record and record.encrypted_password),
         "source_id": source_id,
         "journal_only": config is not None and not config.automatic_import_allowed,
         "approval_available": config is not None,
@@ -115,9 +114,12 @@ def _save_mailbox_form(data, slot):
 
 def _mailbox_form(slot, record, **kwargs):
     auto_id = {
-        INPUT_SLOTS.FIRST: "id_%s", INPUT_SLOTS.SECOND: "id_imap_b_%s", INPUT_SLOTS.THIRD: "id_imap_c_%s",
+        INPUT_SLOTS.FIRST: "id_%s",
+        INPUT_SLOTS.SECOND: "id_imap_b_%s",
+        INPUT_SLOTS.THIRD: "id_imap_c_%s",
+        INPUT_SLOTS.FOURTH: "id_imap_d_%s",
     }[slot]
-    return MailboxForm(configuration=record, auto_id=auto_id, **kwargs)
+    return MailboxForm(configuration=record, auto_id=auto_id, label_suffix="", **kwargs)
 
 
 @sensitive_post_parameters("password", "functional_addresses")

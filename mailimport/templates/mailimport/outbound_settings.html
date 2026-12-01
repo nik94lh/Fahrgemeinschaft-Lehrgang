@@ -19,8 +19,7 @@
     @media (max-width: 420px) { .outbound-connection { grid-template-columns: 1fr; } }
 {% endblock %}
 {% block content %}
-    <p class="back-link"><a href="{% url 'mailbox' %}">‹ Zum Postfach</a></p>
-    <div class="page-heading"><h1>SMTP-Versand</h1></div>
+    <h1 class="visually-hidden">Versandkonto</h1>
     {% if saved %}<p class="notice" role="status">Versandkonfiguration gespeichert.</p>{% endif %}
     {% if probe_result == "ok" %}
         <p class="notice" role="status">SMTP-Verbindung und Anmeldung erfolgreich.</p>

@@ -4,7 +4,6 @@
 {% block page_styles %}
     .ride-history-modes { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-end: .75rem; }
     .ride-history-modes [aria-current="page"] { border-color: var(--navy); background: var(--navy); color: white; }
-    .ride-history-scope { margin-block: 0 1rem; }
     .ride-history-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); max-inline-size: 46rem; gap: .65rem; }
     .ride-history-date { display: block; }
     .ride-history-when { display: block; color: var(--muted); font-size: .85rem; }
@@ -12,8 +11,7 @@
     @media (max-width: 560px) { .ride-history-stats div { padding: .6rem .75rem; } }
 {% endblock %}
 {% block content %}
-    <p class="back-link"><a href="{% url 'rides' %}">‹ Zu den Fahrgemeinschaftsvorschlägen</a></p>
-    <div class="page-heading"><h1 id="ride-history-heading">Verlauf der Fahrgemeinschaften</h1></div>
+    <h1 id="ride-history-heading" class="visually-hidden">Verlauf der Fahrgemeinschaften</h1>
     {% if removed %}<p class="notice" role="status">Vorschlag entfernt.</p>{% endif %}
     {% if restored %}<p class="notice" role="status">Vorschlag wiederhergestellt.</p>{% endif %}
     <nav class="ride-history-modes" aria-label="Verlauf filtern">
@@ -21,11 +19,6 @@
             <a class="button-link" href="{% url 'ride_history' %}?verlauf={{ mode }}"{% if mode == selected_mode %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
     </nav>
-    <p class="quiet ride-history-scope">
-        {% if selected_mode == 'entfernt' %}
-            {% if bms_production %}Entfernte Vorschläge.{% else %}Entfernte reguläre und Testvorschläge.{% endif %}
-        {% else %}Vorschläge ab Terminbeginn sowie manuell abgeschlossene Vorschläge.{% endif %}
-    </p>
     <dl class="stats ride-history-stats">
         <div><dt>Vorschläge</dt><dd>{{ totals.proposals }}</dd></div>
         <div><dt>Personen mit Kontaktfreigabe</dt><dd>{{ totals.people }}</dd></div>

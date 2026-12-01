@@ -1,0 +1,8 @@
+{% for group in workspace_navigation_groups %}
+    <div class="workspace-nav-group" role="group" aria-label="{{ group.label }}">
+        <span class="workspace-nav-group-label" aria-hidden="true">{{ group.label }}</span>
+        <div class="workspace-nav-links">
+            {% include "workspace/navigation_links.html" with links=group.links %}
+        </div>
+    </div>
+{% endfor %}

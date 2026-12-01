@@ -5,6 +5,7 @@ from django.contrib.auth.models import Permission
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
+from accounts.models import LegalNoticeSettings
 from tests.workspace_client import WorkspaceTestCase
 
 
@@ -15,7 +16,7 @@ PRIVACY_NOTICE = "Synthetischer Hinweis zur Datenverarbeitung"
 LEGAL_JSON = json.dumps({"impressum": LEGAL_NOTICE, "datenschutz": PRIVACY_NOTICE})
 DRAFT_URL = "/einstellungen/impressum-entwurf/"
 SAVE_URL = "/einstellungen/rechtliches/"
-SETTINGS_URL = "/einstellungen/#rechtliche-angaben"
+SETTINGS_URL = f"{SAVE_URL}#rechtliche-angaben"
 WORKSPACE_REQUEST = {"HTTP_HOST": WORKSPACE_HOST, "secure": True}
 PUBLISHED_TEXT = {
     "impressum": "Synthetischer Betreiber <b>als Text</b>",
@@ -77,11 +78,13 @@ class LegalEditorTests(WorkspaceTestCase):
 
     def test_only_administrator_gets_the_form_and_can_access_the_editor(self):
         settings_page = self.client.get("/einstellungen/", **WORKSPACE_REQUEST)
-        self.assertContains(settings_page, f'action="{SAVE_URL}#rechtliche-angaben"')
+        self.assertContains(settings_page, f'href="{SAVE_URL}"', count=2)
+        self.assertNotContains(settings_page, f'action="{SETTINGS_URL}"')
+        editor = self.client.get(SAVE_URL, **WORKSPACE_REQUEST)
+        self.assertContains(editor, f'action="{SETTINGS_URL}"')
 
         self.client.force_login(self.editor)
-        editor_settings = self.client.get("/einstellungen/", **WORKSPACE_REQUEST)
-        self.assertNotContains(editor_settings, f'action="{SAVE_URL}#rechtliche-angaben"')
+        self.assertEqual(self.client.get(SAVE_URL, **WORKSPACE_REQUEST).status_code, 403)
         self.assertEqual(self.client.get(DRAFT_URL, **WORKSPACE_REQUEST).status_code, 403)
         denied = self.client.post(SAVE_URL, PUBLISHED_TEXT | {"action": "publish"}, **WORKSPACE_REQUEST)
         self.assertEqual(denied.status_code, 403)
@@ -105,8 +108,9 @@ class LegalEditorTests(WorkspaceTestCase):
             insecure = self.client.get(DRAFT_URL, HTTP_HOST=WORKSPACE_HOST)
         self.assertNotContains(insecure, "Impressum-Entwurf", status_code=404)
 
-    def test_save_route_requires_post_csrf_and_workspace_https(self):
-        self.assertEqual(self.client.get(SAVE_URL, **WORKSPACE_REQUEST).status_code, 405)
+    def test_changes_require_post_csrf_and_workspace_https(self):
+        self.assertEqual(self.client.get(SAVE_URL, **WORKSPACE_REQUEST).status_code, 200)
+        self.assertFalse(LegalNoticeSettings.objects.exists())
         protected = self.authenticated_client(enforce_csrf_checks=True)
         self.assertEqual(protected.post(SAVE_URL, PUBLISHED_TEXT | {"action": "save"}, **WORKSPACE_REQUEST).status_code, 403)
         portal = self.client.post(SAVE_URL, PUBLISHED_TEXT | {"action": "save"}, secure=True, HTTP_HOST=PORTAL_HOST)
@@ -118,8 +122,8 @@ class LegalEditorTests(WorkspaceTestCase):
     def test_private_draft_keeps_public_env_fallback(self):
         with self.settings(BMS_LEGAL_NOTICE_JSON=LEGAL_JSON):
             response = self.client.post(SAVE_URL, {"action": "save", "impressum": "Text nur im Entwurf"}, **WORKSPACE_REQUEST)
-            self.assertRedirects(response, "/einstellungen/?rechtliches=gespeichert#rechtliche-angaben", fetch_redirect_response=False)
-            editor = self.client.get("/einstellungen/", **WORKSPACE_REQUEST)
+            self.assertRedirects(response, f"{SAVE_URL}?rechtliches=gespeichert#rechtliche-angaben", fetch_redirect_response=False)
+            editor = self.client.get(SAVE_URL, **WORKSPACE_REQUEST)
             self.assertEqual(editor.context["legal_form"]["impressum"].value(), "Text nur im Entwurf")
             self.assertTrue(editor.context["legal_draft_changed"])
             public = Client().get("/impressum/", **WORKSPACE_REQUEST)
@@ -131,8 +135,8 @@ class LegalEditorTests(WorkspaceTestCase):
     @override_settings(BMS_LEGAL_NOTICE_JSON=LEGAL_JSON)
     def test_publishing_replaces_both_public_texts_and_later_drafts_stay_private(self):
         published = self.client.post(SAVE_URL, PUBLISHED_TEXT | {"action": "publish"}, **WORKSPACE_REQUEST)
-        self.assertRedirects(published, "/einstellungen/?rechtliches=veroeffentlicht#rechtliche-angaben", fetch_redirect_response=False)
-        revision = self.client.get("/einstellungen/", **WORKSPACE_REQUEST).context["legal_form"]["revision"].value()
+        self.assertRedirects(published, f"{SAVE_URL}?rechtliches=veroeffentlicht#rechtliche-angaben", fetch_redirect_response=False)
+        revision = self.client.get(SAVE_URL, **WORKSPACE_REQUEST).context["legal_form"]["revision"].value()
         saved = self.client.post(
             SAVE_URL, {"action": "save", "impressum": "Unveröffentlichte Änderung", "revision": revision}, **WORKSPACE_REQUEST,
         )
@@ -153,7 +157,7 @@ class LegalEditorTests(WorkspaceTestCase):
 
         for update in ("save", "publish"):
             with self.subTest(update=update):
-                revision = self.client.get("/einstellungen/", **WORKSPACE_REQUEST).context["legal_form"]["revision"].value()
+                revision = self.client.get(SAVE_URL, **WORKSPACE_REQUEST).context["legal_form"]["revision"].value()
                 newer_texts = {"impressum": f"Neuer Text bei Aktion {update}", "datenschutz": "Neuer Datenschutz"}
                 newer = self.client.post(SAVE_URL, newer_texts | {"action": update, "revision": revision}, **WORKSPACE_REQUEST)
                 self.assertEqual(newer.status_code, 302)
@@ -164,7 +168,7 @@ class LegalEditorTests(WorkspaceTestCase):
                     self.assertEqual(stale.context["legal_form"]["impressum"].value(), PUBLISHED_TEXT["impressum"])
                     self.assertEqual(stale.context["legal_form"]["revision"].value(), revision)
 
-                editor = self.client.get("/einstellungen/", **WORKSPACE_REQUEST)
+                editor = self.client.get(SAVE_URL, **WORKSPACE_REQUEST)
                 self.assertEqual(editor.context["legal_form"]["impressum"].value(), newer_texts["impressum"])
                 expected = "Synthetischer Betreiber" if update == "save" else newer_texts["impressum"]
                 self.assertContains(Client().get("/impressum/", **WORKSPACE_REQUEST), expected)

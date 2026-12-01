@@ -3,7 +3,7 @@
 {% block page_styles %}{% include "accounts/styles.css" %}{% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
-    <div class="page-heading"><h1>Sicherheit</h1></div>
+    <h1 class="visually-hidden">Sicherheit</h1>
     {% if saved %}<p class="notice" role="status">Die Einstellung wurde gespeichert.</p>{% endif %}
     {% if stale %}<p class="status-strip status-strip-warning" role="status">Die Einstellung wurde zwischenzeitlich geändert. Prüfe den aktuellen Stand und bestätige deine Auswahl erneut.</p>{% endif %}
     {% if retry_after %}<p class="status-strip status-strip-warning" role="status">Zu viele Versuche. Warte {{ retry_after }} Sekunden.</p>{% endif %}
@@ -26,6 +26,5 @@
             <p>Richte zuerst für dein eigenes Konto die Zwei-Faktor-Anmeldung ein, um diese Einstellung ändern zu können.</p>
             <div class="account-controls"><a class="button-link" href="{% url 'account_mfa_setup' %}">Eigenen zweiten Faktor einrichten</a></div>
         {% endif %}
-        <div class="account-controls"><a class="button-link" href="{% url 'workspace_settings' %}">Zurück zu den Einstellungen</a></div>
     </section>
 {% endblock %}

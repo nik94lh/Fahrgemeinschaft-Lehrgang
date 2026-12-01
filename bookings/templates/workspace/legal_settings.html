@@ -1,0 +1,9 @@
+{% extends "workspace/base.html" %}
+{% block main_layout %} class="workspace-main-wide"{% endblock %}
+{% block title %}Rechtstexte{% endblock %}
+{% block page_styles %}{% include "workspace/legal_settings.css" %}{% endblock %}
+{% block live_region %}{% endblock %}
+{% block content %}
+    <h1 class="visually-hidden">Rechtstexte</h1>
+    {% include "workspace/legal_settings_panel.html" %}
+{% endblock %}

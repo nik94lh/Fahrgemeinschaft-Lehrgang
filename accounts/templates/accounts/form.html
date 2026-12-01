@@ -22,13 +22,16 @@
                 {% endif %}
             </section>
             <section class="panel" aria-labelledby="account-access-title">
-                <h2 id="account-access-title">Tab-Rechte</h2>
+                <h2 id="account-access-title">Bereichsrechte</h2>
                 <div class="access-fields">
-                    {% for field in form.access_fields %}
-                        <div>
-                            <div class="access-field">{{ field.label_tag }}{{ field }}</div>
-                            {{ field.errors }}
-                        </div>
+                    {% for label, fields in form.access_groups %}
+                        <fieldset class="access-group">
+                            <legend>{{ label }}</legend>
+                            {% for field in fields %}
+                                <div class="access-field">{{ field.label_tag }}{{ field }}</div>
+                                {{ field.errors }}
+                            {% endfor %}
+                        </fieldset>
                     {% endfor %}
                 </div>
             </section>

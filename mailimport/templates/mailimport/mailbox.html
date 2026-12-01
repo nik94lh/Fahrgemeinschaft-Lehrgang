@@ -6,15 +6,21 @@
 {% block page_styles %}
 .mailbox-inputs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    align-items: start;
-    gap: 1rem;
-    max-width: 76rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .85rem;
+    font-size: .97rem;
 }
-.mailbox-config > div { margin-block-end: 1rem; }
+.mailbox-inputs > .panel { min-inline-size: 0; padding: 1rem; }
+.mailbox-inputs h2 { font-size: 1.24rem; margin-block-end: .4rem; }
+.mailbox-config { margin-block-start: .7rem; }
+.mailbox-config > div { margin-block-end: .6rem; }
+.mailbox-inputs .panel .mailbox-config input:is([type=text], [type=number], [type=password]) { padding-block: .43rem; }
+.mailbox-config > div > label { font-weight: 650; }
+.mailbox-config button { margin-block: 0; }
+.mailbox-enabled label { display: flex; align-items: baseline; gap: .45rem; }
 .mailbox-config fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .mailbox-config legend { padding: 0; font-weight: 650; }
-.mailbox-config .helptext { font-size: .9rem; color: var(--muted); }
+.mailbox-config .helptext { font-size: .83rem; color: var(--muted); }
 .panel .mailbox-config input[type="radio"][name="read_scope"] {
     display: inline;
     width: auto;
@@ -24,14 +30,17 @@
     display: none;
 }
 .mailbox-approval {
-    margin-block-start: 1.2rem;
-    padding-block-start: 1rem;
+    margin-block-start: .95rem;
+    padding-block-start: .8rem;
     border-block-start: 1px solid var(--rule);
 }
 .mailbox-approval summary { cursor: pointer; color: var(--accent); }
 .mailbox-approval .approval-destination { overflow-wrap: anywhere; }
 .mailbox-approval .password-hint { display: block; margin-block-start: .25rem; overflow-wrap: anywhere; }
 .mailbox-approval .secondary-button { margin-block-start: .65rem; }
+.mailbox-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-block-start: .85rem; align-items: start; }
+@media (max-width: 68rem) { .mailbox-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 41rem) { .mailbox-inputs, .mailbox-tools { grid-template-columns: minmax(0, 1fr); } }
 #id_functional_addresses {
     display: block;
     width: 100%;
@@ -47,13 +56,6 @@
 {% block content %}
 <h1 class="visually-hidden">Postfach</h1>
 {% if trust_error %}<p class="errorlist" role="alert">{{ trust_error }}</p>{% endif %}
-{% if workspace_admin %}{% url 'outbound_settings' as outbound_settings_url %}{% endif %}
-{% if workspace_view.mail_receipts or outbound_settings_url %}
-  <div class="page-heading page-heading--actions">
-    {% if workspace_view.mail_receipts %}<a class="button-link button-link--compact" href="{% url 'mail_receipts' %}">Zum Mail-Eingang</a>{% endif %}
-    {% if outbound_settings_url %}<a class="button-link button-link--compact" href="{{ outbound_settings_url }}">Versandkonto einrichten</a>{% endif %}
-  </div>
-{% endif %}
 <div class="mailbox-inputs">
 {% for input in inputs %}
 <section class="panel" aria-labelledby="mailbox-{{ input.slot.value }}-heading">
@@ -70,9 +72,9 @@
     {% if input.server_configured %}
       <p class="note">Lesender Abruf über die Serverkonfiguration aktiviert.</p>
     {% else %}
-      <p class="note">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}. {% if input.password_saved %}Ein Postfachpasswort ist hinterlegt.{% endif %}</p>
+      <p class="note">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}.</p>
     {% endif %}
-    {% if input.journal_only %}<p class="note">Dieser Importordner wird nur zur manuellen Prüfung gelesen.</p>{% endif %}
+    {% if input.journal_only and not workspace_admin %}<p class="note">Nur manuelle Prüfung.</p>{% endif %}
     {% if input.cursor.last_sync_at %}
       <p class="note">
         {% if input.cursor.last_sync_ok %}Letzter Abruf erfolgreich.{% else %}Letzter Abruf fehlgeschlagen.{% endif %}
@@ -82,7 +84,7 @@
       <p class="note">Für dieses Postfach liegt noch kein Abrufstatus vor.</p>
     {% endif %}
   {% else %}
-    <p class="note">Kein Importpostfach eingerichtet.</p>
+    <p class="note">Nicht eingerichtet</p>
   {% endif %}
   </div>
   {% if workspace_edit.mailbox and workspace_edit.bookings %}
@@ -92,11 +94,14 @@
     <input type="hidden" name="slot" value="{{ input.slot.value }}">
     {{ input.form.non_field_errors }}
     {% for field in input.form.visible_fields %}
-      <div{% if field.name == "mailbox" %} class="mailbox-folder-field"{% endif %}>{{ field.as_field_group }}</div>
+      {% if field.name == "enabled" %}
+        <div class="mailbox-enabled">{{ field.errors }}<label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label></div>
+      {% else %}
+        <div{% if field.name == "mailbox" %} class="mailbox-folder-field"{% endif %}>{{ field.as_field_group }}</div>
+      {% endif %}
     {% endfor %}
     <button type="submit">Postfach speichern</button>
   </form>
-  <p class="note">Aktiviere den Abruf nur für ein freigegebenes Postfach.</p>
   {% elif input.configured %}
     <dl class="details">
       <div><dt>IMAP-Server</dt><dd>{{ input.form.host.value }} · Port {{ input.form.port.value }}</dd></div>
@@ -114,9 +119,9 @@
       {% if input.approval_current %}
         <p class="note">Der Ordner ist freigegeben{% if input.approval_fallback %} über die Serverkonfiguration{% endif %}.{% if not input.approval_available %} Für diesen Eingang läuft derzeit kein Abruf.{% endif %}</p>
       {% elif input.approval_available %}
-        <p class="note">Neue Nachrichten landen zur manuellen Prüfung im Mail-Eingang.</p>
+        <p class="note">Nur manuelle Prüfung</p>
       {% else %}
-        <p class="note">Richte den Eingang ein und aktiviere den Abruf, um den Ordner freizugeben.</p>
+        <p class="note">Aus</p>
       {% endif %}
       {% if input.approval_available or input.approval_current %}
         <details>
@@ -143,8 +148,9 @@
 </section>
 {% endfor %}
 </div>
-<section class="panel" aria-labelledby="functional-addresses-heading" style="max-width: 38rem; margin-block-start: 1rem;">
-  <h2 id="functional-addresses-heading">Funktionsadressen der Lehrgangskommunikation</h2>
+<div class="mailbox-tools">
+<section class="panel" aria-labelledby="functional-addresses-heading">
+  <h2 id="functional-addresses-heading">Funktionsadressen</h2>
   {% if addresses_saved %}
     <p role="status">Funktionsadressen gespeichert.</p>
   {% endif %}
@@ -160,7 +166,7 @@
     <p>{{ addresses_form.functional_addresses.value|default:"Keine Funktionsadressen hinterlegt."|linebreaksbr }}</p>
   {% endif %}
 </section>
-<section data-live-region="contact-replay" class="panel participant-profile" aria-labelledby="contact-replay-heading" style="max-width: 38rem; margin-block-start: 1rem;">
+<section data-live-region="contact-replay" class="panel participant-profile" aria-labelledby="contact-replay-heading">
   <h2 id="contact-replay-heading">Einmaliger Adressabgleich</h2>
   {% if workspace_view.mail_receipts %}<p class="note">Ergebnisse pro Nachricht findest du im <a href="{% url 'mail_receipts' %}">Mail-Eingang</a> unter „Letzter Adressabgleich“.</p>{% endif %}
   {% if replay_error %}
@@ -199,4 +205,5 @@
     </form>
   {% endif %}
 </section>
+</div>
 {% endblock %}

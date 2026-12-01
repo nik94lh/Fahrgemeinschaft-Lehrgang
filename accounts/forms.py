@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import Permission
 
-from .access import SECTIONS, section_actions, section_permission
+from .access import NAVIGATION_GROUPS, NAVIGATION_LABELS, SECTIONS, section_actions, section_permission
 
 
 User = get_user_model()
@@ -12,6 +12,7 @@ ACCESS_CHOICES = (
     ("view", "Ansehen"),
     ("edit", "Bearbeiten"),
 )
+_OPTIONAL_ACCESS_FIELDS = frozenset({"statistics", "workspace_settings"})
 
 
 def _workspace_permissions():
@@ -33,7 +34,7 @@ class WorkspaceRightsMixin:
             direct_rights = set(self.instance.user_permissions.filter(
                 content_type__app_label="accounts",
             ).values_list("codename", flat=True))
-        for section, label in SECTIONS.items():
+        for section in SECTIONS:
             actions = section_actions(section)
             initial = next((
                 action for action in reversed(actions)
@@ -41,18 +42,21 @@ class WorkspaceRightsMixin:
             ), "none")
             choices = [(value, text) for value, text in ACCESS_CHOICES if value == "none" or value in actions]
             self.fields[f"access_{section}"] = forms.ChoiceField(
-                label=label, choices=choices, initial=initial, required=section != "statistics",
+                label=NAVIGATION_LABELS[section], choices=choices, initial=initial, required=section not in _OPTIONAL_ACCESS_FIELDS,
             )
 
-    def access_fields(self):
-        return (self[f"access_{section}"] for section in SECTIONS)
+    def access_groups(self):
+        return (
+            (label, [self[f"access_{section}"] for section in pages if section in SECTIONS])
+            for label, pages in NAVIGATION_GROUPS
+        )
 
     def save_rights(self, user):
         permissions = _workspace_permissions()
         selected = set()
         for section in SECTIONS:
             field_name = f"access_{section}"
-            # Account forms opened before the statistics tab existed omit its grant.
+            # Keep current grants when an earlier form omits a newly added field.
             choice = self.cleaned_data[field_name] or self.fields[field_name].initial
             if choice in ("view", "edit"):
                 selected.add(permissions[section_permission(section, "view")])

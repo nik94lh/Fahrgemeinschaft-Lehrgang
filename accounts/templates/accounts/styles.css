@@ -10,8 +10,11 @@
 .account-form-fields ul:not(.errorlist) { margin-block: .35rem .75rem; padding-inline-start: 1.35rem; color: var(--muted); font-size: .9rem; }
 .account-form-fields .helptext { display: block; margin-block-start: .25rem; color: var(--muted); font-size: .9rem; }
 .access-fields { display: grid; gap: .7rem; }
+.access-group { min-inline-size: 0; margin: 0; padding: .5rem .75rem .75rem; border: 1px solid var(--rule); border-radius: .45rem; }
+.access-group legend { padding-inline: .35rem; color: var(--navy); font-size: .9rem; font-weight: 750; }
 .access-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1fr); gap: .75rem; align-items: center; }
-.access-field label { font-weight: 600; }
+.access-field + .access-field { margin-block-start: .45rem; }
+.access-field label { font-weight: 600; overflow-wrap: anywhere; }
 .access-field select { min-width: 0; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .45rem; background: white; color: var(--ink); font: inherit; }
 .account-list-actions { display: flex; flex-wrap: wrap; gap: .35rem .5rem; }
 .account-identity { overflow-wrap: anywhere; }

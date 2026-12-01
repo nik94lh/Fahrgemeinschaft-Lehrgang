@@ -57,7 +57,8 @@ def inbox_with_new_mail(uid=1):
 
 @override_settings(
     HTTPS=True, BMS_PRODUCTION=True,
-    BMS_IMAP_TRUSTED_SOURCE_A="", BMS_IMAP_TRUSTED_SOURCE_B="", BMS_IMAP_TRUSTED_SOURCE_C="",
+    BMS_IMAP_TRUSTED_SOURCE_A="", BMS_IMAP_TRUSTED_SOURCE_B="",
+    BMS_IMAP_TRUSTED_SOURCE_C="", BMS_IMAP_TRUSTED_SOURCE_D="",
 )
 class MailboxImportPolicyTests(WorkspaceTestCase):
     def setUp(self):
@@ -95,18 +96,19 @@ class MailboxImportPolicyTests(WorkspaceTestCase):
         self.assertRedirects(valid, reverse("mailbox", fragment="import-approval-1"), fetch_redirect_response=False)
         self.assertTrue(load_configuration().automatic_import_allowed)
 
-    def test_grant_for_third_slot_leaves_other_scopes_unverified(self):
+    def test_grant_for_fourth_slot_leaves_other_scopes_unverified(self):
         slots = MailboxConfiguration.Slot
         second = store_mailbox(slots.SECOND, mailbox="INBOX")
-        third = store_mailbox(slots.THIRD, mailbox="OTHER")
-        self.assertFalse(load_configuration(third.pk).automatic_import_allowed)
+        third = store_mailbox(slots.THIRD, mailbox="ARCHIVE")
+        fourth = store_mailbox(slots.FOURTH, mailbox="OTHER")
+        self.assertFalse(load_configuration(fourth.pk).automatic_import_allowed)
 
-        response = self.client.post(self.url, trust_payload(third), secure=True)
+        response = self.client.post(self.url, trust_payload(fourth), secure=True)
 
-        self.assertRedirects(response, reverse("mailbox", fragment="import-approval-3"), fetch_redirect_response=False)
-        self.assertTrue(load_configuration(third.pk).automatic_import_allowed)
-        self.assertFalse(load_configuration(second.pk).automatic_import_allowed)
-        self.assertFalse(load_configuration().automatic_import_allowed)
+        self.assertRedirects(response, reverse("mailbox", fragment="import-approval-4"), fetch_redirect_response=False)
+        self.assertTrue(load_configuration(fourth.pk).automatic_import_allowed)
+        for slot in (second.pk, third.pk, slots.FIRST):
+            self.assertFalse(load_configuration(slot).automatic_import_allowed)
 
     def test_delegated_editor_has_no_import_approval_control_or_write_permission(self):
         editor = get_user_model().objects.create_user("fixture-mail-editor", password=PASSWORD)

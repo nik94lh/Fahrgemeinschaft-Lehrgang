@@ -149,9 +149,10 @@ class ImapSyncTests(TestCase):
     def test_source_ids_command_reports_only_scope_identifiers_without_opening_mail(self):
         output = StringIO()
         slots = MailboxConfiguration.Slot
-        additional_mailbox_setting(slots.SECOND)
-        additional_mailbox_setting(slots.THIRD)
-        configs = [self.config, load_configuration(slots.SECOND), load_configuration(slots.THIRD)]
+        configs = [self.config]
+        for slot in (slots.SECOND, slots.THIRD, slots.FOURTH):
+            additional_mailbox_setting(slot)
+            configs.append(load_configuration(slot))
         with (
             patch("mailimport.management.commands.sync_mailbox.load_configuration", side_effect=configs),
             patch("mailimport.imap_sync._open_mailbox") as open_mailbox,
@@ -231,13 +232,14 @@ class ImapSyncTests(TestCase):
         self.assertTrue(MailboxCursor.objects.get(pk=secondary_source).last_sync_ok)
         client.select.assert_called_once_with('"IMPORT"', readonly=True)
 
-    def test_same_mail_in_three_inboxes_creates_three_receipts_and_one_import(self):
+    def test_same_mail_in_four_inboxes_creates_four_receipts_and_one_import(self):
         env = {
             "BMS_IMAP_ENABLED": "1", "BMS_IMAP_HOST": "imap.first.example.invalid",
             "BMS_IMAP_USERNAME": "first@example.invalid", "BMS_IMAP_PASSWORD": "first-fixture-password",
         }
         additional_mailbox_setting()
         additional_mailbox_setting(MailboxConfiguration.Slot.THIRD)
+        additional_mailbox_setting(MailboxConfiguration.Slot.FOURTH)
         raw = booking_mail()
         clients = [mock_mailbox(uid_validity=11, uid_next=2) for _ in MailboxConfiguration.Slot]
         for client in clients:
@@ -255,6 +257,7 @@ class ImapSyncTests(TestCase):
         self.assertEqual(EmailEvent.objects.count(), 1)
         self.assertEqual(CourseSeat.objects.count(), 1)
         self.assertEqual(dict(MailReceipt.objects.values_list("mailbox_slot", "outcome")), {
-            1: MailReceipt.Outcome.APPLIED, 2: MailReceipt.Outcome.DUPLICATE, 3: MailReceipt.Outcome.DUPLICATE,
+            1: MailReceipt.Outcome.APPLIED,
+            2: MailReceipt.Outcome.DUPLICATE, 3: MailReceipt.Outcome.DUPLICATE, 4: MailReceipt.Outcome.DUPLICATE,
         })
-        self.assertEqual(MailReceipt.objects.values("source_id").distinct().count(), 3)
+        self.assertEqual(MailReceipt.objects.values("source_id").distinct().count(), 4)

@@ -13,7 +13,7 @@
                 <p class="warnings" role="alert">Das Konto wurde zwischenzeitlich geändert. Prüfe den aktuellen Stand und bestätige erneut.</p>
             {% endif %}
             {% if managed_user.is_superuser %}
-                <p>Danach gelten für dieses Konto die individuell vergebenen Tab-Rechte.</p>
+                <p>Danach gelten die vergebenen Bereichsrechte.</p>
             {% elif managed_user.is_active %}
                 <p>Administratoren haben alle BMS-Rechte und können Admin-Rechte vergeben und entziehen.</p>
             {% else %}

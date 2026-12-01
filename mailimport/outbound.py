@@ -34,6 +34,7 @@ _INPUT_SLOTS = {
     OutboundMailConfiguration.SenderSource.INPUT_ONE: MailboxConfiguration.Slot.FIRST,
     OutboundMailConfiguration.SenderSource.INPUT_TWO: MailboxConfiguration.Slot.SECOND,
     OutboundMailConfiguration.SenderSource.INPUT_THREE: MailboxConfiguration.Slot.THIRD,
+    OutboundMailConfiguration.SenderSource.INPUT_FOUR: MailboxConfiguration.Slot.FOURTH,
 }
 
 

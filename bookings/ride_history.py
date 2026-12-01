@@ -51,7 +51,7 @@ def ride_history(request):
     params = {"verlauf": mode}
     detail_params = params | ({"page": page_obj.number} if page_obj.number > 1 else {})
     return render(request, "workspace/ride_history.html", {
-        "section": "rides",
+        "section": "ride_history",
         "page_obj": page_obj,
         "selected_mode": mode,
         "modes": modes.items(),
