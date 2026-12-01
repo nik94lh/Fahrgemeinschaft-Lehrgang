@@ -15,8 +15,19 @@
     <section class="panel diagnostic-panel{% if receipt.outcome == 'review' or receipt.outcome == 'skipped' or receipt.outcome == 'unverified' %} diagnostic-warning{% endif %}" aria-labelledby="receipt-outcome">
         <h2 id="receipt-outcome">{{ receipt.get_outcome_display }}</h2>
         <p>{{ receipt.detail }}</p>
+        {% if receipt.manual_approval %}
+            <p><strong>Manuelle Freigabe</strong> · {{ receipt.manual_approval.get_status_display }}</p>
+            {% if receipt.manual_approval.error_message %}
+                <p class="form-error-summary" role="alert">{{ receipt.manual_approval.error_message }}</p>
+            {% endif %}
+        {% endif %}
         {% if receipt.outcome == 'unverified' %}
-            <p>Prüfe Buchung und Kontaktangaben über eine unabhängige Quelle. Übernimm bestätigte Änderungen anschließend manuell in der Buchung.</p>
+            {% if receipt.manual_approval.status != 'queued' %}
+                <p>Prüfe Herkunft, Buchung und Kontaktangaben über eine unabhängige Quelle.</p>
+                {% if can_approve_receipts %}
+                    <p><a class="button-link button-link--compact" href="{% url 'mail_receipts' %}?herkunft=ungeprueft&amp;postfach={{ receipt.mailbox_slot }}&amp;q={{ receipt.uid|stringformat:'d' }}">Zur Freigabe im Mail-Eingang</a></p>
+                {% endif %}
+            {% endif %}
             {% if workspace_view.bookings %}<p><a class="button-link button-link--compact" href="{% url 'bookings' %}">Zu den Buchungen</a></p>{% endif %}
         {% else %}
         <div class="receipt-detail-layout detail-note">

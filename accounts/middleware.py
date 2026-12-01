@@ -69,10 +69,11 @@ EDIT_ROUTES = {
     "brigade_create": "brigades",
     "brigade_edit": "brigades",
     "manual_import": "preview",
+    "mail_receipt_approve_batch": "mail_receipts",
     "mail_receipt_recheck": "mail_receipts",
 }
 EDIT_ON_POST = frozenset({"booking_participant", "ride_detail", "review_detail", "mailbox"})
-BOOKING_EDIT_ROUTES = frozenset({"manual_import", "review_detail", "mail_receipt_recheck"})
+BOOKING_EDIT_ROUTES = frozenset({"manual_import", "review_detail", "mail_receipt_approve_batch", "mail_receipt_recheck"})
 
 
 def _allows_workspace_route(request, route):

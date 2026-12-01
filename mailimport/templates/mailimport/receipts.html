@@ -1,6 +1,16 @@
 {% extends "workspace/base.html" %}
 {% block main_layout %} class="workspace-main-wide"{% endblock %}
+{% block live_region %}{% if not approval_mode %}{{ block.super }}{% endif %}{% endblock %}
 {% block title %}Mail-Eingang{% endblock %}
+{% block page_styles %}
+    .receipt-tabs { flex-wrap: wrap; }
+    .receipt-approval-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+    .receipt-approval-tools button, .receipt-approval-form button { width: auto; margin: 0; }
+    .receipt-approval-tools [hidden] { display: none; }
+    .receipt-approval-form { display: grid; justify-items: start; gap: .75rem; }
+    .receipt-approval-form label { display: flex; align-items: start; gap: .55rem; }
+    .receipt-approval-checkbox { inline-size: 1.15rem; block-size: 1.15rem; flex: none; }
+{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Mail-Eingang</h1>
     {% if workspace_view.mailbox %}
@@ -32,12 +42,17 @@
     {% endwith %}
     {% endfor %}
 
-    <nav class="section-tabs" aria-label="Ansicht Mail-Eingang">
+    <nav class="section-tabs receipt-tabs" aria-label="Ansicht Mail-Eingang">
         <a href="{% url 'mail_receipts' %}"{% if not archive and not unverified %} aria-current="page"{% endif %}>Neu im Postfach</a>
         <a href="{% url 'mail_receipts' %}?herkunft=ungeprueft"{% if unverified %} aria-current="page"{% endif %}>Herkunft ungeprüft</a>
         <a href="{% url 'mail_receipts' %}?ansicht=frueher"{% if archive %} aria-current="page"{% endif %}>Frühere Importe</a>
     </nav>
 
+    {% if approval_feedback.error %}
+        <p class="form-error-summary" role="alert">{{ approval_feedback.error }}</p>
+    {% elif approval_feedback.queued %}
+        <p class="notice" role="status">{% if approval_feedback.queued == 1 %}1 Mail zum Import vorgemerkt.{% else %}{{ approval_feedback.queued }} Mails zum Import vorgemerkt.{% endif %}</p>
+    {% endif %}
     <section class="panel receipt-list" aria-label="{% if archive %}Frühere Importe{% else %}Neu empfangene Mails{% endif %}">
         {% if archive %}
             <p class="note list-note">Ursprüngliche Maildaten wurden nicht erfasst.</p>
@@ -57,10 +72,16 @@
             </form>
         {% endif %}
         {% if page_obj.object_list %}
+            {% if approval_mode %}
+                <div class="list-note receipt-approval-tools">
+                    {% if selectable_receipt_ids %}<button type="button" class="secondary-button" form="receipt-approval-form" data-select-mail-approval hidden>Alle auf dieser Seite auswählen</button>{% endif %}
+                    <a class="button-link button-link--compact" href="{{ approval_refresh_url }}">Status neu laden</a>
+                </div>
+            {% endif %}
             <div class="table-scroll" tabindex="0" role="region" aria-label="Importierte Nachrichten">
                 <table role="table" class="mobile-table" aria-label="Importierte Nachrichten">
                     <thead role="rowgroup">
-                        <tr role="row"><th scope="col">Abruf</th><th scope="col">Erkannte Mail</th><th scope="col">Ergebnis</th><th scope="col">Details</th></tr>
+                        <tr role="row">{% if selectable_receipt_ids %}<th scope="col">Auswahl</th>{% endif %}<th scope="col">Abruf</th><th scope="col">Erkannte Mail</th><th scope="col">Ergebnis</th><th scope="col">Details</th></tr>
                     </thead>
                     <tbody role="rowgroup">
                         {% if archive %}
@@ -83,6 +104,15 @@
                         {% else %}
                             {% for receipt in page_obj %}
                                 <tr role="row">
+                                    {% if selectable_receipt_ids %}
+                                        <td role="cell" data-label="Auswahl">
+                                            {% if receipt.pk in selectable_receipt_ids %}
+                                                <input class="receipt-approval-checkbox" type="checkbox" name="receipt_ids" value="{{ receipt.pk|stringformat:'d' }}" form="receipt-approval-form" aria-label="{{ receipt.get_mailbox_slot_display }}, Mail {{ receipt.uid }} auswählen">
+                                            {% else %}
+                                                <span class="quiet">—</span>
+                                            {% endif %}
+                                        </td>
+                                    {% endif %}
                                     <td role="cell" data-label="Abruf"><span>{{ receipt.observed_at|date:"d.m.Y, H:i" }}<small>{{ receipt.get_mailbox_slot_display }} · IMAP-Nr. {{ receipt.uid }}</small></span></td>
                                     <td role="cell" data-label="Erkannte Mail">
                                         <span><strong>{{ receipt.fields.mail_type|default:"Nicht ausgewertet" }}</strong>
@@ -90,7 +120,13 @@
                                             <small>{{ receipt.fields.participant_name|default:"Teilnehmer offen" }} · {{ receipt.fields.course_name|default:"Lehrgang offen" }}</small>
                                         {% endif %}</span>
                                     </td>
-                                    <td role="cell" data-label="Ergebnis"><span class="status-label status-{{ receipt.outcome }}">{{ receipt.get_outcome_display }}</span></td>
+                                    <td role="cell" data-label="Ergebnis">
+                                        <span><span class="status-label status-{{ receipt.outcome }}">{{ receipt.get_outcome_display }}</span>
+                                        {% if receipt.manual_approval %}
+                                            <small>Manuelle Freigabe · {{ receipt.manual_approval.get_status_display }}</small>
+                                            {% if receipt.manual_approval.error_message %}<small>{{ receipt.manual_approval.error_message }}</small>{% endif %}
+                                        {% endif %}</span>
+                                    </td>
                                     <td role="cell" data-label="Details"><a href="{% url 'mail_receipt' receipt.pk %}" aria-label="Mail {{ receipt.uid }} ansehen">Mail ansehen</a></td>
                                 </tr>
                             {% endfor %}
@@ -98,6 +134,16 @@
                     </tbody>
                 </table>
             </div>
+            {% if selectable_receipt_ids %}
+                <form id="receipt-approval-form" class="list-note receipt-approval-form" method="post" action="{{ approve_url }}" aria-label="Ausgewählte Mails freigeben">
+                    {% csrf_token %}
+                    <label>
+                        <input class="receipt-approval-checkbox" type="checkbox" name="confirm_origin" value="1" required>
+                        <span>Ich habe die Herkunft der ausgewählten Mails unabhängig geprüft. BMS darf daraus Buchungen anlegen oder aktualisieren.</span>
+                    </label>
+                    <button type="submit">Ausgewählte Mails freigeben</button>
+                </form>
+            {% endif %}
             {% include "workspace/pagination.html" %}
         {% else %}
             <div class="receipt-list-empty">

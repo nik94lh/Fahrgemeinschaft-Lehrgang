@@ -15,7 +15,7 @@ Die ersten inhaltlichen Muster beruhen auf synthetischen Genehmigungs- und Best�
 ## Lesenden IMAP-Abruf einrichten
 
 1. Öffne **Postfach** auf dem zugriffsgeschützten BMS-Server per HTTPS. Die vorhandene Konfiguration steht in **Eingang A**. **Eingang B** ist optional. Beide Eingänge lassen sich einzeln oder gemeinsam betreiben.
-2. Gib den öffentlichen IMAP-Hostnamen, den TLS-Port, den Benutzernamen, den Ordner und das Postfachpasswort ein. Üblich sind Port `993` und Ordner `INBOX`. Verwende ein separates Postfach mit Kopien der Lehrgangskommunikation. Falls der Anbieter ein gesondertes App-Passwort verlangt, trage dieses ein.
+2. Gib den öffentlichen IMAP-Hostnamen, den TLS-Port, den Benutzernamen und das Postfachpasswort ein. Üblich ist Port `993`. Wähle **Gesamter Posteingang (INBOX)** oder **Bestimmter IMAP-Ordner** und gib bei Bedarf den IMAP-Pfad an. Verwende ein separates Postfach mit Kopien der Lehrgangskommunikation. Falls der Anbieter ein gesondertes App-Passwort verlangt, trage dieses ein.
 3. Aktiviere **Lesenden Postfachabruf aktivieren** erst nach ausdrücklicher Freigabe und speichere. Der Server übernimmt die Einstellung beim nächsten Abruf. Bei Standardeinstellungen wartet er nach einem Abruf zwei Minuten und liest bis zu 25 Nachrichten pro Lauf. Der letzte Abrufstatus erscheint unter **Postfach** und **Mail-Eingang**. Automatische Buchungs- und Kontaktänderungen brauchen im Produktivmodus zusätzlich die Freigabe des kontrollierten Importordners durch einen BMS-Administrator.
 
 Das Formular gibt gespeicherte Passwörter nicht aus. Ein leeres Passwortfeld behält den vorhandenen Wert nur bei unverändertem Server, Port, Konto und Ordner. Zum Pausieren deaktiviere den Abruf und speichere. Die gespeicherten Buchungen bleiben erhalten. Benutzernamen, Passwörter und Ordnernamen verwenden derzeit druckbare ASCII-Zeichen.
@@ -24,7 +24,7 @@ Administratoren können stattdessen `BMS_IMAP_ENABLED=1` und die Variablen `BMS_
 
 ## Automatische Übernahme im Produktivmodus freigeben
 
-Ohne Freigabe liest BMS neue Nachrichten und zeigt erkannte Buchungsangaben unter **Mail-Eingang → Herkunft ungeprüft**. Die Rohmail bleibt im Postfach. Der Eintrag enthält die IMAP-UID und Ordnergeneration zum Auffinden des Originals. Prüfe Buchungs- und Kontaktangaben anhand einer unabhängigen, bestätigten Quelle. Bedienstete mit Buchungsrechten können verifizierte Änderungen anschließend manuell in **Buchungen** erfassen.
+Ohne Ordnerfreigabe liest BMS neue Nachrichten und zeigt erkannte Buchungsangaben unter **Mail-Eingang → Herkunft ungeprüft**. Die Rohmail bleibt im Postfach. Der Eintrag enthält die IMAP-UID und Ordnergeneration zum Auffinden des Originals.
 
 1. Richte beim Postfachanbieter einen eigenen Ordner ein, in den ausschließlich authentifiziert zugestellte Nachrichten der erwarteten Absender gelangen. Die Zustellregel muss den erwarteten Absender und seine Authentifizierung prüfen. Bei Weiterleitungen muss die Quelle die Herkunft des Originals vor dem Weiterleiten prüfen. Prüfe auch, wer Nachrichten in den Ordner verschieben oder kopieren kann. Verwende einen neuen Ordner oder prüfe, dass alle bereits darin liegenden Nachrichten derselben Regel unterlagen. Absender- und Authentifizierungsangaben innerhalb einer eingegangenen Mail sind für BMS keine Herkunftsnachweise.
 2. Wähle als BMS-Administrator unter **Postfach → IMAP-Eingang A oder B → Automatische Übernahme** den richtigen Eingang und öffne **Importordner freigeben**. Prüfe Konto, Host, TLS-Port und Ordner. Bestätige die kontrollierte Zustellung und gib dein aktuelles BMS-Passwort ein.
@@ -32,11 +32,19 @@ Ohne Freigabe liest BMS neue Nachrichten und zeigt erkannte Buchungsangaben unte
 
 Die Freigabe ist an Eingang, Server, Port, Konto und Ordner gebunden. Nach einem Wechsel braucht der Eingang eine erneute Freigabe. Beim Pausieren stoppt die Verarbeitung. Für denselben Ordner bleibt die Freigabe gespeichert, bis ein Administrator sie widerruft oder der Ordner gewechselt wird.
 
-Bestehende Vorgaben aus `BMS_IMAP_TRUSTED_SOURCE_A` und `BMS_IMAP_TRUSTED_SOURCE_B` greifen, solange für den Eingang keine abweichende Entscheidung in BMS gespeichert ist. Du kannst auch eine solche Freigabe im Portal widerrufen. Änderungen im Portal greifen ohne Neustart. Bereits gespeicherte Buchungen, Protokolle und Abrufpositionen bleiben erhalten. Bearbeite zurückgestellte Eingänge nach unabhängiger Prüfung manuell. Eine nachweislich verifizierte Neuzustellung in den freigegebenen Ordner wird als neuer Eingang bewertet.
+Bestehende Vorgaben aus `BMS_IMAP_TRUSTED_SOURCE_A` und `BMS_IMAP_TRUSTED_SOURCE_B` greifen, solange für den Eingang keine abweichende Entscheidung in BMS gespeichert ist. Du kannst auch eine solche Freigabe im Portal widerrufen. Änderungen im Portal greifen ohne Neustart. Die Ordnerfreigabe gilt ab dem nächsten Abruf für neue Eingänge. Bereits erfasste Mails kannst du nach Prüfung gesammelt vormerken.
 
 Wenn du auf eine Version vor der Freigabe im Portal zurückgehst, pausiere vor dem Wechsel den Abruf oder entferne widerrufene Freigaben aus der Serverkonfiguration. Ältere Versionen entscheiden anhand der Serverkonfiguration.
 
 Bei einem Rückwechsel auf 0.29.0 wertet der Abrufdienst wieder die Serverfreigaben aus. Entferne vor dem Rückwechsel eine dort noch eingetragene, im Portal widerrufene Freigabe oder pausiere den Eingang.
+
+## Geprüfte Eingänge gesammelt übernehmen
+
+1. Öffne **Mail-Eingang → Herkunft ungeprüft**. Prüfe im Originalpostfach die Herkunft und die Angaben der Mails, die du übernehmen möchtest.
+2. Markiere die geprüften Eingänge auf der angezeigten Seite. Bestätige die Herkunftsprüfung und merke bis zu 25 Mails gesammelt zur Übernahme vor. Dafür brauchst du Bearbeitungsrechte für **Mail-Eingang** und **Buchungen**.
+3. Der Abrufdienst liest die zugehörigen Originale aus dem ursprünglichen IMAP-Ordner. Eindeutige Mails können Buchungen anlegen oder aktualisieren. Mehrdeutige Zuordnungen gehen in die **Klärung**. Wenn ein Original fehlt oder der Ordner nicht erreichbar ist, zeigt der Mail-Eingang den Grund an.
+
+Die Vormerkung gilt für die ausgewählten Eingänge. Die dauerhafte Freigabe für neue Mails verwaltest du getrennt unter **Postfach → Automatische Übernahme**. Richte den ursprünglichen Ordner bei Bedarf als zweiten Eingang ein, wenn er nach einem Wechsel gerade nicht mehr abgerufen wird.
 
 ## Ablauf und Grenzen des Imports
 

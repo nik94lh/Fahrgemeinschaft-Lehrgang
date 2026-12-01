@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.31.0
+
+- Für jeden IMAP-Eingang lässt sich der gesamte Posteingang oder ein bestimmter Ordner auswählen. Die Oberfläche zeigt den Abrufumfang und die Freigabe zur automatischen Übernahme getrennt an.
+- Im Mail-Eingang lassen sich ausgewählte Nachrichten mit dem Status **Herkunft ungeprüft** nach der Herkunftsprüfung gesammelt zur Übernahme vormerken. BMS liest die Originale schreibgeschützt nach und verwendet die reguläre Buchungszuordnung.
+
 ## 0.30.0
 
 - Administratoren können die automatische Übernahme für jeden bestätigten IMAP-Importordner unter **Postfach** freigeben und widerrufen. Die Freigabe gilt für die exakt eingerichtete Quelle.
