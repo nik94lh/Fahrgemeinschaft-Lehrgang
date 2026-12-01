@@ -1,4 +1,5 @@
 import imaplib
+import ssl
 from contextlib import nullcontext
 from email.message import EmailMessage
 from io import StringIO
@@ -186,6 +187,45 @@ class ImapSyncTests(TestCase):
             call_command("sync_mailbox")
         self.assertNotIn("sensitive", str(caught.exception))
         self.assertNotIn("test-password", str(caught.exception))
+
+    def test_connection_failures_are_reported_without_server_error_details(self):
+        cases = (
+            (OSError("interne Serverantwort"), "Die Netzwerkverbindung zum IMAP-Server ist fehlgeschlagen."),
+            (ssl.SSLError("interne Serverantwort"), "Die TLS-Verbindung zum IMAP-Server ist fehlgeschlagen."),
+        )
+        for error, expected in cases:
+            with self.subTest(error=type(error)), patch("mailimport.imap_sync._open_mailbox", side_effect=error):
+                with self.assertRaises(ImapSyncError) as caught:
+                    sync_mailbox(self.config)
+                self.assertEqual(str(caught.exception), expected)
+                self.assertEqual(MailboxCursor.objects.get(pk=self.config.source_id).last_sync_error, expected)
+
+    def test_login_and_folder_failures_show_which_step_failed(self):
+        login = mock_mailbox()
+        login.login.side_effect = imaplib.IMAP4.error("interne Serverantwort")
+        folder = mock_mailbox()
+        folder.select.return_value = "NO", [b"interne Serverantwort"]
+        connection = mock_mailbox()
+        connection.login.side_effect = imaplib.IMAP4.abort("interne Serverantwort")
+        cases = (
+            (login, "Der IMAP-Server hat die Anmeldung abgelehnt."),
+            (folder, "Der IMAP-Ordner konnte nicht geöffnet werden."),
+            (connection, "Die Verbindung zum IMAP-Server wurde beim Abruf unterbrochen."),
+        )
+        for client, expected in cases:
+            with self.subTest(expected=expected):
+                with self.assertRaises(ImapSyncError) as caught:
+                    self.run_sync(client)
+                self.assertEqual(str(caught.exception), expected)
+                cursor = MailboxCursor.objects.get(pk=self.config.source_id)
+                self.assertFalse(cursor.last_sync_ok)
+                self.assertEqual(cursor.last_sync_error, expected)
+                self.assertEqual(cursor.last_uid, 0)
+
+        self.run_sync(mock_mailbox(uid_next=1))
+        cursor.refresh_from_db()
+        self.assertTrue(cursor.last_sync_ok)
+        self.assertEqual(cursor.last_sync_error, "")
 
     def test_watch_reloads_configuration_and_retries_after_error(self):
         output = StringIO()

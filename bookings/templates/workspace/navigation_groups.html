@@ -1,8 +1,13 @@
 {% for group in workspace_navigation_groups %}
-    <div class="workspace-nav-group" role="group" aria-label="{{ group.label }}">
-        <span class="workspace-nav-group-label" aria-hidden="true">{{ group.label }}</span>
-        <div class="workspace-nav-links">
+    <details class="workspace-nav-group" name="workspace-menu">
+        <summary class="workspace-menu-trigger">
+            {{ group.label }}
+            {% for link in group.links %}
+                {% if link.section == section %}<span class="visually-hidden">· aktuelle Seite {{ link.label }}</span>{% endif %}
+            {% endfor %}
+        </summary>
+        <div class="workspace-menu-panel">
             {% include "workspace/navigation_links.html" with links=group.links %}
         </div>
-    </div>
+    </details>
 {% endfor %}

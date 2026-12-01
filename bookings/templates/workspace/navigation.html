@@ -1,28 +1,16 @@
-{% if workspace_navigation_groups %}
+{% if workspace_primary_links or workspace_navigation_groups %}
 <nav class="workspace-navigation" aria-label="Hauptnavigation">
     <div class="workspace-nav-inner">
-        <div class="workspace-nav-desktop">
-            {% include "workspace/navigation_groups.html" %}
-        </div>
-        <div class="workspace-nav-mobile">
-            <details class="workspace-nav-disclosure" name="workspace-menu">
-                <summary class="workspace-nav-mobile-row">
-                    {% if section == 'account' %}
-                        <strong class="workspace-nav-current">Mein Konto</strong>
-                    {% else %}
-                        {% for group in workspace_navigation_groups %}
-                            {% for link in group.links %}
-                                {% if link.section == section %}<strong class="workspace-nav-current">{{ link.label }}</strong>{% endif %}
-                            {% endfor %}
-                        {% endfor %}
-                    {% endif %}
-                    <span class="workspace-nav-trigger">Navigation</span>
-                </summary>
-                <div class="workspace-mobile-panel">
-                    {% include "workspace/navigation_groups.html" %}
-                </div>
-            </details>
-        </div>
+        {% if workspace_primary_links %}
+            <div class="workspace-nav-primary">
+                {% include "workspace/navigation_links.html" with links=workspace_primary_links %}
+            </div>
+        {% endif %}
+        {% if workspace_navigation_groups %}
+            <div class="workspace-nav-categories">
+                {% include "workspace/navigation_groups.html" %}
+            </div>
+        {% endif %}
     </div>
 </nav>
 {% endif %}

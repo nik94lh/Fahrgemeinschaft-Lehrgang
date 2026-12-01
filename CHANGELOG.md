@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.33.1
+
+- Übersicht, Buchungen, Kalender, Fahrgemeinschaften, Klärung, Mail-Eingang und Statistik sind direkt erreichbar. Die übrigen Seiten stehen in den Dropdowns **Stammdaten**, **Fahrten**, **E-Mail** und **Verwaltung**.
+- Postfach und Mail-Eingang zeigen bei Abruffehlern eine Meldung zum fehlgeschlagenen Schritt, etwa zur Verbindung, Anmeldung oder zum Öffnen des IMAP-Ordners.
+
 ## 0.33.0
 
 - Das Hauptmenü bündelt die direkt erreichbaren Seiten unter **Lehrgänge**, **Fahrten**, **E-Mail** und **Verwaltung**. Verlauf, Versandkonto, Sicherheit und Rechtstexte sind eigene Ziele.

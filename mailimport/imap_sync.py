@@ -167,18 +167,34 @@ def _quoted(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _require_ok(response):
+def _require_ok(response, message="Der IMAP-Server hat einen Lesevorgang abgelehnt."):
     status, payload = response
     if status != "OK":
-        raise ImapSyncError("Der IMAP-Server hat einen Lesevorgang abgelehnt.")
+        raise ImapSyncError(message)
     return payload
+
+
+def _require_mailbox_access(command, *args, failure_message, **kwargs):
+    try:
+        response = command(*args, **kwargs)
+    except imaplib.IMAP4.abort:
+        raise
+    except imaplib.IMAP4.error:
+        raise ImapSyncError(failure_message) from None
+    _require_ok(response, failure_message)
 
 
 @contextmanager
 def _connect_readonly(config: ImapConfig):
     with _open_mailbox(config) as client:
-        _require_ok(client.login(_quoted(config.username), config.password))
-        _require_ok(client.select(_quoted(config.mailbox), readonly=True))
+        _require_mailbox_access(
+            client.login, _quoted(config.username), config.password,
+            failure_message="Der IMAP-Server hat die Anmeldung abgelehnt.",
+        )
+        _require_mailbox_access(
+            client.select, _quoted(config.mailbox), readonly=True,
+            failure_message="Der IMAP-Ordner konnte nicht geöffnet werden.",
+        )
         yield client
 
 
@@ -316,15 +332,33 @@ def _sync_selected(client, config: ImapConfig, limit: int) -> SyncSummary:
     cursor.last_uid = uids[limit - 1] if len(uids) > limit else last_uid
     cursor.last_sync_at = timezone.now()
     cursor.last_sync_ok = True
+    cursor.last_sync_error = ""
     cursor.last_processed = processed
     cursor.last_skipped = skipped
     cursor.last_unverified = unverified
     cursor.last_has_more = cursor.last_uid < newest_uid
     cursor.save(update_fields=(
-        "uid_validity", "last_uid", "last_sync_at", "last_sync_ok", "last_processed", "last_skipped", "last_unverified",
+        "uid_validity", "last_uid", "last_sync_at", "last_sync_ok", "last_sync_error",
+        "last_processed", "last_skipped", "last_unverified",
         "last_has_more",
     ))
     return SyncSummary(processed, skipped, cursor.last_has_more, unverified)
+
+
+def _sync_failure_message(error):
+    if isinstance(error, ImapSyncError):
+        return str(error)
+    if isinstance(error, ssl.SSLError):
+        return "Die TLS-Verbindung zum IMAP-Server ist fehlgeschlagen."
+    if isinstance(error, OSError):
+        return "Die Netzwerkverbindung zum IMAP-Server ist fehlgeschlagen."
+    if isinstance(error, imaplib.IMAP4.abort):
+        return "Die Verbindung zum IMAP-Server wurde beim Abruf unterbrochen."
+    if isinstance(error, imaplib.IMAP4.error):
+        return "Der IMAP-Server hat den Abruf abgelehnt oder unerwartet geantwortet."
+    if isinstance(error, DatabaseError):
+        return "Der Abruf konnte in BMS nicht gespeichert werden."
+    return "Bei der Verarbeitung des IMAP-Abrufs ist ein interner Fehler aufgetreten."
 
 
 def sync_mailbox(config: ImapConfig, *, limit: int = DEFAULT_BATCH_SIZE) -> SyncSummary:
@@ -334,13 +368,14 @@ def sync_mailbox(config: ImapConfig, *, limit: int = DEFAULT_BATCH_SIZE) -> Sync
         with _connect_readonly(config) as client:
             return _sync_selected(client, config, limit)
     except Exception as error:
+        message = _sync_failure_message(error)
         try:
             MailboxCursor.objects.update_or_create(
                 source_id=config.source_id,
-                defaults={"last_sync_at": timezone.now(), "last_sync_ok": False},
+                defaults={"last_sync_at": timezone.now(), "last_sync_ok": False, "last_sync_error": message},
             )
         except DatabaseError:
             pass
         if isinstance(error, (OSError, imaplib.IMAP4.error, DatabaseError)):
-            raise ImapSyncError("Der IMAP-Abruf ist fehlgeschlagen.") from None
+            raise ImapSyncError(message) from None
         raise

@@ -34,6 +34,7 @@ class MailboxCursor(models.Model):
     last_uid = models.PositiveBigIntegerField(default=0)
     last_sync_at = models.DateTimeField(null=True, blank=True)
     last_sync_ok = models.BooleanField(null=True, blank=True)
+    last_sync_error = models.CharField(max_length=255, blank=True, default="", db_default="")
     last_processed = models.PositiveSmallIntegerField(null=True, blank=True)
     last_skipped = models.PositiveSmallIntegerField(null=True, blank=True)
     last_unverified = models.PositiveSmallIntegerField(null=True, blank=True)

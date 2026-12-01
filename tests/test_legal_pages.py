@@ -78,7 +78,7 @@ class LegalEditorTests(WorkspaceTestCase):
 
     def test_only_administrator_gets_the_form_and_can_access_the_editor(self):
         settings_page = self.client.get("/einstellungen/", **WORKSPACE_REQUEST)
-        self.assertContains(settings_page, f'href="{SAVE_URL}"', count=2)
+        self.assertContains(settings_page, f'href="{SAVE_URL}"', count=1)
         self.assertNotContains(settings_page, f'action="{SETTINGS_URL}"')
         editor = self.client.get(SAVE_URL, **WORKSPACE_REQUEST)
         self.assertContains(editor, f'action="{SETTINGS_URL}"')
