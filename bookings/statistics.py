@@ -97,7 +97,7 @@ def _year_trend(sessions, year):
 
 def _ride_counts(start, stop, school, now):
     if school == School.ONLINE:
-        return {"total": 0, "active": 0, "closed": 0}
+        return {"total": 0, "active": 0, "closed": 0, "confirmed": 0}
     cases = RideCase.objects.filter(
         ride_scope(),
         direction=RideCase.ROUND_TRIP, removed_at__isnull=True, travel_date__gte=start, travel_date__lt=stop,
@@ -109,6 +109,7 @@ def _ride_counts(start, stop, school, now):
         total=Count("pk"),
         active=Count("pk", filter=Q(currently_matches=True, earliest__gt=now) & ~closed),
         closed=Count("pk", filter=closed),
+        confirmed=Count("pk", filter=Q(ride_confirmed_at__isnull=False)),
     )
 
 

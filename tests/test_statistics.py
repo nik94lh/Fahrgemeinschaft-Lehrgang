@@ -94,7 +94,7 @@ class StatisticsTests(WorkspaceTestCase):
         self.assertEqual(response.context["metrics"]["sessions"], 2)
         self.assertEqual(response.context["metrics"]["online_sessions"], 2)
         self.assertEqual({row["school"] for row in response.context["school_rows"]}, {School.ONLINE, School.WUERZBURG})
-        self.assertEqual(response.context["ride_counts"], {"total": 0, "active": 0, "closed": 0})
+        self.assertEqual(response.context["ride_counts"], {"total": 0, "active": 0, "closed": 0, "confirmed": 0})
 
     def test_invalid_filters_fall_back_to_the_current_berlin_year_and_zero_totals(self):
         with patch("bookings.statistics.timezone", wraps=timezone) as clock:
@@ -177,7 +177,8 @@ class StatisticsTests(WorkspaceTestCase):
             "label": EmailEvent.ReviewReason.REFERENCE_MISMATCH.label, "count": 1,
         }])
 
-    def test_ride_statistics_count_active_and_closed_roundtrips_without_simulation(self):
+    @override_settings(BMS_PRODUCTION=True)
+    def test_ride_statistics_distinguish_confirmed_rides_from_closed_proposals(self):
         fixtures = (
             (15, RideCase.Status.OPEN, True, RideCase.ROUND_TRIP),
             (16, RideCase.Status.CLOSED, False, RideCase.ROUND_TRIP),
@@ -192,6 +193,19 @@ class StatisticsTests(WorkspaceTestCase):
                 match_key=f"synthetic-{day}", school=School.WUERZBURG, direction=direction, status=status,
                 currently_matches=matches, travel_date=outward.date(), earliest=outward, latest=outward,
                 return_date=returning.date() if returning else None, return_earliest=returning, return_latest=returning,
+                ride_confirmed_at=returning + timedelta(hours=2) if day == 1 else None,
+            )
+        for key, fields in (
+            ("removed", {"removed_at": datetime(2031, 5, 5, tzinfo=UTC)}),
+            ("test", {"is_test": True}),
+        ):
+            outward = datetime(2031, 5, 3, 10, tzinfo=UTC)
+            returning = outward + timedelta(days=1)
+            RideCase.objects.create(
+                match_key=key, school=School.WUERZBURG, direction=RideCase.ROUND_TRIP,
+                travel_date=outward.date(), earliest=outward, latest=outward,
+                return_date=returning.date(), return_earliest=returning, return_latest=returning,
+                ride_confirmed_at=returning + timedelta(hours=2), **fields,
             )
         RideSimulationInvitation.objects.create(
             owner=self.workspace_admin, respondent=1, token_digest="s" * 64, answered_at=timezone.now(),
@@ -203,4 +217,23 @@ class StatisticsTests(WorkspaceTestCase):
             response = self.client.get(self.url, {"year": "2031", "month": "5", "school": School.WUERZBURG})
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["ride_counts"], {"total": 4, "active": 1, "closed": 1})
+        self.assertEqual(response.context["ride_counts"], {"total": 4, "active": 1, "closed": 1, "confirmed": 1})
+        self.assertContains(response, "<dt>Zustande gekommen</dt><dd>1</dd>", html=True)
+        self.assertContains(response, "Abgeschlossene Vorschläge")
+
+    def test_ride_statistics_assign_confirmations_to_the_outbound_period(self):
+        outward = datetime(2031, 4, 30, 10, tzinfo=UTC)
+        returning = datetime(2031, 5, 2, 15, tzinfo=UTC)
+        RideCase.objects.create(
+            match_key="month-boundary", school=School.WUERZBURG, direction=RideCase.ROUND_TRIP,
+            travel_date=outward.date(), earliest=outward, latest=outward,
+            return_date=returning.date(), return_earliest=returning, return_latest=returning,
+            ride_confirmed_at=returning + timedelta(days=1),
+        )
+        with patch("bookings.statistics.timezone", wraps=timezone) as clock:
+            clock.now.return_value = datetime(2031, 5, 10, tzinfo=UTC)
+            april = self.client.get(self.url, {"year": "2031", "month": "4", "school": School.WUERZBURG})
+            may = self.client.get(self.url, {"year": "2031", "month": "5", "school": School.WUERZBURG})
+
+        self.assertEqual(april.context["ride_counts"]["confirmed"], 1)
+        self.assertEqual(may.context["ride_counts"]["confirmed"], 0)

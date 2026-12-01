@@ -4,130 +4,181 @@
 {% block page_styles %}{% include "workspace/statistics.css" %}{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Statistik</h1>
-    <form class="panel filters statistics-filters" method="get" aria-label="Statistik filtern">
-        <div>
-            <label for="statistics-year">Jahr</label>
-            <input id="statistics-year" type="number" name="year" min="{{ min_year }}" max="{{ max_year }}" value="{{ year|stringformat:'d' }}" required>
-        </div>
-        <div>
-            <label for="statistics-month">Monat</label>
-            <select id="statistics-month" name="month">
-                <option value="">Ganzes Jahr</option>
-                {% for choice in month_choices %}<option value="{{ choice|date:'n' }}"{% if choice.month == month %} selected{% endif %}>{{ choice|date:"F" }}</option>{% endfor %}
-            </select>
-        </div>
-        <div class="statistics-school-filter">
-            <label for="statistics-school">Schulungsort</label>
-            <select id="statistics-school" name="school">
-                <option value="">Alle Schulungsorte</option>
-                {% for key, name in school_choices %}<option value="{{ key }}"{% if key == school %} selected{% endif %}>{{ name }}</option>{% endfor %}
-            </select>
-        </div>
-        <button type="submit">Auswerten</button>
-    </form>
+    <div class="statistics-toolbar">
+        <p class="statistics-period">
+            <span>Zeitraum</span>
+            <strong><time datetime="{{ period_start|date:'Y-m-d' }}">{{ period_start|date:"d.m.Y" }}</time> – <time datetime="{{ period_end|date:'Y-m-d' }}">{{ period_end|date:"d.m.Y" }}</time></strong>
+        </p>
+        <form class="filters statistics-filters" method="get" aria-label="Statistik filtern">
+            <div>
+                <label for="statistics-year">Jahr</label>
+                <input id="statistics-year" type="number" name="year" min="{{ min_year }}" max="{{ max_year }}" value="{{ year|stringformat:'d' }}" required>
+            </div>
+            <div>
+                <label for="statistics-month">Monat</label>
+                <select id="statistics-month" name="month">
+                    <option value="">Ganzes Jahr</option>
+                    {% for choice in month_choices %}<option value="{{ choice|date:'n' }}"{% if choice.month == month %} selected{% endif %}>{{ choice|date:"F" }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="statistics-school-filter">
+                <label for="statistics-school">Schulungsort</label>
+                <select id="statistics-school" name="school">
+                    <option value="">Alle Schulungsorte</option>
+                    {% for key, name in school_choices %}<option value="{{ key }}"{% if key == school %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit">Auswerten</button>
+        </form>
+    </div>
 
-    <section class="statistics-section" aria-labelledby="statistics-period">
-        <h2 id="statistics-period">{{ period_start|date:"d.m.Y" }} – {{ period_end|date:"d.m.Y" }}</h2>
-        <p class="quiet statistics-note">Lehrgänge und Buchungen nach Lehrgangsbeginn im gewählten Zeitraum.</p>
-        <dl class="statistics-metrics">
-            <div><dt>Buchungen</dt><dd>{{ metrics.bookings }}</dd></div>
-            <div><dt>Lehrgangs<wbr>termine</dt><dd>{{ metrics.sessions }}</dd></div>
-            <div><dt>Teilnehmende</dt><dd>{{ metrics.people }}</dd></div>
-            <div><dt>Mit E-Mail-Adresse</dt><dd>{{ metrics.people_with_email }}</dd></div>
-            <div><dt>Heimat<wbr>feuerwehren</dt><dd>{{ metrics.brigades }}</dd></div>
-            <div><dt>Lehrgangsarten</dt><dd>{{ metrics.courses }}</dd></div>
-            <div><dt>Online-Termine</dt><dd>{{ metrics.online_sessions }}</dd></div>
-        </dl>
-    </section>
-
-    <section class="panel statistics-section" aria-labelledby="statistics-trend">
-        <h2 id="statistics-trend">Monatsverlauf {{ year|stringformat:'d' }}</h2>
-        <p class="quiet statistics-note">Balken zeigen die Buchungen. Wähle einen Monat für die Detailzahlen.</p>
-        <table class="statistics-table statistics-trend-table">
-            <thead><tr><th scope="col">Monat</th><th scope="col" class="statistics-number">Termine</th><th scope="col" colspan="2">Buchungen</th></tr></thead>
-            <tbody>
-                {% for item in trend %}
-                    <tr>
-                        <th scope="row"><a href="?year={{ year|stringformat:'d' }}&amp;month={{ item.month|date:'n' }}{% if school %}&amp;school={{ school|urlencode }}{% endif %}"{% if item.month.month == month %} aria-current="date"{% endif %}>{{ item.month|date:"M" }}</a></th>
-                        <td class="statistics-number">{{ item.sessions }}</td>
-                        <td class="statistics-trend-bar"><div class="statistics-bar" aria-hidden="true"><span style="--bar-width: {% widthratio item.bookings trend_max 100 %}%;"></span></div></td>
-                        <td class="statistics-number">{{ item.bookings }}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </section>
-
-    <div class="statistics-columns statistics-section">
-        <section class="panel" aria-labelledby="statistics-status">
-            <h2 id="statistics-status">Buchungsstatus</h2>
-            <dl class="statistics-tally">
-                {% for row in status_counts %}
-                    <div><dt><span class="status-label status-{{ row.status }}">{{ row.label }}</span></dt><dd>{{ row.count }}</dd></div>
-                {% endfor %}
+    <div class="statistics-overview">
+        <section class="panel statistics-summary" aria-labelledby="statistics-courses">
+            <h2 id="statistics-courses">Lehrgänge</h2>
+            <p class="statistics-note">Nach Lehrgangsbeginn</p>
+            <dl class="statistics-metrics">
+                <div class="statistics-key-metric"><dt>Termine</dt><dd>{{ metrics.sessions }}</dd></div>
+                <div><dt>Buchungen</dt><dd>{{ metrics.bookings }}</dd></div>
+                <div><dt>Teilnehmende</dt><dd>{{ metrics.people }}</dd></div>
             </dl>
         </section>
-        <section class="panel" aria-labelledby="statistics-school-breakdown">
-            <h2 id="statistics-school-breakdown">Nach Schule</h2>
-            <table class="statistics-table statistics-breakdown">
-                <thead><tr><th scope="col">Schulungsort</th><th scope="col" class="statistics-number">Termine</th><th scope="col" class="statistics-number">Buchungen</th></tr></thead>
-                <tbody>
-                    {% for row in school_rows %}
-                        <tr><th scope="row">{{ row.label }}</th><td class="statistics-number">{{ row.sessions }}</td><td class="statistics-number">{{ row.bookings }}</td></tr>
-                    {% empty %}
-                        <tr><td colspan="3" class="quiet">Keine Termine im gewählten Zeitraum.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+
+        <section class="panel statistics-summary statistics-summary-rides" aria-labelledby="statistics-rides">
+            <h2 id="statistics-rides">Fahrgemeinschaften</h2>
+            <p class="statistics-note">
+                {% if school == 'online' %}Fahrten zählen bei Präsenzterminen{% else %}Nach Datum der Hinfahrt{% endif %}
+            </p>
+            <dl class="statistics-metrics">
+                <div class="statistics-key-metric"><dt>Zustande gekommen</dt><dd>{{ ride_counts.confirmed }}</dd></div>
+                <div><dt>Vorschläge</dt><dd>{{ ride_counts.total }}</dd></div>
+                <div><dt>Aktuell passend</dt><dd>{{ ride_counts.active }}</dd></div>
+            </dl>
+            {% if school != 'online' %}<p class="statistics-note statistics-ride-note">„Zustande gekommen“ zählt bestätigte Fahrten.</p>{% endif %}
         </section>
     </div>
 
-    <section class="panel statistics-section" aria-labelledby="statistics-course-breakdown">
-        <h2 id="statistics-course-breakdown">Nach Lehrgang</h2>
-        <table class="statistics-table statistics-breakdown">
-            <thead><tr><th scope="col">Lehrgang</th><th scope="col" class="statistics-number">Termine</th><th scope="col" class="statistics-number">Buchungen</th></tr></thead>
-            <tbody>
-                {% for row in course_rows %}
-                    <tr><th scope="row">{{ row.label }}</th><td class="statistics-number">{{ row.sessions }}</td><td class="statistics-number">{{ row.bookings }}</td></tr>
-                {% empty %}
-                    <tr><td colspan="3" class="quiet">Keine Termine im gewählten Zeitraum.</td></tr>
+    <div class="statistics-comparison">
+        <section class="panel" aria-labelledby="statistics-trend">
+            <h2 id="statistics-trend">Monatsverlauf {{ year|stringformat:'d' }}</h2>
+            <p class="statistics-note">Buchungen nach Lehrgangsbeginn. Wähle einen Monat für die Auswertung.</p>
+            <ol class="statistics-months" role="list">
+                {% for item in trend %}
+                    <li>
+                        <a class="statistics-month" href="?year={{ year|stringformat:'d' }}&amp;month={{ item.month|date:'n' }}{% if school %}&amp;school={{ school|urlencode }}{% endif %}"{% if item.month.month == month %} aria-current="date"{% endif %}
+                           aria-label="{{ item.month|date:'F Y' }} · Buchungen {{ item.bookings }} · Termine {{ item.sessions }}">
+                            <strong>{{ item.bookings }}</strong>
+                            <span class="statistics-bar" aria-hidden="true"><span style="--bar-height: {% widthratio item.bookings trend_max 100 %}%;"></span></span>
+                            <span>{{ item.month|date:"M" }}</span>
+                        </a>
+                    </li>
                 {% endfor %}
-            </tbody>
-        </table>
-    </section>
-
-    <div class="statistics-columns statistics-section">
-        <section class="panel" aria-labelledby="statistics-rides">
-            <h2 id="statistics-rides">Fahrgemeinschafts<wbr>vorschläge</h2>
-            <p class="quiet statistics-note">Nach Datum der Hinfahrt.</p>
-            <dl class="statistics-tally">
-                <div><dt>Vorschläge insgesamt</dt><dd>{{ ride_counts.total }}</dd></div>
-                <div><dt>Aktuelle Vorschläge</dt><dd>{{ ride_counts.active }}</dd></div>
-                <div><dt>Abgeschlossene Vorschläge</dt><dd>{{ ride_counts.closed }}</dd></div>
-            </dl>
-            {% if workspace_view.rides %}<a class="button-link button-link--compact" href="{% url 'rides' %}">Fahrgemeinschaften öffnen</a>{% endif %}
+            </ol>
+            <details class="statistics-month-details" id="statistics-month-details" data-live-preserve>
+                <summary>Monatszahlen</summary>
+                <table class="statistics-table statistics-breakdown">
+                    <thead><tr><th scope="col">Monat</th><th scope="col" class="statistics-number">Termine</th><th scope="col" class="statistics-number">Buchungen</th></tr></thead>
+                    <tbody>
+                        {% for item in trend %}
+                            <tr><th scope="row">{{ item.month|date:"F" }}</th><td class="statistics-number">{{ item.sessions }}</td><td class="statistics-number">{{ item.bookings }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </details>
         </section>
-        {% if review_count != None %}
-            <section class="panel" aria-labelledby="statistics-review">
-                <h2 id="statistics-review">Klärung</h2>
-                <p class="quiet statistics-note">Alle Schulen · nach Eingang im gewählten Zeitraum.</p>
-                <dl class="statistics-tally">
-                    <div><dt>Offene Fälle</dt><dd>{{ review_count }}</dd></div>
-                    {% for row in review_reasons %}<div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>{% endfor %}
+
+        <section class="panel" aria-labelledby="statistics-school-breakdown">
+            <h2 id="statistics-school-breakdown">Nach Schule</h2>
+            {% if school_rows %}
+                <table class="statistics-table statistics-breakdown">
+                    <thead><tr><th scope="col">Schulungsort</th><th scope="col" class="statistics-number">Termine</th><th scope="col" class="statistics-number">Buchungen</th></tr></thead>
+                    <tbody>
+                        {% for row in school_rows %}
+                            <tr><th scope="row">{{ row.label }}</th><td class="statistics-number">{{ row.sessions }}</td><td class="statistics-number">{{ row.bookings }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="statistics-note">Keine Termine im gewählten Zeitraum.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <div class="statistics-details">
+        <details class="panel statistics-detail" id="statistics-booking-details" data-live-preserve>
+            <summary>Lehrgänge und Buchungsstatus</summary>
+            <div class="statistics-detail-content">
+                <dl class="statistics-extra-metrics">
+                    <div><dt>Lehrgangsarten</dt><dd>{{ metrics.courses }}</dd></div>
+                    <div><dt>Online-Termine</dt><dd>{{ metrics.online_sessions }}</dd></div>
+                    <div><dt>Heimatfeuerwehren</dt><dd>{{ metrics.brigades }}</dd></div>
+                    <div><dt>Teilnehmende mit E-Mail-Adresse</dt><dd>{{ metrics.people_with_email }}</dd></div>
                 </dl>
-                <a class="button-link button-link--compact" href="{% url 'review' %}">Klärung öffnen</a>
-            </section>
-        {% endif %}
-        {% if mail_counts %}
-            <section class="panel" aria-labelledby="statistics-mail">
-                <h2 id="statistics-mail">Mail-Eingang</h2>
-                <p class="quiet statistics-note">Alle Schulen · nach Abruf im gewählten Zeitraum.</p>
+                <div class="statistics-detail-columns">
+                    <section aria-labelledby="statistics-course-breakdown">
+                        <h3 id="statistics-course-breakdown">Nach Lehrgang</h3>
+                        {% if course_rows %}
+                            <table class="statistics-table statistics-breakdown">
+                                <thead><tr><th scope="col">Lehrgang</th><th scope="col" class="statistics-number">Termine</th><th scope="col" class="statistics-number">Buchungen</th></tr></thead>
+                                <tbody>
+                                    {% for row in course_rows %}
+                                        <tr><th scope="row">{{ row.label }}</th><td class="statistics-number">{{ row.sessions }}</td><td class="statistics-number">{{ row.bookings }}</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% else %}
+                            <p class="statistics-note">Keine Termine im gewählten Zeitraum.</p>
+                        {% endif %}
+                    </section>
+                    <section aria-labelledby="statistics-status">
+                        <h3 id="statistics-status">Buchungsstatus</h3>
+                        <dl class="statistics-tally">
+                            {% for row in status_counts %}
+                                <div><dt><span class="status-label status-{{ row.status }}">{{ row.label }}</span></dt><dd>{{ row.count }}</dd></div>
+                            {% endfor %}
+                        </dl>
+                    </section>
+                </div>
+            </div>
+        </details>
+
+        <details class="panel statistics-detail" id="statistics-ride-details" data-live-preserve>
+            <summary>Bearbeitungsstand der Fahrgemeinschaften</summary>
+            <div class="statistics-detail-content">
                 <dl class="statistics-tally">
-                    <div><dt>Nachrichten insgesamt</dt><dd>{{ mail_counts.total }}</dd></div>
-                    {% for row in mail_counts.outcomes %}<div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>{% endfor %}
+                    <div><dt>Abgeschlossene Vorschläge</dt><dd>{{ ride_counts.closed }}</dd></div>
                 </dl>
-                <a class="button-link button-link--compact" href="{% url 'mail_receipts' %}">Mail-Eingang öffnen</a>
-            </section>
+                {% if workspace_view.rides %}<a class="button-link button-link--compact" href="{% url 'ride_history' %}">Verlauf öffnen</a>{% endif %}
+            </div>
+        </details>
+
+        {% if review_count != None or mail_counts %}
+            <details class="panel statistics-detail" id="statistics-import-details" data-live-preserve>
+                <summary>{% if mail_counts %}Mail-Eingang{% if review_count != None %} und Klärung{% endif %}{% else %}Klärung{% endif %}</summary>
+                <div class="statistics-detail-content statistics-detail-columns">
+                    {% if mail_counts %}
+                        <section aria-labelledby="statistics-mail">
+                            <h3 id="statistics-mail">Mail-Eingang</h3>
+                            <p class="statistics-note">Alle Schulen · nach Abrufdatum</p>
+                            <dl class="statistics-tally">
+                                <div><dt>Nachrichten insgesamt</dt><dd>{{ mail_counts.total }}</dd></div>
+                                {% for row in mail_counts.outcomes %}<div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>{% endfor %}
+                            </dl>
+                            <a class="button-link button-link--compact" href="{% url 'mail_receipts' %}">Mail-Eingang öffnen</a>
+                        </section>
+                    {% endif %}
+                    {% if review_count != None %}
+                        <section aria-labelledby="statistics-review">
+                            <h3 id="statistics-review">Klärung</h3>
+                            <p class="statistics-note">Alle Schulen · nach Eingangsdatum</p>
+                            <dl class="statistics-tally">
+                                <div><dt>Offene Fälle</dt><dd>{{ review_count }}</dd></div>
+                                {% for row in review_reasons %}<div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>{% endfor %}
+                            </dl>
+                            <a class="button-link button-link--compact" href="{% url 'review' %}">Klärung öffnen</a>
+                        </section>
+                    {% endif %}
+                </div>
+            </details>
         {% endif %}
     </div>
 {% endblock %}
