@@ -1,4 +1,6 @@
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class MailboxConfiguration(models.Model):
@@ -66,6 +68,7 @@ class MailReceipt(models.Model):
     )
     outcome = models.CharField(max_length=16, choices=Outcome.choices)
     trusted_delivery = models.BooleanField(default=False, db_default=False)
+    message_sha256 = models.CharField(max_length=64, blank=True, default="", db_default="", editable=False)
     detail = models.CharField(max_length=255, blank=True)
     fields = models.JSONField(default=dict, blank=True)
     address_checked_at = models.DateTimeField(null=True, blank=True)
@@ -77,6 +80,27 @@ class MailReceipt(models.Model):
                 fields=["source_id", "uid_validity", "uid"], name="mailimport_unique_mail_receipt",
             ),
         ]
+
+
+class MailApproval(models.Model):
+    """One explicit operator decision for a journaled message."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Vorgemerkt"
+        COMPLETED = "completed", "Ausgewertet"
+        FAILED = "failed", "Fehlgeschlagen"
+
+    receipt = models.OneToOneField(MailReceipt, on_delete=models.CASCADE, related_name="manual_approval")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    requested_at = models.DateTimeField(default=timezone.now, editable=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    finished_at = models.DateTimeField(null=True, editable=False)
+    error_message = models.CharField(max_length=255, blank=True)
+    lease_token = models.UUIDField(null=True, editable=False)
+    lease_expires_at = models.DateTimeField(null=True, editable=False)
+
+    class Meta:
+        indexes = [models.Index(fields=("status", "requested_at", "id"), name="mailimport_approval_queue")]
 
 
 class ParticipantRecognitionConfiguration(models.Model):

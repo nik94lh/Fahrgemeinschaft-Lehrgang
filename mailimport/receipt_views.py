@@ -4,10 +4,12 @@ from datetime import date
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -21,13 +23,68 @@ from bookings.visibility import visible_event_condition, visible_events
 
 from .contact_replay import ACTIVE_STATES, ContactReplayError, queue_receipt_contact_replay, receipt_can_be_rechecked
 from .imap_sync import ImapSyncError, configuration_for_source, load_configuration, load_second_configuration
-from .models import ContactReplayJob, MailReceipt, MailboxConfiguration, MailboxCursor
+from .mail_approval import MAX_MAIL_APPROVALS, MailApprovalError, queue_mail_approvals, receipt_can_be_approved
+from .models import ContactReplayJob, MailApproval, MailReceipt, MailboxConfiguration, MailboxCursor
 
 
 CASE_STATES = (
     EmailEvent.State.NEEDS_REVIEW, EmailEvent.State.REVIEWED, EmailEvent.State.DISMISSED,
 )
 RECHECK_ERROR_SESSION_KEY = "mail_receipt_recheck_error"
+APPROVAL_FEEDBACK_SESSION_KEY = "mail_receipt_approval_feedback"
+
+
+def _recent_receipts(request, *, unverified):
+    query = request.GET.get("q", "").strip()[:100]
+    mailbox_slot = request.GET.get("postfach", "")
+    records = MailReceipt.objects.filter(visible_event_condition("event__")).select_related(
+        "manual_approval",
+    ).order_by("-observed_at", "-pk")
+    filters = {}
+    if query:
+        filters["q"] = query
+        matches = (
+            Q(fields__participant_name__icontains=query)
+            | Q(fields__course_name__icontains=query)
+            | Q(fields__booking_reference__icontains=query)
+        )
+        if len(query) <= 10 and query.isascii() and query.isdecimal():
+            matches |= Q(uid=int(query))
+        records = records.filter(matches)
+    if mailbox_slot in ("1", "2"):
+        filters["postfach"] = mailbox_slot
+        records = records.filter(mailbox_slot=int(mailbox_slot))
+    if unverified:
+        filters["herkunft"] = "ungeprueft"
+        records = records.filter(outcome=MailReceipt.Outcome.UNVERIFIED)
+    return Paginator(records, MAX_MAIL_APPROVALS).get_page(request.GET.get("page")), filters
+
+
+def _can_approve_receipts(user):
+    return settings.BMS_PRODUCTION and can_edit(user, "mail_receipts") and can_edit(user, "bookings")
+
+
+def _selectable_receipt_ids(page):
+    ids = set()
+    for receipt in page:
+        approval = getattr(receipt, "manual_approval", None)
+        if receipt_can_be_approved(receipt) and (approval is None or approval.status == MailApproval.Status.FAILED):
+            ids.add(receipt.pk)
+    return ids
+
+
+def _receipt_approval_ids(request, page):
+    selected = request.POST.getlist("receipt_ids")
+    if request.POST.getlist("confirm_origin") != ["1"]:
+        raise MailApprovalError("Bestätige die unabhängige Herkunftsprüfung der ausgewählten Mails.")
+    if not 1 <= len(selected) <= MAX_MAIL_APPROVALS:
+        raise MailApprovalError(f"Wähle 1 bis {MAX_MAIL_APPROVALS} Mails auf dieser Seite aus.")
+    if any(not (value.isascii() and value.isdecimal() and len(value) <= 19) for value in selected):
+        raise MailApprovalError("Die Auswahl ist ungültig. Lade die Liste neu und wähle die Mails erneut aus.")
+    receipt_ids = [int(value) for value in selected]
+    if len(set(receipt_ids)) != len(receipt_ids) or not set(receipt_ids) <= _selectable_receipt_ids(page):
+        raise MailApprovalError("Die Auswahl ist ungültig oder veraltet. Wähle die Mails auf dieser Seite erneut aus.")
+    return receipt_ids
 
 
 @never_cache
@@ -39,44 +96,59 @@ def mail_receipts(request):
     mailbox_statuses = _mailbox_statuses()
     archive = request.GET.get("ansicht") == "frueher"
     unverified = not archive and request.GET.get("herkunft") == "ungeprueft"
-    query = request.GET.get("q", "").strip()[:100] if not archive else ""
-    mailbox_slot = request.GET.get("postfach", "") if not archive else ""
-    if mailbox_slot not in ("1", "2"):
-        mailbox_slot = ""
     if archive:
         records = visible_events().filter(mail_receipts__isnull=True).select_related(
             "seat__participant", "seat__session__course",
         ).order_by("-imported_at", "-pk")
+        page = Paginator(records, MAX_MAIL_APPROVALS).get_page(request.GET.get("page"))
+        filters = {"ansicht": "frueher"}
     else:
-        records = MailReceipt.objects.filter(visible_event_condition("event__")).order_by("-observed_at", "-pk")
-        if unverified:
-            records = records.filter(outcome=MailReceipt.Outcome.UNVERIFIED)
-        if mailbox_slot:
-            records = records.filter(mailbox_slot=int(mailbox_slot))
-        if query:
-            matches = (
-                Q(fields__participant_name__icontains=query)
-                | Q(fields__course_name__icontains=query)
-                | Q(fields__booking_reference__icontains=query)
-            )
-            if len(query) <= 10 and query.isascii() and query.isdecimal():
-                matches |= Q(uid=int(query))
-            records = records.filter(matches)
+        page, filters = _recent_receipts(request, unverified=unverified)
+    approval_mode = unverified and _can_approve_receipts(request.user)
+    approval_urls = {}
+    if approval_mode:
+        page_filters = {**filters, "page": page.number}
+        approval_urls = {
+            "approve_url": reverse("mail_receipt_approve_batch", query=page_filters),
+            "approval_refresh_url": reverse("mail_receipts", query=page_filters),
+        }
     return render(request, "mailimport/receipts.html", {
         "section": "mail_receipts",
         "archive": archive,
         "unverified": unverified,
         "mailbox_statuses": mailbox_statuses,
-        "mailbox_slot": mailbox_slot,
-        "query": query,
+        "mailbox_slot": filters.get("postfach", ""),
+        "query": filters.get("q", ""),
         "case_states": CASE_STATES,
-        "page_obj": Paginator(records, 25).get_page(request.GET.get("page")),
-        "querystring": "ansicht=frueher" if archive else urlencode({
-            name: value for name, value in (
-                ("q", query), ("postfach", mailbox_slot), ("herkunft", "ungeprueft" if unverified else ""),
-            ) if value
-        }),
+        "page_obj": page,
+        "querystring": urlencode(filters),
+        "approval_mode": approval_mode,
+        "selectable_receipt_ids": _selectable_receipt_ids(page) if approval_mode else (),
+        "approval_feedback": request.session.pop(APPROVAL_FEEDBACK_SESSION_KEY, {}) if approval_mode else {},
+        **approval_urls,
     })
+
+
+@never_cache
+@require_POST
+@csrf_protect
+def mail_receipt_approve_batch(request):
+    if not settings.BMS_PRODUCTION or not settings.HTTPS or not request.is_secure():
+        raise Http404
+    if not _can_approve_receipts(request.user):
+        raise PermissionDenied
+    if request.GET.get("herkunft") != "ungeprueft" or request.GET.get("ansicht") == "frueher":
+        raise Http404
+
+    page, filters = _recent_receipts(request, unverified=True)
+    try:
+        count = queue_mail_approvals(_receipt_approval_ids(request, page), user=request.user)
+    except MailApprovalError as error:
+        feedback = {"error": str(error)}
+    else:
+        feedback = {"queued": count}
+    request.session[APPROVAL_FEEDBACK_SESSION_KEY] = feedback
+    return redirect(reverse("mail_receipts", query={**filters, "page": page.number}))
 
 
 def _mailbox_statuses():
@@ -108,7 +180,7 @@ def _mailbox_statuses():
 
 def _get_mail_receipt(receipt_id):
     receipts = MailReceipt.objects.filter(visible_event_condition("event__"))
-    return get_object_or_404(receipts.select_related("event__seat__participant"), pk=receipt_id)
+    return get_object_or_404(receipts.select_related("event__seat__participant", "manual_approval"), pk=receipt_id)
 
 
 def _can_recheck(receipt, seat, config):
@@ -209,4 +281,5 @@ def mail_receipt(request, receipt_id):
         "can_recheck": can_recheck,
         "recheck_job": _receipt_recheck_job(receipt) if can_recheck else None,
         "recheck_error": recheck_error.get("message"),
+        "can_approve_receipts": _can_approve_receipts(request.user),
     })

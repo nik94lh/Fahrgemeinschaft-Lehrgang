@@ -266,6 +266,7 @@ def _journal_unverified_mail(raw, receipt):
     receipt.detail = UNVERIFIED_MAIL_DETAIL
     receipt.sent_at = parsed.sent_at
     receipt.fields = receipt_fields(parsed, include_addresses=False)
+    receipt.message_sha256 = parsed.fingerprint
     receipt.save()
 
 

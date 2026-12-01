@@ -35,7 +35,7 @@ from bookings.statistics import statistics
 from mailimport.mailbox_trust_views import mailbox_trust
 from mailimport.mailbox_views import mailbox_view
 from mailimport.outbound_views import outbound_probe, outbound_settings
-from mailimport.receipt_views import mail_receipt, mail_receipt_recheck, mail_receipts
+from mailimport.receipt_views import mail_receipt, mail_receipt_approve_batch, mail_receipt_recheck, mail_receipts
 from mailimport.views import manual_import, preview, sample_eml
 
 from .legal_pages import legal_draft, legal_notice, legal_settings_save, privacy_notice
@@ -134,6 +134,7 @@ urlpatterns = [
     path("postfach/versand/", outbound_settings, name="outbound_settings"),
     path("postfach/versand/verbindung-pruefen/", outbound_probe, name="outbound_probe"),
     path("mail-eingang/", mail_receipts, name="mail_receipts"),
+    path("mail-eingang/uebernehmen/", mail_receipt_approve_batch, name="mail_receipt_approve_batch"),
     path("mail-eingang/<int:receipt_id>/", mail_receipt, name="mail_receipt"),
     path("mail-eingang/<int:receipt_id>/adresse-pruefen/", mail_receipt_recheck, name="mail_receipt_recheck"),
     path("health/", health, name="health"),

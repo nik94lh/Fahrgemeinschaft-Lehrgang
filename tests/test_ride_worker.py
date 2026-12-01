@@ -14,6 +14,7 @@ class RideWorkerTests(SimpleTestCase):
         with (
             patch(f"{COMMAND}.load_configuration", return_value=None),
             patch(f"{COMMAND}.load_second_configuration", return_value=None),
+            patch(f"{COMMAND}.process_mail_approvals") as approve,
             patch(f"{COMMAND}.sync_ride_cases") as reconcile,
             patch(f"{COMMAND}.process_contact_replay") as replay,
             patch(f"{COMMAND}.deliver_ride_mail"),
@@ -21,6 +22,7 @@ class RideWorkerTests(SimpleTestCase):
         ):
             call_command("sync_mailbox", watch=True, stdout=StringIO())
 
+        approve.assert_called_once_with()
         reconcile.assert_called_once_with()
         replay.assert_called_once_with()
 
@@ -30,6 +32,7 @@ class RideWorkerTests(SimpleTestCase):
         with (
             patch(f"{COMMAND}.load_configuration", return_value=None),
             patch(f"{COMMAND}.load_second_configuration", return_value=None),
+            patch(f"{COMMAND}.process_mail_approvals"),
             patch(f"{COMMAND}.sync_ride_cases", side_effect=[DatabaseError("internal detail"), None]) as reconcile,
             patch(f"{COMMAND}.process_contact_replay"),
             patch(f"{COMMAND}.deliver_ride_mail"),

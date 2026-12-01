@@ -18,7 +18,17 @@ class MailboxForm(forms.Form):
     )
     port = forms.IntegerField(label="TLS-Port", min_value=1, max_value=65535, initial=993)
     username = forms.CharField(label="Benutzername", max_length=255, strip=False)
-    mailbox = forms.CharField(label="Ordner", max_length=255, initial="INBOX", strip=False)
+    read_scope = forms.ChoiceField(
+        label="Lesebereich",
+        choices=(("inbox", "Gesamter Posteingang (INBOX)"), ("folder", "Bestimmter IMAP-Ordner")),
+        initial="inbox",
+        widget=forms.RadioSelect,
+        help_text="Für die automatische Übernahme im Produktivbetrieb ist eine separate Freigabe nötig.",
+    )
+    mailbox = forms.CharField(
+        label="IMAP-Ordner", max_length=255, required=False, strip=False,
+        help_text="Gib bei einem bestimmten Ordner den exakten Namen im Postfach ein.",
+    )
     password = forms.CharField(
         label="Postfachpasswort",
         max_length=1024,
@@ -32,11 +42,16 @@ class MailboxForm(forms.Form):
     def __init__(self, *args, configuration=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.configuration = configuration
-        if configuration is not None and not self.is_bound:
+        if self.is_bound and self.add_prefix("read_scope") not in self.data:
+            # Older clients supply the folder name without a scope choice.
+            self.fields["read_scope"].required = False
+        elif configuration is not None and not self.is_bound:
             self.initial.update({
                 name: getattr(configuration, name)
-                for name in ("host", "port", "username", "mailbox", "enabled")
+                for name in ("host", "port", "username", "enabled")
             })
+            if configuration.mailbox.upper() != "INBOX":
+                self.initial.update(read_scope="folder", mailbox=configuration.mailbox)
 
     def clean_host(self):
         try:
@@ -47,6 +62,12 @@ class MailboxForm(forms.Form):
     @sensitive_variables()
     def clean(self):
         values = super().clean()
+        old = self.configuration
+        if values.get("read_scope") == "inbox":
+            # IMAP accepts any casing of INBOX. Preserve a stored spelling and its import identity.
+            values["mailbox"] = old.mailbox if old is not None and old.mailbox.upper() == "INBOX" else "INBOX"
+        elif values.get("mailbox") == "":
+            self.add_error("mailbox", "Gib den IMAP-Ordner ein.")
         for name in ("username", "mailbox", "password"):
             if not _is_printable_ascii(values.get(name, "")):
                 self.add_error(name, "Erlaubt sind druckbare ASCII-Zeichen.")
@@ -54,7 +75,6 @@ class MailboxForm(forms.Form):
         if self.errors:
             return values
 
-        old = self.configuration
         same_mailbox = old is not None and all(
             getattr(old, key) == values[key] for key in ("host", "port", "username", "mailbox")
         )

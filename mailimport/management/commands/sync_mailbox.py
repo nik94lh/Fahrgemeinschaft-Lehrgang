@@ -16,6 +16,7 @@ from mailimport.imap_sync import (
     load_second_configuration,
     sync_mailbox,
 )
+from mailimport.mail_approval import process_mail_approvals
 from mailimport.models import MailboxConfiguration
 
 
@@ -39,6 +40,10 @@ class Command(BaseCommand):
                 self._poll(limit, watch, show_source_ids=options["show_source_ids"])
                 if not watch:
                     return
+                try:
+                    process_mail_approvals()
+                except DatabaseError:
+                    self.stderr.write("Die ausgewählten Mail-Eingänge konnten gerade nicht ausgewertet werden.")
                 try:
                     sync_ride_cases()
                     run_automatic_ride_inquiries()

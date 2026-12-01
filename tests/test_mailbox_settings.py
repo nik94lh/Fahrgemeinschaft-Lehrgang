@@ -3,7 +3,8 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from mailimport.imap_sync import mailbox_source_id
+from mailimport.imap_sync import load_configuration, mailbox_source_id
+from mailimport.mailbox_policy import mailbox_policy
 from mailimport.mailbox_settings import MailboxSettingsError, load_mailbox_settings
 from mailimport.models import MailboxConfiguration, MailboxCursor
 from tests.workspace_client import WorkspaceTestCase
@@ -77,6 +78,65 @@ class MailboxSettingsViewTests(WorkspaceTestCase):
         response = self.client.post("/postfach/", self.config(slot="2", host="IMAP.Example.org."), secure=True)
         self.assertContains(response, "ist bereits beim anderen IMAP-Eingang eingerichtet")
         self.assertFalse(MailboxConfiguration.objects.filter(pk=2).exists())
+
+    def test_scopes_are_shown_for_both_slots_and_existing_custom_folder_is_selected(self):
+        backup = self.config(slot="2", username="second@example.invalid", mailbox="Import/Lehrgaenge")
+        self.assertEqual(self.client.post("/postfach/", backup, secure=True).status_code, 302)
+        response = self.client.get("/postfach/", secure=True)
+        first, second = response.context["inputs"]
+        self.assertContains(response, "Gesamter Posteingang (INBOX)", count=2)
+        self.assertContains(response, "Bestimmter IMAP-Ordner", count=2)
+        self.assertEqual(first["form"]["read_scope"].value(), "inbox")
+        self.assertEqual(second["form"]["read_scope"].value(), "folder")
+        self.assertEqual(second["form"]["mailbox"].value(), backup["mailbox"])
+
+    def test_posteingang_scope_sets_inbox_independently_of_the_custom_folder_input(self):
+        saved = self.client.post(
+            "/postfach/", self.config(read_scope="inbox", mailbox="UNSELECTED"), secure=True,
+        )
+        self.assertEqual(saved.status_code, 302)
+        self.assertEqual(MailboxConfiguration.objects.get().mailbox, "INBOX")
+
+    def test_custom_scope_requires_an_exact_folder_name_even_when_paused(self):
+        data = self.config(read_scope="folder", mailbox="", enabled="", password="", port="1993")
+        invalid = self.client.post("/postfach/", data, secure=True)
+        self.assertIn("mailbox", invalid.context["inputs"][0]["form"].errors)
+        self.assertFalse(MailboxConfiguration.objects.exists())
+        saved = self.client.post("/postfach/", data | {"mailbox": "Import / Direct"}, secure=True)
+        self.assertEqual(saved.status_code, 302)
+        record = MailboxConfiguration.objects.get()
+        self.assertEqual(record.mailbox, "Import / Direct")
+        self.assertEqual(record.port, 1993)
+        self.assertFalse(record.enabled)
+
+    def test_invalid_scope_is_not_treated_as_a_legacy_submission(self):
+        invalid = self.client.post("/postfach/", self.config(read_scope="all_folders"), secure=True)
+        self.assertIn("read_scope", invalid.context["inputs"][0]["form"].errors)
+        self.assertFalse(MailboxConfiguration.objects.exists())
+
+    def test_saved_inbox_spelling_and_credentials_are_preserved(self):
+        self.assertEqual(self.client.post("/postfach/", self.config(mailbox="inbox"), secure=True).status_code, 302)
+        view = self.client.get("/postfach/", secure=True)
+        self.assertEqual(view.context["inputs"][0]["form"]["read_scope"].value(), "inbox")
+        saved = self.client.post(
+            "/postfach/", self.config(read_scope="inbox", mailbox="", password=""), secure=True,
+        )
+        self.assertEqual(saved.status_code, 302)
+        config = load_mailbox_settings()
+        self.assertEqual(config.mailbox, "inbox")
+        self.assertEqual(config.password, self.config()["password"])
+
+    def test_switch_to_inbox_clears_previous_folder_approval_and_changes_revision(self):
+        with override_settings(BMS_PRODUCTION=True):
+            self.assertEqual(self.client.post("/postfach/", self.config(mailbox="Import"), secure=True).status_code, 302)
+            previous = load_configuration()
+            with override_settings(BMS_IMAP_TRUSTED_SOURCE_A=previous.source_id):
+                self.assertTrue(previous.automatic_import_allowed)
+                saved = self.client.post("/postfach/", self.config(read_scope="inbox", mailbox="Import"), secure=True)
+                self.assertEqual(saved.status_code, 302)
+                self.assertFalse(load_configuration().automatic_import_allowed)
+                self.assertEqual(mailbox_policy(1).approved_source_id, "")
+                self.assertNotEqual(mailbox_policy(1).revision, previous.policy_revision)
 
     def test_post_requires_csrf_token(self):
         response = self.authenticated_client(enforce_csrf_checks=True).post("/postfach/", self.config(), secure=True)
