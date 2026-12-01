@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.32.0
+
+- **Postfach** unterstützt den optionalen IMAP-Eingang C mit eigenem Lesebereich, Abrufstatus und eigener Freigabe. Der Mail-Eingang lässt sich danach filtern. C steht auch als Zugang für das Versandkonto zur Auswahl.
+- Bei der Ordnerfreigabe nennt BMS das Passwort für die Portal-Anmeldung und das angemeldete Konto.
+- Unter **Fahrgemeinschaften** stehen Filter, **Abgleich starten** und die Anzahl aktuell passender Vorschläge in einer Leiste.
+
 ## 0.31.0
 
 - Für jeden IMAP-Eingang lässt sich der gesamte Posteingang oder ein bestimmter Ordner auswählen. Die Oberfläche zeigt den Abrufumfang und die Freigabe zur automatischen Übernahme getrennt an.

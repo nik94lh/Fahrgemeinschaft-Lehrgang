@@ -13,7 +13,6 @@ from mailimport.imap_sync import (
     MAX_BATCH_SIZE,
     ImapSyncError,
     load_configuration,
-    load_second_configuration,
     sync_mailbox,
 )
 from mailimport.mail_approval import process_mail_approvals
@@ -66,9 +65,9 @@ class Command(BaseCommand):
     def _poll(self, limit, watch, *, show_source_ids):
         sources = set()
         errors = []
-        for slot, load in zip(MailboxConfiguration.Slot, (load_configuration, load_second_configuration), strict=True):
+        for slot in MailboxConfiguration.Slot:
             try:
-                config = load()
+                config = load_configuration(slot)
                 if config is None:
                     continue
                 if config.source_id in sources:

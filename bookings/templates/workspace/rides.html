@@ -2,10 +2,12 @@
 {% block main_layout %}{% if not archived %} class="workspace-main-wide"{% endif %}{% endblock %}
 {% block title %}{% if archived %}Frühere Einzelstrecken{% else %}Fahrgemeinschaftsvorschläge{% endif %}{% endblock %}
 {% block page_styles %}
-    .ride-stats { grid-template-columns: minmax(0, 18rem); }
-    .ride-toolbar { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-block-end: 1rem; }
+    .ride-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; margin-block-end: 1rem; padding: .8rem 1rem; }
     .ride-filter { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; margin: 0; }
+    .ride-filter > div { min-inline-size: 0; }
     .ride-toolbar button { width: auto; margin: 0; }
+    .ride-toolbar-count { display: flex; align-items: baseline; gap: .55rem; margin: 0; margin-inline-start: auto; padding-block-end: .45rem; color: var(--muted); font-size: .9rem; }
+    .ride-toolbar-count dd { margin: 0; color: var(--ink); font-size: 1.25rem; font-weight: 750; font-variant-numeric: tabular-nums; }
     .ride-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
     .ride-time { display: block; font-size: .875rem; color: var(--muted); }
     .ride-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
@@ -47,9 +49,14 @@
     .ride-match-help { margin-block-start: 1rem; }
     .ride-match-help .ride-page-actions { margin-block-start: .65rem; }
     .ride-history-link { margin-block-start: 1rem; }
-    @media (max-width: 560px) {
-        .ride-stats div { padding: .7rem .85rem; }
-        .ride-stats dt { font-size: .9rem; line-height: 1.4; }
+    @media (max-width: 680px) {
+        .ride-filter { flex: 1 1 100%; }
+        .ride-filter > div { flex: 1 1 8.25rem; }
+        .ride-filter > .ride-phase-field { flex-basis: 11rem; }
+        .ride-filter label { font-size: .875rem; }
+        .ride-toolbar :is(select, button) { min-block-size: 2.75rem; padding-inline: .55rem; font-size: .9rem; }
+        .ride-filter select { font-size: .875rem; padding-inline: .45rem; }
+        .ride-toolbar-count { padding-block-end: .2rem; }
     }
 {% endblock %}
 {% block content %}
@@ -66,14 +73,11 @@
         {% if removed %}<p class="notice" role="status">Vorschlag entfernt.</p>{% endif %}
         {% if restored %}<p class="notice" role="status">Vorschlag wiederhergestellt.</p>{% endif %}
         {% if synced %}<p class="notice" role="status">Abgleich abgeschlossen.{% if not active_count %} Keine aktuell passenden Vorschläge.{% endif %}</p>{% endif %}
-        <dl class="stats ride-stats">
-            <div><dt>Aktuell passende Vorschläge</dt><dd>{{ active_count }}</dd></div>
-        </dl>
     {% endif %}
 
     <section aria-labelledby="ride-cases">
         <div class="panel ride-toolbar">
-            <form class="filters ride-filter" method="get">
+            <form id="ride-list-filters" class="filters ride-filter" method="get">
                 {% if archived %}<input type="hidden" name="archiv" value="1">{% endif %}
                 <div>
                     <label for="ride-status-filter">Bearbeitungsstand</label>
@@ -85,7 +89,7 @@
                     </select>
                 </div>
                 {% if not archived %}
-                    <div>
+                    <div class="ride-phase-field">
                         <label for="ride-phase-filter">Vermittlungsphase</label>
                         <select name="phase" id="ride-phase-filter">
                             <option value="">Alle</option>
@@ -95,8 +99,8 @@
                         </select>
                     </div>
                 {% endif %}
-                <button type="submit" class="secondary-button">Filtern</button>
             </form>
+            <button type="submit" form="ride-list-filters" class="secondary-button">Filtern</button>
             {% if not archived and workspace_edit.rides %}
                 <form method="post" action="{% url 'rides_sync' %}">
                     {% csrf_token %}
@@ -105,6 +109,9 @@
                     {% if page_obj.number > 1 %}<input type="hidden" name="page" value="{{ page_obj.number }}">{% endif %}
                     <button type="submit">Abgleich starten</button>
                 </form>
+            {% endif %}
+            {% if not archived %}
+                <dl class="ride-toolbar-count"><dt>Aktuell passende Vorschläge</dt><dd>{{ active_count }}</dd></dl>
             {% endif %}
         </div>
         {% if archived and page_obj %}

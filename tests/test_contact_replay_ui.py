@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import override_settings
 
 from mailimport.contact_replay import ContactReplayError
-from mailimport.models import ContactReplayJob
+from mailimport.models import ContactReplayJob, MailboxConfiguration
 from tests.workspace_client import WorkspaceTestCase
 
 
@@ -48,7 +48,7 @@ class ContactReplayViewTests(WorkspaceTestCase):
         self.assertEqual(denied.status_code, 403)
         self.assertEqual(insecure.status_code, 404)
         self.assertRedirects(response, "/postfach/", fetch_redirect_response=False)
-        queue.assert_called_once_with()
+        queue.assert_called_once_with(MailboxConfiguration.Slot.FIRST)
 
     def test_unavailable_mailbox_has_a_readable_feedback(self):
         with patch(

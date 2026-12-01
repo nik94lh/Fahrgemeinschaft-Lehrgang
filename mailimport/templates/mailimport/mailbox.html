@@ -30,6 +30,8 @@
 }
 .mailbox-approval summary { cursor: pointer; color: var(--accent); }
 .mailbox-approval .approval-destination { overflow-wrap: anywhere; }
+.mailbox-approval .password-hint { display: block; margin-block-start: .25rem; overflow-wrap: anywhere; }
+.mailbox-approval .secondary-button { margin-block-start: .65rem; }
 #id_functional_addresses {
     display: block;
     width: 100%;
@@ -61,14 +63,14 @@
   {% endif %}
   <div data-live-region="{{ input.live_region }}">
   {% if input.duplicate %}
-    <p class="note">Dieses Postfach ist bereits bei Eingang A eingerichtet.</p>
+    <p class="note">Dieses Postfach ist bereits beim {{ input.duplicate.label }} eingerichtet.</p>
   {% elif input.configuration_error %}
     <p class="note">Die Importkonfiguration {% if not input.configured %}des Servers {% endif %}ist unvollständig oder konnte nicht geladen werden.</p>
   {% elif input.configured or input.server_configured %}
     {% if input.server_configured %}
       <p class="note">Lesender Abruf über die Serverkonfiguration aktiviert.</p>
     {% else %}
-      <p class="note">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}. {% if input.password_saved %}Ein Passwort ist hinterlegt.{% endif %}</p>
+      <p class="note">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}. {% if input.password_saved %}Ein Postfachpasswort ist hinterlegt.{% endif %}</p>
     {% endif %}
     {% if input.journal_only %}<p class="note">Dieser Importordner wird nur zur manuellen Prüfung gelesen.</p>{% endif %}
     {% if input.cursor.last_sync_at %}
@@ -129,8 +131,9 @@
             {% if not input.approval_current %}
               <p><label><input type="checkbox" name="acknowledged" required> Mein Anbieter prüft die Herkunft der Nachrichten in diesem Ordner. Das gilt auch für bereits vorhandene Nachrichten.</label></p>
             {% endif %}
-            <p><label for="import-approval-password-{{ input.slot.value }}">Aktuelles BMS-Passwort</label>
-              <input type="password" id="import-approval-password-{{ input.slot.value }}" name="password" autocomplete="current-password" maxlength="4096" required></p>
+            <p><label for="import-approval-password-{{ input.slot.value }}">Passwort für deine Anmeldung im BMS-Portal</label>
+              <input type="password" id="import-approval-password-{{ input.slot.value }}" name="password" autocomplete="current-password" aria-describedby="import-approval-password-hint-{{ input.slot.value }}" maxlength="4096" required>
+              <small class="note password-hint" id="import-approval-password-hint-{{ input.slot.value }}">Du bist als <strong>{{ request.user.get_username }}</strong> angemeldet.</small></p>
             <button type="submit" class="secondary-button">{% if input.approval_current %}Freigabe widerrufen{% else %}Importordner freigeben{% endif %}</button>
           </form>
         </details>

@@ -4,7 +4,7 @@
 
 Django stellt die Übersicht unter `/`, die Buchungsliste unter `/buchungen/`, die Klärungsfälle unter `/klaerung/`, den Monatskalender unter `/kalender/`, mögliche Fahrten unter `/fahrgemeinschaften/` und die EML-Vorschau unter `/vorschau/` und den Statusendpunkt unter `/health/` bereit. Unter `/postfach/` lässt sich der IMAP-Abruf im HTTPS-Betrieb einrichten. Gunicorn betreibt den Webdienst. PostgreSQL hält die relationalen Daten. Compose startet den Webdienst `web` und die Datenbank `db`. Die Konfiguration kommt aus Umgebungsvariablen. Die Anwendung verwendet Deutsch und `Europe/Berlin`. Außerhalb von Compose nutzt Django ohne gesetzten `DB_HOST` eine lokale SQLite-Datenbank. Die isolierte EML-Vorschau nutzt die Python-Standardbibliothek und benötigt weder Datenbank noch Netzwerk.
 
-Der Dienst `mailbox-worker` ruft bis zu zwei freigegebene IMAP-Eingänge per TLS und lesend ab. Die Eingänge haben eigene Abrufpositionen. Der Dienst verarbeitet außerdem vorgemerkte Fahrgemeinschaftsmails gemäß der Versandfreigabe in BMS. Der Webprozess stellt die Konfiguration bereit und legt Versandaufträge in der Datenbank ab. Die Datenbank speichert Postfachpasswörter mit Fernet verschlüsselt. Der dafür abgeleitete Schlüssel hängt am serverseitigen `BMS_SECRET_KEY`.
+Der Dienst `mailbox-worker` ruft bis zu drei freigegebene IMAP-Eingänge per TLS und lesend ab. Die Eingänge haben eigene Abrufpositionen. Der Dienst verarbeitet außerdem vorgemerkte Fahrgemeinschaftsmails gemäß der Versandfreigabe in BMS. Der Webprozess stellt die Konfiguration bereit und legt Versandaufträge in der Datenbank ab. Die Datenbank speichert Postfachpasswörter mit Fernet verschlüsselt. Der dafür abgeleitete Schlüssel hängt am serverseitigen `BMS_SECRET_KEY`.
 
 ## Domänenmodell
 

@@ -23,7 +23,6 @@ from .imap_sync import (
     _search,
     configuration_for_source,
     load_configuration,
-    load_second_configuration,
     require_current_import_policy,
 )
 from .models import ContactReplayJob, MailboxConfiguration, MailboxCursor, MailReceipt
@@ -78,9 +77,8 @@ def _create_replay_job(cursor: MailboxCursor, *, last_uid: int, upper_uid: int, 
 
 def queue_contact_replay(slot=MailboxConfiguration.Slot.FIRST) -> ContactReplayJob:
     """Pin the current source and the already imported UID range."""
-    load = load_second_configuration if slot == MailboxConfiguration.Slot.SECOND else load_configuration
     try:
-        config = load()
+        config = load_configuration(slot)
     except ImapSyncError:
         raise ContactReplayError("Die IMAP-Einstellungen für den Kontaktabgleich sind nicht verfügbar.") from None
     if config is None:
@@ -109,7 +107,7 @@ def queue_receipt_contact_replay(receipt: MailReceipt) -> ContactReplayJob:
     if not seat or seat.status not in ACTIVE_STATUSES or not seat.participant_id or seat.participant.email:
         raise ContactReplayError("Zu diesem Eingang gibt es keine aktive Buchung mit fehlender Adresse.")
     try:
-        config = configuration_for_source(receipt.source_id, load_first=load_configuration)
+        config = configuration_for_source(receipt.source_id, load=load_configuration)
     except ImapSyncError:
         raise ContactReplayError("Die IMAP-Einstellungen für den Kontaktabgleich sind nicht verfügbar.") from None
     if config is None:
@@ -132,7 +130,7 @@ def queue_receipt_contact_replay(receipt: MailReceipt) -> ContactReplayJob:
 
 @sensitive_variables()
 def _scan_step(job: ContactReplayJob) -> tuple[int, Counter[str]]:
-    config = configuration_for_source(job.source_id, load_first=load_configuration)
+    config = configuration_for_source(job.source_id, load=load_configuration)
     if config is None:
         raise ContactReplayError("Das ausgewählte Postfach wurde geändert oder der Abruf wurde deaktiviert.")
     _require_approved_source(config)

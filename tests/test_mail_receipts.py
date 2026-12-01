@@ -11,10 +11,10 @@ from django.utils import timezone
 from bookings.models import BookingStatus, CourseSeat, EmailEvent, Participant
 from bookings.services import _reconcile, ingest, set_participant_email
 from mailimport.contact_replay import process_contact_replay
-from mailimport.imap_sync import ImapConfig, load_second_configuration, sync_mailbox
+from mailimport.imap_sync import ImapConfig, load_configuration, sync_mailbox
 from mailimport.models import ContactReplayJob, MailReceipt, MailboxConfiguration, MailboxCursor
 from mailimport.parser import MAX_EML_BYTES, parse_eml
-from tests.test_imap_sync import body_result, mock_mailbox, second_mailbox_setting
+from tests.test_imap_sync import additional_mailbox_setting, body_result, mock_mailbox
 from tests.test_participant_email_parser import APPROVAL, booking_message, nested_booking_forward
 from tests.test_participant_identity import PERSONAL, booking_mail
 from tests.test_reconciliation import JUNE, eml
@@ -324,13 +324,13 @@ class MailReceiptTests(WorkspaceTestCase):
         self.assertFalse(ContactReplayJob.objects.exists())
 
     @override_settings(HTTPS=True)
-    def test_receipt_from_second_input_can_be_rechecked_when_first_input_is_unavailable(self):
+    def test_receipt_from_third_input_can_be_rechecked_when_first_input_is_unavailable(self):
         MailboxConfiguration.objects.create(
             host="imap.first.example.org", username="first@example.invalid",
             encrypted_password="unreadable-test-value", enabled=True,
         )
-        second_mailbox_setting()
-        config = load_second_configuration()
+        third = additional_mailbox_setting(MailboxConfiguration.Slot.THIRD)
+        config = load_configuration(third.pk)
         raw = booking_mail()
         self.sync({1: raw}, config)
         receipt = MailReceipt.objects.get()
@@ -359,8 +359,8 @@ class MailReceiptTests(WorkspaceTestCase):
             host="imap.first.example.org", username="first@example.invalid",
             encrypted_password="unreadable-test-value", enabled=True,
         )
-        second = second_mailbox_setting()
-        config = load_second_configuration()
+        second = additional_mailbox_setting()
+        config = load_configuration(second.pk)
         ContactReplayJob.objects.create(source_id=config.source_id, uid_validity=11, upper_uid=1)
         second.enabled = False
         second.save(update_fields=["enabled"])

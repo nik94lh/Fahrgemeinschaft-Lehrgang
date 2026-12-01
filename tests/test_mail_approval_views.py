@@ -6,8 +6,9 @@ from django.test import override_settings
 from django.urls import reverse
 
 from bookings.models import CourseSeat
-from mailimport.imap_sync import ImapConfig
-from mailimport.models import MailApproval, MailReceipt
+from mailimport.imap_sync import ImapConfig, load_configuration
+from mailimport.models import MailApproval, MailboxConfiguration, MailReceipt
+from tests.test_imap_sync import additional_mailbox_setting
 from tests.workspace_client import WorkspaceTestCase
 
 
@@ -83,6 +84,30 @@ class MailApprovalViewTests(WorkspaceTestCase):
                 )
                 self.assertContains(self.redirected_page(response), 'role="alert"')
                 self.assertFalse(MailApproval.objects.exists())
+
+    def test_third_input_filter_and_approval_stay_on_the_selected_source(self):
+        slot = MailboxConfiguration.Slot.THIRD
+        additional_mailbox_setting(slot)
+        receipt = MailReceipt.objects.create(
+            source_id=load_configuration(slot).source_id, mailbox_slot=slot,
+            uid_validity=11, uid=1, outcome=MailReceipt.Outcome.UNVERIFIED,
+        )
+        filters = {"postfach": "3"}
+        page = self.client.get(self.listing(**filters), secure=True)
+        self.assertContains(page, '<option value="3" selected>IMAP-Eingang C</option>', html=True)
+        self.assertEqual(list(page.context["page_obj"]), [receipt])
+
+        excluded = self.client.post(
+            self.action(**filters), {"receipt_ids": [self.first.pk], "confirm_origin": "1"}, secure=True,
+        )
+        self.assertContains(self.redirected_page(excluded), "Die Auswahl ist ungültig oder veraltet")
+        self.assertFalse(MailApproval.objects.exists())
+
+        selected = self.client.post(
+            self.action(**filters), {"receipt_ids": [receipt.pk], "confirm_origin": "1"}, secure=True,
+        )
+        self.assertRedirects(selected, self.listing(**filters, page=1), fetch_redirect_response=False)
+        self.assertEqual(MailApproval.objects.get().receipt_id, receipt.pk)
 
     def test_receipt_outside_displayed_page_cannot_be_approved(self):
         MailReceipt.objects.bulk_create([

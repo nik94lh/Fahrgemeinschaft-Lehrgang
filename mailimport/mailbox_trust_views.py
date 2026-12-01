@@ -54,7 +54,7 @@ def mailbox_trust(request):
 
     form = MailboxTrustForm(request.POST)
     if not form.is_valid():
-        return render_mailbox(request, trust_error="Prüfe die Angaben und gib dein aktuelles Passwort ein.", status=400)
+        return render_mailbox(request, trust_error="Prüfe die Angaben und gib dein Passwort für die BMS-Anmeldung ein.", status=400)
     values = form.cleaned_data
     granting = values["action"] == "grant"
     if granting and not values["acknowledged"]:
@@ -72,7 +72,7 @@ def mailbox_trust(request):
             raise PermissionDenied
         # Password confirmation authenticates this action without changing the password hash or session.
         if not check_password(values["password"], administrator.password):
-            error = "Das aktuelle Passwort stimmt nicht."
+            error = "Das Passwort für die BMS-Anmeldung stimmt nicht."
             status = 400
         else:
             slot = MailboxConfiguration.Slot(values["slot"])
