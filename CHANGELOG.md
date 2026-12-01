@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.34.0
+
+- Die Statistik stellt Lehrgänge und Fahrgemeinschaften gleichwertig an den Anfang. Die Übersicht zeigt Vorschläge, aktuell passende Fahrgemeinschaften und bestätigte Fahrten. Ergänzende Zahlen sind aufklappbar.
+- Der kompakte Monatsverlauf verlinkt auf die Auswertung des jeweiligen Monats. Mit der Schulauswertung daneben lassen sich Buchungen nach Zeit und Ort vergleichen.
+
 ## 0.33.1
 
 - Übersicht, Buchungen, Kalender, Fahrgemeinschaften, Klärung, Mail-Eingang und Statistik sind direkt erreichbar. Die übrigen Seiten stehen in den Dropdowns **Stammdaten**, **Fahrten**, **E-Mail** und **Verwaltung**.
