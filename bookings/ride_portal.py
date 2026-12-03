@@ -5,11 +5,12 @@ from functools import wraps
 from pathlib import Path
 
 from django import forms
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
@@ -96,7 +97,7 @@ def _private_response(view):
         response.headers["Referrer-Policy"] = "no-referrer"
         if response.headers.get("Content-Type", "").startswith("text/html"):
             response.headers["Content-Security-Policy"] = (
-                "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
+                "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; "
                 "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
             )
         return response
@@ -122,6 +123,21 @@ def _latest_contact_note(participation):
     return ""
 
 
+def _portal_scope(request):
+    # An open tab is bound to the session that rendered it, even when another tab redeems a new link.
+    return salted_hmac("bookings.ride_portal.live", request.session.session_key, algorithm="sha256").hexdigest()
+
+
+def _overview_context(participation):
+    possible_peer_count, contacts = portal_overview(participation)
+    return {
+        "participation": participation,
+        "possible_peer_count": possible_peer_count,
+        "contacts": contacts,
+        "contact_note": _latest_contact_note(participation),
+    }
+
+
 @sensitive_variables()
 def _render_portal(request, *, participation=None, form=None, access_error="", status=200):
     context = {"code_form": AccessCodeForm(), "access_error": access_error}
@@ -134,14 +150,7 @@ def _render_portal(request, *, participation=None, form=None, access_error="", s
                 "phone": participation.phone,
                 "consent": bool(participation.consented_at),
             })
-        possible_peer_count, contacts = portal_overview(participation)
-        context.update(
-            participation=participation,
-            reply_form=form,
-            possible_peer_count=possible_peer_count,
-            contacts=contacts,
-            contact_note=_latest_contact_note(participation),
-        )
+        context.update(_overview_context(participation), reply_form=form, portal_scope=_portal_scope(request))
     return render(request, "ride_portal/page.html", context, status=status)
 
 
@@ -181,8 +190,13 @@ def ride_portal(request):
     participation = active_participation(*grant) if grant[0] is not None else None
     if grant[0] is not None and participation is None:
         request.session.pop(PORTAL_GRANT, None)
-        return _render_portal(request, access_error=SESSION_ERROR)
-    return _render_portal(request, participation=participation)
+    if request.headers.get("X-BMS-Live") == "1":
+        scope = request.headers.get("X-BMS-Portal-View", "")
+        if participation is None or not constant_time_compare(scope, _portal_scope(request)):
+            return HttpResponse(status=403, content_type="text/plain")
+        return render(request, "ride_portal/overview.html", _overview_context(participation))
+    access_error = SESSION_ERROR if grant[0] is not None and participation is None else ""
+    return _render_portal(request, participation=participation, access_error=access_error)
 
 
 @sensitive_post_parameters("phone", "brigade")
