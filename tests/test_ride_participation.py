@@ -160,6 +160,11 @@ class RideParticipationFlowTests(TestCase):
     def page(self, client):
         return client.get(PORTAL, **PORTAL_REQUEST)
 
+    def live_overview(self, client, scope):
+        return client.get(
+            PORTAL, headers={"X-BMS-Live": "1", "X-BMS-Portal-View": scope}, **PORTAL_REQUEST,
+        )
+
     def assert_answers(self, *expected):
         self.assertEqual(
             list(self.test_case.participation_requests.order_by("participant_id").values_list("answer", flat=True)),
@@ -289,6 +294,8 @@ class RideParticipationFlowTests(TestCase):
         self.assertContains(first_page, second_person.name)
         self.assertContains(first_page, second_fields["phone"])
         self.assertContains(first_page, second_fields["brigade"])
+        self.assertContains(first_page, 'id="portal-contacts"')
+        self.assertLess(first_page.content.index(b'id="portal-contacts"'), first_page.content.index(b'id="portal-reply"'))
         self.assertNotContains(first_page, second_person.email)
         self.assertNotContains(first_page, third_person.name)
         second_page = self.page(second)
@@ -314,6 +321,55 @@ class RideParticipationFlowTests(TestCase):
         self.assertNotContains(first_page, second_fields["phone"])
         self.assertNotContains(self.page(second), first_person.email)
         self.assertEqual(mail.outbox, [])
+
+    def test_live_overview_refreshes_contacts_after_consent_and_withdrawal(self):
+        (entry, first_code), (peer, second_code), _ = self.start()
+        first, second = (Client(enforce_csrf_checks=True) for _ in range(2))
+        self.login(first, first_code)
+        self.login(second, second_code)
+        self.reply(first, "yes", channels=["email"], consent="on")
+        page = self.page(first)
+        self.assertIn("connect-src 'self'", page.headers["Content-Security-Policy"])
+        scope = page.context["portal_scope"]
+        self.assertNotContains(page, entry.token_digest)
+
+        before = self.live_overview(first, scope)
+        self.assertContains(before, "Aktuelle Antwort: Ja")
+        self.assertNotContains(before, peer.email)
+        self.assertNotContains(before, "<form")
+        self.assertIn("no-store", before.headers["Cache-Control"])
+
+        self.reply(second, "yes", channels=["email"], consent="on")
+        released = self.live_overview(first, scope)
+        self.assertContains(released, "Kontakte mit 1 Person geteilt")
+        self.assertContains(released, peer.email)
+        self.assertNotContains(released, peer.token_digest)
+
+        self.reply(second, "no")
+        withdrawn = self.live_overview(first, scope)
+        self.assertContains(withdrawn, "Eine Zusage wurde nachträglich zurückgezogen.")
+        self.assertNotContains(withdrawn, peer.email)
+        self.assertNotContains(withdrawn, 'id="portal-contacts"')
+
+    def test_live_overview_is_bound_to_an_active_portal_session(self):
+        (entry, first_code), (peer, second_code), _ = self.start()
+        first, second = (Client(enforce_csrf_checks=True) for _ in range(2))
+        self.login(first, first_code)
+        self.login(second, second_code)
+        self.reply(first, "yes", channels=["email"], consent="on")
+        self.reply(second, "yes", channels=["email"], consent="on")
+        scope = self.page(first).context["portal_scope"]
+        self.assertContains(self.live_overview(first, scope), peer.email)
+
+        for requester in (Client(), second):
+            with self.subTest(signed_in=requester is second):
+                denied = self.live_overview(requester, scope)
+                self.assertNotContains(denied, entry.email, status_code=403)
+                self.assertNotContains(denied, peer.email, status_code=403)
+                self.assertIn("no-store", denied.headers["Cache-Control"])
+
+        RideParticipation.objects.filter(pk=entry.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertNotContains(self.live_overview(first, scope), peer.email, status_code=403)
 
     def test_expiry_invalidates_the_code_and_an_existing_portal_grant(self):
         (entry, code), *_ = self.start()

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.35.0
+
+- Das Teilnahmeportal zeigt freigegebene Kontakte direkt unter den Fahrtdaten. Im sichtbaren Tab aktualisiert sich der Stand ungefähr alle 15 Sekunden, ohne die Eingaben im Rückmeldeformular zu verändern.
+- Nach einem Widerruf blendet das Portal die betroffenen Kontakte mit der nächsten Aktualisierung aus. Bei abgelaufenem Zugang zeigt es einen Link zur Anmeldung mit einem neuen Code.
+
 ## 0.34.0
 
 - Die Statistik stellt Lehrgänge und Fahrgemeinschaften gleichwertig an den Anfang. Die Übersicht zeigt Vorschläge, aktuell passende Fahrgemeinschaften und bestätigte Fahrten. Ergänzende Zahlen sind aufklappbar.

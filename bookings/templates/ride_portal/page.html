@@ -17,7 +17,7 @@
         </div>
     </header>
     <main class="portal-width">
-        <h1>Teilnahme an einer Fahrgemeinschaft</h1>
+        <h1>{% if participation %}Deine Fahrgemeinschaft{% else %}Teilnahme an einer Fahrgemeinschaft{% endif %}</h1>
         {% if access_error %}<p class="portal-alert" role="alert">{{ access_error }}</p>{% endif %}
 
         {% if participation %}
@@ -26,98 +26,40 @@
                 <input type="hidden" name="code">
                 <button type="submit">Zugang aus dem Link öffnen</button>
             </form>
-            <section class="portal-panel portal-context" aria-labelledby="portal-ride">
-                <h2 id="portal-ride">{% if participation.seat %}{{ participation.seat.session.course.name }}{% else %}Fahrvorschlag{% endif %}</h2>
-                <dl class="portal-trip">
-                    <div><dt>Schulungsort</dt><dd>{{ participation.case.get_school_display }}</dd></div>
-                    <div><dt>Hinfahrt</dt><dd><time datetime="{{ participation.case.travel_date|date:'Y-m-d' }}">{{ participation.case.travel_date|date:"d.m.Y" }}</time></dd></div>
-                    {% if participation.case.return_date %}<div><dt>Rückfahrt</dt><dd><time datetime="{{ participation.case.return_date|date:'Y-m-d' }}">{{ participation.case.return_date|date:"d.m.Y" }}</time></dd></div>{% endif %}
-                </dl>
-                {% if participation.case.departure_time_unknown or participation.case.return_time_unknown %}
-                    <p class="portal-note">Stimmt die Uhrzeiten für diesen Fahrabschnitt miteinander ab.</p>
-                {% endif %}
-                <div class="portal-attendee">
-                    <span class="visually-hidden">Teilnehmende Person</span>
-                    <strong>{{ participation.participant.name }}</strong>
-                    <span><span class="visually-hidden">E-Mail-Adresse</span>{{ participation.email }}</span>
+            <p id="portal-live-message" class="portal-live-message visually-hidden" role="status"></p>
+            <p id="portal-reopen" hidden><a class="portal-reopen-link" href="{% url 'ride_portal' %}">Teilnahmezugang öffnen</a></p>
+            <div id="portal-access-content">
+                <div id="portal-live" data-live-url="{% url 'ride_portal' %}" data-portal-view="{{ portal_scope }}">
+                    {% include "ride_portal/overview.html" %}
                 </div>
-                <ul class="portal-counts" role="list">
-                    <li class="portal-state">
-                        {% if not possible_peer_count %}Keine weitere Person kommt infrage
-                        {% elif possible_peer_count == 1 %}1 weitere Person kommt infrage
-                        {% else %}{{ possible_peer_count }} weitere Personen kommen infrage{% endif %}
-                    </li>
-                    {% if contacts %}
-                        <li class="portal-state portal-state-yes">
-                            Kontakte mit {{ contacts|length }} Person{{ contacts|length|pluralize:',en' }} geteilt
-                        </li>
-                    {% endif %}
-                </ul>
-            </section>
 
-            <section class="portal-panel" aria-labelledby="portal-reply">
-                <div class="portal-section-heading">
+                <section class="portal-panel" aria-labelledby="portal-reply">
                     <h2 id="portal-reply">Deine Rückmeldung</h2>
-                    {% if participation.answer == 'yes' %}
-                        <p class="portal-state portal-state-yes" role="status">Aktuelle Antwort: Ja</p>
-                    {% elif participation.answer == 'no' %}
-                        <p class="portal-state" role="status">Aktuelle Antwort: Nein</p>
-                    {% else %}
-                        <p class="portal-state">Antwort offen</p>
-                    {% endif %}
-                </div>
-                {% if contact_note %}<p class="portal-contact-note">{{ contact_note }}</p>{% endif %}
-                {% if participation.answer == 'yes' %}
-                    <p class="portal-note portal-answer-note">
-                        {% if contacts %}Geteilte Kontakte findest du unter dem Formular.{% else %}Kontakte werden angezeigt, sobald mindestens zwei Personen zugestimmt haben.{% endif %}
-                        Wähle „Nein“ und speichere, um deine Kontaktfreigabe zu widerrufen.
-                    </p>
-                {% elif participation.answer == 'no' %}
-                    <p class="portal-note portal-answer-note">Deine Kontaktdaten sind für diese Abfrage nicht freigegeben.</p>
-                {% endif %}
-                <form class="portal-reply" method="post" action="{% url 'ride_portal_reply' %}">
-                    {% csrf_token %}
-                    {% if reply_form.errors %}<p class="portal-alert" role="alert">Prüfe die markierten Angaben.</p>{% endif %}
-                    {{ reply_form.non_field_errors }}
-                    <div class="portal-choices">{{ reply_form.answer.as_field_group }}</div>
-                    <div class="portal-contact-fields">
-                        <div class="portal-choices">{{ reply_form.channels.as_field_group }}</div>
-                        <div class="portal-field portal-phone">{{ reply_form.phone.as_field_group }}</div>
-                        <div class="portal-field">{{ reply_form.brigade.as_field_group }}</div>
-                        <div class="portal-consent">
-                            <label for="{{ reply_form.consent.id_for_label }}">{{ reply_form.consent }} <span>{{ reply_form.consent.label }}</span></label>
-                            {{ reply_form.consent.errors }}
-                            {% if legal_links_available %}<p class="portal-note"><a href="{% url 'privacy_notice' %}">Datenschutzhinweise zur Teilnahme</a></p>{% endif %}
+                    <p class="portal-note">Wähle „Nein“ und speichere, um deine Kontaktfreigabe zu widerrufen.</p>
+                    <form class="portal-reply" method="post" action="{% url 'ride_portal_reply' %}">
+                        {% csrf_token %}
+                        {% if reply_form.errors %}<p class="portal-alert" role="alert">Prüfe die markierten Angaben.</p>{% endif %}
+                        {{ reply_form.non_field_errors }}
+                        <div class="portal-choices">{{ reply_form.answer.as_field_group }}</div>
+                        <div class="portal-contact-fields">
+                            <div class="portal-choices">{{ reply_form.channels.as_field_group }}</div>
+                            <div class="portal-field portal-phone">{{ reply_form.phone.as_field_group }}</div>
+                            <div class="portal-field">{{ reply_form.brigade.as_field_group }}</div>
+                            <div class="portal-consent">
+                                <label for="{{ reply_form.consent.id_for_label }}">{{ reply_form.consent }} <span>{{ reply_form.consent.label }}</span></label>
+                                {{ reply_form.consent.errors }}
+                                {% if legal_links_available %}<p class="portal-note"><a href="{% url 'privacy_notice' %}">Datenschutzhinweise zur Teilnahme</a></p>{% endif %}
+                            </div>
                         </div>
-                    </div>
-                    <button type="submit">Rückmeldung speichern</button>
-                </form>
-            </section>
-
-            {% if contacts %}
-                <section class="portal-panel portal-shared" aria-labelledby="portal-contacts">
-                    <h2 id="portal-contacts">Geteilte Kontakte</h2>
-                    <p class="portal-note">Stimmt euch direkt ab, wenn ihr gemeinsam fahren möchtet.</p>
-                    <ul class="portal-records">
-                        {% for contact in contacts %}
-                            <li>
-                                <h3>{{ contact.name }}</h3>
-                                <dl>
-                                    {% if contact.brigade %}<div><dt>Feuerwehr</dt><dd>{{ contact.brigade }}</dd></div>{% endif %}
-                                    {% if contact.email %}<div><dt>E-Mail-Adresse</dt><dd>{{ contact.email }}</dd></div>{% endif %}
-                                    {% if contact.phone %}<div><dt>{% if participation.case.is_test %}Testtelefon{% else %}Telefonnummer{% endif %}</dt><dd>{{ contact.phone }}</dd></div>{% endif %}
-                                    <div><dt>Kontaktkanäle</dt><dd>{{ contact.channels|join:", " }}</dd></div>
-                                </dl>
-                            </li>
-                        {% endfor %}
-                    </ul>
+                        <button type="submit">Rückmeldung speichern</button>
+                    </form>
                 </section>
-            {% endif %}
 
-            <form class="portal-logout" method="post" action="{% url 'ride_portal' %}">
-                {% csrf_token %}
-                <button class="portal-secondary" type="submit" name="action" value="logout">Abmelden</button>
-            </form>
+                <form class="portal-logout" method="post" action="{% url 'ride_portal' %}">
+                    {% csrf_token %}
+                    <button class="portal-secondary" type="submit" name="action" value="logout">Abmelden</button>
+                </form>
+            </div>
         {% else %}
             <section class="portal-panel" aria-labelledby="portal-access">
                 <h2 id="portal-access">Zugang öffnen</h2>
