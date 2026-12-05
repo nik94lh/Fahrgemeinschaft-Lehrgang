@@ -139,8 +139,8 @@ def _overview_context(participation):
 
 
 @sensitive_variables()
-def _render_portal(request, *, participation=None, form=None, access_error="", status=200):
-    context = {"code_form": AccessCodeForm(), "access_error": access_error}
+def _render_portal(request, *, participation=None, form=None, access_error="", session_ended=False, status=200):
+    context = {"code_form": AccessCodeForm(), "access_error": access_error, "session_ended": session_ended}
     if participation is not None:
         if form is None:
             form = RideReplyForm(is_test=participation.case.is_test, initial={
@@ -188,15 +188,15 @@ def ride_portal(request):
 
     grant = _grant(request)
     participation = active_participation(*grant) if grant[0] is not None else None
-    if grant[0] is not None and participation is None:
+    session_ended = grant[0] is not None and participation is None
+    if session_ended:
         request.session.pop(PORTAL_GRANT, None)
     if request.headers.get("X-BMS-Live") == "1":
         scope = request.headers.get("X-BMS-Portal-View", "")
         if participation is None or not constant_time_compare(scope, _portal_scope(request)):
             return HttpResponse(status=403, content_type="text/plain")
         return render(request, "ride_portal/overview.html", _overview_context(participation))
-    access_error = SESSION_ERROR if grant[0] is not None and participation is None else ""
-    return _render_portal(request, participation=participation, access_error=access_error)
+    return _render_portal(request, participation=participation, session_ended=session_ended)
 
 
 @sensitive_post_parameters("phone", "brigade")

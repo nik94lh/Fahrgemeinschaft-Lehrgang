@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.36.0
+
+- Das Teilnahmeportal zeigt freigegebene Kontakte direkt unter der Überschrift. Am PC stehen Kontakte und Rückmeldung neben der Fahrtübersicht. Auf dem Handy folgen die Abschnitte untereinander.
+- Ein neuer Teilnahmelink erklärt, dass der Zugangscode bereits eingetragen ist. Beim Aufruf ohne neuen Link erscheint eine beendete Sitzung als Hinweis am Formular.
+
 ## 0.35.0
 
 - Das Teilnahmeportal zeigt freigegebene Kontakte direkt unter den Fahrtdaten. Im sichtbaren Tab aktualisiert sich der Stand ungefähr alle 15 Sekunden, ohne die Eingaben im Rückmeldeformular zu verändern.

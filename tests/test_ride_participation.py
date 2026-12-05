@@ -386,6 +386,22 @@ class RideParticipationFlowTests(TestCase):
         self.assertFalse(code.encode() in denied_login.content, "The invalid access code must not be echoed.")
         self.assert_answers("pending", "pending", "pending")
 
+    def test_returning_after_expiry_shows_session_help_in_the_access_form(self):
+        (entry, code), *_ = self.start()
+        client = Client(enforce_csrf_checks=True)
+        self.login(client, code)
+        RideParticipation.objects.filter(pk=entry.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+
+        page = self.page(client)
+        self.assertContains(page, "Deine bisherige Sitzung ist beendet.")
+        self.assertContains(page, 'id="portal-code-instructions"')
+        self.assertNotContains(page, 'role="alert"')
+        self.assertNotContains(page, entry.participant.name)
+
+        invalid = self.post(client, PORTAL, code="synthetic-invalid-code")
+        self.assertContains(invalid, "Dieser Zugangscode ist ungültig", status_code=400)
+        self.assertContains(invalid, 'role="alert"', status_code=400)
+
     def test_portal_overview_rechecks_a_concurrent_withdrawal(self):
         (entry, first_code), (_, second_code), _ = self.start()
         first, second = (Client(enforce_csrf_checks=True) for _ in range(2))
