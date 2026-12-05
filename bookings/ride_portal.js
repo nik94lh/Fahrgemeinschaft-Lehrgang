@@ -13,6 +13,10 @@
         if (form && (shortCode.test(code) || legacyCode.test(code))) {
             form.elements.namedItem("code").value = code;
             form.hidden = false;
+            const instructions = document.getElementById("portal-code-instructions");
+            if (instructions) {
+                instructions.textContent = "Der Zugangscode aus deinem Link ist eingetragen. Wähle „Öffnen“.";
+            }
             form.querySelector('button[type="submit"]').focus();
         }
     }

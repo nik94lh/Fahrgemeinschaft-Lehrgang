@@ -9,15 +9,15 @@
     <style>{% include "ride_portal/style.css" %}{% if legal_links_available %}{% include "legal/style.css" %}{% endif %}</style>
     <script src="{% url 'ride_portal_script' %}" defer></script>
 </head>
-<body>
+<body class="portal-page">
     <header class="portal-header">
         <div class="portal-width">
-            <div class="portal-brand"><strong>BMS</strong><span>Fahrgemeinschaften</span></div>
+            <div class="portal-brand"><strong>BMS</strong><span aria-hidden="true">·</span><span>Fahrgemeinschaften</span></div>
             {% if participation.case.is_test %}<span class="portal-test">Testbetrieb</span>{% endif %}
         </div>
     </header>
     <main class="portal-width">
-        <h1>{% if participation %}Deine Fahrgemeinschaft{% else %}Teilnahme an einer Fahrgemeinschaft{% endif %}</h1>
+        <h1 id="portal-title">{% if participation %}Deine Fahrgemeinschaft{% else %}Teilnahme an einer Fahrgemeinschaft{% endif %}</h1>
         {% if access_error %}<p class="portal-alert" role="alert">{{ access_error }}</p>{% endif %}
 
         {% if participation %}
@@ -33,9 +33,8 @@
                     {% include "ride_portal/overview.html" %}
                 </div>
 
-                <section class="portal-panel" aria-labelledby="portal-reply">
+                <section class="portal-reply-section" aria-labelledby="portal-reply">
                     <h2 id="portal-reply">Deine Rückmeldung</h2>
-                    <p class="portal-note">Wähle „Nein“ und speichere, um deine Kontaktfreigabe zu widerrufen.</p>
                     <form class="portal-reply" method="post" action="{% url 'ride_portal_reply' %}">
                         {% csrf_token %}
                         {% if reply_form.errors %}<p class="portal-alert" role="alert">Prüfe die markierten Angaben.</p>{% endif %}
@@ -48,7 +47,7 @@
                             <div class="portal-consent">
                                 <label for="{{ reply_form.consent.id_for_label }}">{{ reply_form.consent }} <span>{{ reply_form.consent.label }}</span></label>
                                 {{ reply_form.consent.errors }}
-                                {% if legal_links_available %}<p class="portal-note"><a href="{% url 'privacy_notice' %}">Datenschutzhinweise zur Teilnahme</a></p>{% endif %}
+                                <p class="portal-note">Mit „Nein“ kannst du die Freigabe widerrufen.{% if legal_links_available %} <a href="{% url 'privacy_notice' %}">Datenschutzhinweise</a>{% endif %}</p>
                             </div>
                         </div>
                         <button type="submit">Rückmeldung speichern</button>
@@ -57,19 +56,17 @@
 
                 <form class="portal-logout" method="post" action="{% url 'ride_portal' %}">
                     {% csrf_token %}
-                    <button class="portal-secondary" type="submit" name="action" value="logout">Abmelden</button>
+                    <button type="submit" name="action" value="logout">Abmelden</button>
                 </form>
             </div>
         {% else %}
-            <section class="portal-panel" aria-labelledby="portal-access">
-                <h2 id="portal-access">Zugang öffnen</h2>
-                <p class="portal-note">Öffne den Link oder gib den Zugangscode aus deiner E-Mail ein. Jeder Code kann einmal verwendet werden.</p>
-                <form id="ride-portal-code" method="post" action="{% url 'ride_portal' %}">
-                    {% csrf_token %}
-                    <div class="portal-field">{{ code_form.code.as_field_group }}</div>
-                    <button type="submit">Öffnen</button>
-                </form>
-            </section>
+            <form class="portal-access-form" id="ride-portal-code" method="post" action="{% url 'ride_portal' %}" aria-labelledby="portal-title">
+                {% csrf_token %}
+                <p id="portal-code-instructions" class="portal-note" role="status">{% if session_ended %}Deine bisherige Sitzung ist beendet. {% endif %}Gib den Zugangscode aus deiner E-Mail ein.</p>
+                <div class="portal-field">{{ code_form.code.as_field_group }}</div>
+                <p class="portal-note portal-code-help">Jeder Code kann einmal verwendet werden.</p>
+                <button type="submit">Öffnen</button>
+            </form>
         {% endif %}
     </main>
     {% include "legal/footer.html" %}
