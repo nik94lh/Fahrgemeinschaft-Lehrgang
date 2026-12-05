@@ -33,15 +33,16 @@
                     {% include "ride_portal/overview.html" %}
                 </div>
 
-                <section class="portal-reply-section" aria-labelledby="portal-reply">
-                    <h2 id="portal-reply">Deine Rückmeldung</h2>
-                    <form class="portal-reply" method="post" action="{% url 'ride_portal_reply' %}">
+                <details class="portal-reply-section"{% if participation.answer == 'pending' or reply_form.errors %} open{% endif %}>
+                    <summary id="portal-reply">{% if participation.answer == 'pending' %}Deine Rückmeldung{% else %}Rückmeldung ändern{% endif %}</summary>
+                    <form class="portal-reply" method="post" action="{% url 'ride_portal_reply' %}" aria-labelledby="portal-reply">
                         {% csrf_token %}
                         {% if reply_form.errors %}<p class="portal-alert" role="alert">Prüfe die markierten Angaben.</p>{% endif %}
                         {{ reply_form.non_field_errors }}
                         <div class="portal-choices">{{ reply_form.answer.as_field_group }}</div>
                         <div class="portal-contact-fields">
                             <div class="portal-choices">{{ reply_form.channels.as_field_group }}</div>
+                            <p class="portal-note">{{ participation.participant.name }} · {{ participation.email }}</p>
                             <div class="portal-field portal-phone">{{ reply_form.phone.as_field_group }}</div>
                             <div class="portal-field">{{ reply_form.brigade.as_field_group }}</div>
                             <div class="portal-consent">
@@ -52,7 +53,7 @@
                         </div>
                         <button type="submit">Rückmeldung speichern</button>
                     </form>
-                </section>
+                </details>
 
                 <form class="portal-logout" method="post" action="{% url 'ride_portal' %}">
                     {% csrf_token %}

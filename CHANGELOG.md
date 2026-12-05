@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.36.1
+
+- Das Teilnahmeportal hebt jede geteilte Person als eigenen Kontakt hervor. Die Liste zeigt nur die freigegebenen Kontaktwege und die freiwillige Feuerwehrangabe.
+- Die Fahrtübersicht zeigt Lehrgang, Schulungsort und Fahrtdaten kompakt. Nach dem Speichern ist das Formular unter **Rückmeldung ändern** erreichbar.
+
 ## 0.36.0
 
 - Das Teilnahmeportal zeigt freigegebene Kontakte direkt unter der Überschrift. Am PC stehen Kontakte und Rückmeldung neben der Fahrtübersicht. Auf dem Handy folgen die Abschnitte untereinander.
