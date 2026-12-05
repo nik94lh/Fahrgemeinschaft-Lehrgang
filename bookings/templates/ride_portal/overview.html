@@ -1,35 +1,30 @@
 <div data-portal-overview data-contact-count="{{ contacts|length }}">
-    <div class="portal-summary">
-        {% if contacts %}
-            <p class="portal-confirmed" data-portal-contact-info>Kontakte mit {{ contacts|length }} Person{{ contacts|length|pluralize:',en' }} geteilt</p>
-        {% endif %}
-        {% if contact_note %}<p class="portal-note">{{ contact_note }}</p>{% endif %}
-        {% if not contacts or possible_peer_count > contacts|length %}
-            <p class="portal-note">
-                {% if not possible_peer_count %}Keine weitere Person kommt infrage.
-                {% elif possible_peer_count == 1 %}1 weitere Person kommt infrage.
-                {% else %}{{ possible_peer_count }} weitere Personen kommen infrage.{% endif %}
-            </p>
-        {% endif %}
-        {% if participation.answer == 'yes' and not contacts %}
-            <p class="portal-note">Hier erscheinen die Kontakte, sobald mindestens zwei Personen zugestimmt haben.</p>
-        {% endif %}
-    </div>
+    {% if contact_note or not contacts %}
+        <p class="portal-summary portal-note">
+            {% if contact_note %}{{ contact_note }}
+            {% elif participation.answer == 'no' %}Du hast abgesagt.
+            {% elif not possible_peer_count %}{% if participation.answer == 'yes' %}Du hast zugesagt. {% endif %}Zurzeit kommt keine weitere Person infrage.
+            {% elif participation.answer == 'yes' %}Du hast zugesagt. Die Kontakte erscheinen, sobald eine weitere Person zustimmt.
+            {% elif possible_peer_count == 1 %}1 weitere Person kommt infrage.
+            {% else %}{{ possible_peer_count }} weitere Personen kommen infrage.{% endif %}
+        </p>
+    {% endif %}
 
     {% if contacts %}
         <section class="portal-shared" aria-labelledby="portal-contacts" data-portal-contact-info>
             <h2 id="portal-contacts">Geteilte Kontakte</h2>
-            <p class="portal-note">Stimmt eure gemeinsame Fahrt direkt miteinander ab.</p>
             <ul class="portal-records" role="list">
                 {% for contact in contacts %}
                     <li>
                         <h3>{{ contact.name }}</h3>
-                        <dl>
-                            {% if contact.brigade %}<div><dt>Feuerwehr</dt><dd>{{ contact.brigade }}</dd></div>{% endif %}
-                            {% if contact.email %}<div><dt>E-Mail</dt><dd>{{ contact.email }}</dd></div>{% endif %}
-                            {% if contact.phone %}<div><dt>{% if participation.case.is_test %}Testtelefon{% else %}Telefon{% endif %}</dt><dd>{{ contact.phone }}</dd></div>{% endif %}
-                            <div><dt>Kontaktwege</dt><dd>{{ contact.channels|join:", " }}</dd></div>
-                        </dl>
+                        {% if contact.brigade %}<p class="portal-note">{{ contact.brigade }}</p>{% endif %}
+                        {% if contact.email %}<p class="portal-contact-email"><a href="mailto:{{ contact.email|urlencode:'@' }}">{{ contact.email }}</a></p>{% endif %}
+                        {% if contact.phone %}
+                            <p class="portal-contact-phone">
+                                <span>{{ contact.phone }}</span>
+                                <span class="portal-note">{{ contact.phone_channels|join:" · " }}</span>
+                            </p>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>
@@ -38,21 +33,15 @@
 
     <section class="portal-context" aria-labelledby="portal-ride">
         <h2 id="portal-ride">Fahrtübersicht</h2>
-        {% if participation.seat %}<h3>{{ participation.seat.session.course.name }}</h3>{% endif %}
+        <p class="portal-venue">
+            {% if participation.seat %}<strong>{{ participation.seat.session.course.name }}</strong> · {% endif %}{{ participation.case.get_school_display }}
+        </p>
         <dl class="portal-trip">
-            <div><dt>Schulungsort</dt><dd>{{ participation.case.get_school_display }}</dd></div>
             <div><dt>Hinfahrt</dt><dd><time datetime="{{ participation.case.travel_date|date:'Y-m-d' }}">{{ participation.case.travel_date|date:"d.m.Y" }}</time></dd></div>
             {% if participation.case.return_date %}<div><dt>Rückfahrt</dt><dd><time datetime="{{ participation.case.return_date|date:'Y-m-d' }}">{{ participation.case.return_date|date:"d.m.Y" }}</time></dd></div>{% endif %}
         </dl>
         {% if participation.case.departure_time_unknown or participation.case.return_time_unknown %}
             <p class="portal-note">Stimmt die Uhrzeiten für diesen Fahrabschnitt miteinander ab.</p>
         {% endif %}
-        <dl class="portal-attendee">
-            <div><dt>Deine Angaben</dt><dd>{{ participation.participant.name }}<br>{{ participation.email }}</dd></div>
-            <div>
-                <dt class="visually-hidden">Teilnahmestatus</dt>
-                <dd class="portal-note">{% if participation.answer == 'yes' %}Aktuelle Antwort: Ja{% elif participation.answer == 'no' %}Aktuelle Antwort: Nein{% else %}Antwort offen{% endif %}</dd>
-            </div>
-        </dl>
     </section>
 </div>

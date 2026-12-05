@@ -59,45 +59,53 @@ a { color: var(--portal-accent); text-underline-offset: .16em; }
 .portal-note, .helptext { font-size: .92rem; }
 .portal-note + .portal-note { margin-block-start: .28rem; }
 
-.portal-summary {
-    margin-block-start: .45rem;
-    padding-block-end: 1rem;
-    border-block-end: 1px solid var(--portal-line);
-}
-.portal-confirmed { font-weight: 700; }
-.portal-shared, .portal-context { padding-block: 1rem; }
-.portal-shared { border-block-end: 1px solid var(--portal-line); }
+#portal-access-content { margin-block-start: 1.1rem; }
+.portal-summary { margin-block-end: .75rem; }
+.portal-shared, .portal-context { padding-block-end: 1rem; }
 .portal-records {
-    margin: .8rem 0 0;
+    margin: .6rem 0 0;
     padding: 0;
     list-style: none;
 }
-.portal-records li { padding-block-start: .75rem; border-block-start: 1px solid var(--portal-line); }
-.portal-records li + li { margin-block-start: .75rem; }
-.portal-records dl { margin-block-start: .35rem; font-size: .94rem; }
-.portal-records dl > div {
-    display: grid;
-    grid-template-columns: minmax(6.25rem, 26%) minmax(0, 1fr);
-    gap: .45rem;
-    padding-block: .1rem;
+.portal-records li {
+    padding: .65rem .8rem;
+    border-inline-start: 2px solid var(--portal-line);
+    background: var(--portal-wash);
 }
-.portal-trip { margin-block: .55rem; }
+.portal-records li + li { margin-block-start: .45rem; }
+.portal-contact-email { margin-block-start: .2rem; }
+.portal-contact-email a { display: inline-block; font-weight: 650; }
+.portal-contact-phone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .45rem;
+    margin-block-start: .15rem;
+}
+.portal-venue { font-size: .94rem; }
+.portal-trip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem 1rem;
+    margin-block: .35rem;
+    font-size: .9rem;
+}
 .portal-trip > div {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: .15rem 1rem;
-    padding-block: .48rem;
-    border-block-end: 1px solid var(--portal-line);
+    gap: .1rem .35rem;
 }
-.portal-trip dt, .portal-attendee dt { font-size: .9rem; }
 .portal-trip dd { font-weight: 650; }
-.portal-attendee { margin-block-start: .65rem; font-size: .94rem; }
-.portal-attendee dt { font-weight: 650; }
-.portal-attendee div + div { margin-block-start: .4rem; }
 
-.portal-reply-section { padding-block-start: 1rem; border-block-start: 1px solid var(--portal-line); }
-.portal-reply { margin-block-start: .75rem; }
+.portal-reply-section { border-block-start: 1px solid var(--portal-line); }
+.portal-reply-section summary {
+    min-block-size: 2.75rem;
+    padding-block: .62rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+.portal-reply-section summary::marker { color: var(--portal-accent); }
+.portal-reply { margin-block-start: .45rem; }
 fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 legend, .portal-field label { padding: 0; font-weight: 650; }
 #id_answer, #id_channels { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
@@ -209,14 +217,19 @@ button:hover, .portal-reopen-link:hover { background: var(--portal-accent-hover)
     #portal-access-content {
         display: grid;
         grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+        grid-template-areas:
+            "status status"
+            "contacts trip"
+            "reply trip"
+            "logout logout";
         column-gap: 2rem;
     }
     #portal-live, [data-portal-overview] { display: contents; }
-    .portal-summary { grid-area: 1 / 1 / 2 / -1; margin-block-end: 1rem; }
-    .portal-shared { grid-area: 2 / 1; padding-block-start: 0; }
-    .portal-context { grid-area: 2 / 2 / 4; padding: 0 0 0 1.5rem; border-inline-start: 1px solid var(--portal-line); }
-    .portal-reply-section { grid-area: 3 / 1; padding-block-start: 1rem; border-block-start: 0; }
-    .portal-logout { grid-area: 4 / 1 / 5 / -1; }
+    .portal-summary { grid-area: status; }
+    .portal-shared { grid-area: contacts; }
+    .portal-context { grid-area: trip; padding: 0 0 0 1.5rem; border-inline-start: 1px solid var(--portal-line); }
+    .portal-reply-section { grid-area: reply; }
+    .portal-logout { grid-area: logout; }
 }
 @supports selector(:has(*)) {
     .portal-reply:not(:has(input[name="answer"][value="yes"]:checked)) .portal-contact-fields { display: none; }

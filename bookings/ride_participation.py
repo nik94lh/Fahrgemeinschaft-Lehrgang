@@ -371,7 +371,7 @@ def portal_overview(participation):
             "brigade": entry.brigade,
             "email": entry.email if "email" in entry.channels else "",
             "phone": entry.phone if _PHONE_CHANNELS.intersection(entry.channels) else "",
-            "channels": [_CHANNEL_LABELS[channel] for channel in entry.channels],
+            "phone_channels": [_CHANNEL_LABELS[channel] for channel in entry.channels if channel in _PHONE_CHANNELS],
         }
         for entry in available if entry.answer == RideParticipation.Answer.YES and entry.consented_at
     ]

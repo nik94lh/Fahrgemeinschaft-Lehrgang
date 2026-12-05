@@ -223,7 +223,7 @@ class RideParticipationFlowTests(TestCase):
 
         for client in (first, second):
             self.reply(client, "yes", channels=["email"], consent="on")
-        self.assertContains(self.page(first), "Kontakte mit 1 Person geteilt")
+        self.assertContains(self.page(first), 'data-contact-count="1"')
         self.assertFalse(RideNotice.objects.filter(kind="new_peer").exists())
 
         self.reply(third, "yes", channels=["email"], consent="on")
@@ -231,7 +231,7 @@ class RideParticipationFlowTests(TestCase):
         self.reply(third, "yes", channels=["email"], consent="on", brigade="Synthetische Feuerwehr")
 
         first_page = self.page(first)
-        self.assertContains(first_page, "Kontakte mit 2 Personen geteilt")
+        self.assertContains(first_page, 'data-contact-count="2"')
         self.assertNotContains(first_page, "Eine weitere Person hat zugesagt")
         self.assertNotContains(first_page, "Mindestens zwei Personen haben zugesagt.")
         updates = list(RideNotice.objects.filter(kind="new_peer"))
@@ -245,12 +245,12 @@ class RideParticipationFlowTests(TestCase):
 
         self.reply(third, "no")
         first_page = self.page(first)
-        self.assertContains(first_page, "Kontakte mit 1 Person geteilt")
+        self.assertContains(first_page, 'data-contact-count="1"')
         self.assertContains(first_page, "Eine Zusage wurde nachträglich zurückgezogen.", count=1)
 
         self.reply(third, "yes", channels=["email"], consent="on")
         first_page = self.page(first)
-        self.assertContains(first_page, "Kontakte mit 2 Personen geteilt")
+        self.assertContains(first_page, 'data-contact-count="2"')
         self.assertNotContains(first_page, "Eine Zusage wurde nachträglich zurückgezogen")
         self.assertNotContains(first_page, "Eine weitere Person hat zugesagt")
 
@@ -260,6 +260,7 @@ class RideParticipationFlowTests(TestCase):
         first_person, second_person, third_person = self.people[:3]
         for client, code in ((first, first_code), (second, second_code), (third, third_code)):
             self.login(client, code)
+        self.assertContains(self.page(first), '<details class="portal-reply-section" open>')
         first_fields = {"channels": ["email"], "phone": "000000001", "consent": "on"}
         second_fields = {
             "channels": ["whatsapp", "call"], "phone": "000000002", "consent": "on",
@@ -273,7 +274,12 @@ class RideParticipationFlowTests(TestCase):
         self.reply(first, "yes", **first_fields)
         self.reply(first, "yes", **first_fields)
         self.assert_answers("yes", "pending", "pending")
-        self.assertNotContains(self.page(first), second_person.name)
+        answered = self.page(first)
+        self.assertContains(answered, '<details class="portal-reply-section">')
+        self.assertContains(answered, "Rückmeldung ändern")
+        self.assertNotContains(answered, second_person.name)
+        invalid_edit = self.post(first, REPLY, answer="yes", channels=["call"], consent="on")
+        self.assertContains(invalid_edit, '<details class="portal-reply-section" open>', status_code=400)
         self.assertFalse(RideNotice.objects.filter(kind=RideNotice.Kind.CONTACTS).exists())
 
         self.reply(second, "yes", **second_fields)
@@ -293,13 +299,14 @@ class RideParticipationFlowTests(TestCase):
         first_page = self.page(first)
         self.assertContains(first_page, second_person.name)
         self.assertContains(first_page, second_fields["phone"])
+        self.assertContains(first_page, "WhatsApp · Anruf")
         self.assertContains(first_page, second_fields["brigade"])
         self.assertContains(first_page, 'id="portal-contacts"')
         self.assertLess(first_page.content.index(b'id="portal-contacts"'), first_page.content.index(b'id="portal-reply"'))
         self.assertNotContains(first_page, second_person.email)
         self.assertNotContains(first_page, third_person.name)
         second_page = self.page(second)
-        self.assertContains(second_page, first_person.email)
+        self.assertContains(second_page, f'href="mailto:{first_person.email}"')
         self.assertNotContains(second_page, first_fields["phone"])
         self.assertNotContains(second_page, third_person.name)
         third_page = self.page(third)
@@ -334,14 +341,14 @@ class RideParticipationFlowTests(TestCase):
         self.assertNotContains(page, entry.token_digest)
 
         before = self.live_overview(first, scope)
-        self.assertContains(before, "Aktuelle Antwort: Ja")
+        self.assertContains(before, "Die Kontakte erscheinen, sobald eine weitere Person zustimmt.")
         self.assertNotContains(before, peer.email)
         self.assertNotContains(before, "<form")
         self.assertIn("no-store", before.headers["Cache-Control"])
 
         self.reply(second, "yes", channels=["email"], consent="on")
         released = self.live_overview(first, scope)
-        self.assertContains(released, "Kontakte mit 1 Person geteilt")
+        self.assertContains(released, 'data-contact-count="1"')
         self.assertContains(released, peer.email)
         self.assertNotContains(released, peer.token_digest)
 
@@ -350,6 +357,8 @@ class RideParticipationFlowTests(TestCase):
         self.assertContains(withdrawn, "Eine Zusage wurde nachträglich zurückgezogen.")
         self.assertNotContains(withdrawn, peer.email)
         self.assertNotContains(withdrawn, 'id="portal-contacts"')
+        self.reply(first, "no")
+        self.assertContains(self.live_overview(first, scope), "Du hast abgesagt.")
 
     def test_live_overview_is_bound_to_an_active_portal_session(self):
         (entry, first_code), (peer, second_code), _ = self.start()
