@@ -1,0 +1,65 @@
+{% extends "workspace/base.html" %}
+{% block title %}Teilnahmetexte{% endblock %}
+{% block main_layout %} class="workspace-main-wide"{% endblock %}
+{% block live_region %}{% endblock %}
+{% block page_styles %}
+    .ride-text-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-block-end: 1rem; }
+    .ride-text-tabs [aria-current="page"] { background: #eaf2ff; border-color: var(--accent); color: var(--accent); }
+    .ride-text-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .ride-text-grid textarea {
+        inline-size: 100%;
+        margin-block-start: .25rem;
+        padding: .6rem;
+        border: 1px solid var(--line);
+        border-radius: .45rem;
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+        resize: vertical;
+    }
+    .ride-text-grid .helptext { display: block; color: var(--muted); font-size: .9rem; }
+    .ride-text-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block-start: 1.15rem; }
+    .ride-text-actions button { inline-size: auto; margin: 0; }
+    .ride-text-mail { margin-block-end: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    .ride-text-subject div { grid-template-columns: max-content minmax(0, 1fr); }
+    @media (max-width: 780px) {
+        .ride-text-grid { grid-template-columns: minmax(0, 1fr); }
+        .ride-text-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ride-text-tabs a { justify-content: center; padding-inline: .5rem; text-align: center; font-size: .9rem; }
+    }
+{% endblock %}
+{% block content %}
+    <h1 class="visually-hidden">Teilnahmetexte</h1>
+    <nav class="ride-text-tabs" aria-label="Textvorlagen">
+        {% for link in template_links %}
+            <a class="button-link" href="{{ link.url }}"{% if link.kind == kind %} aria-current="page"{% endif %}>{{ link.label }}</a>
+        {% endfor %}
+    </nav>
+    {% if saved %}<p class="notice" role="status">Die Texte wurden gespeichert.</p>{% endif %}
+    <div class="ride-text-grid">
+        <section class="panel" aria-labelledby="ride-text-title">
+            <h2 id="ride-text-title">{{ label }}</h2>
+            <form method="post" action="{{ editor_url }}">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <div class="ride-text-actions">
+                    <button type="submit" class="secondary-button" name="action" value="preview">Vorschau aktualisieren</button>
+                    <button type="submit" name="action" value="save">Speichern</button>
+                    <a class="button-link" href="{{ standard_url }}">Standard laden</a>
+                </div>
+            </form>
+        </section>
+        <section class="panel" aria-labelledby="ride-text-preview"{% if preview_requested %} tabindex="-1" autofocus{% endif %}>
+            <h2 id="ride-text-preview">Vorschau</h2>
+            {% if mail_preview %}
+                <p class="quiet">E-Mail mit Beispieldaten</p>
+                <dl class="details ride-text-subject"><div><dt>Betreff</dt><dd>{{ mail_preview.subject }}</dd></div></dl>
+                <pre class="ride-text-mail">{{ mail_preview.body }}</pre>
+            {% else %}
+                <dl class="details">
+                    {% for label, value in portal_preview %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+                </dl>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

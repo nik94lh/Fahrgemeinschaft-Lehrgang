@@ -63,7 +63,7 @@
         {% else %}
             <form class="portal-access-form" id="ride-portal-code" method="post" action="{% url 'ride_portal' %}" aria-labelledby="portal-title">
                 {% csrf_token %}
-                <p id="portal-code-instructions" class="portal-note" role="status">{% if session_ended %}Deine bisherige Sitzung ist beendet. {% endif %}Gib den Zugangscode aus deiner E-Mail ein.</p>
+                <p id="portal-code-instructions" class="portal-note" role="status">{% if session_ended %}Deine bisherige Sitzung ist beendet. {% endif %}{{ portal_text.access_hint }}</p>
                 <div class="portal-field">{{ code_form.code.as_field_group }}</div>
                 <p class="portal-note portal-code-help">Jeder Code kann einmal verwendet werden.</p>
                 <button type="submit">Öffnen</button>

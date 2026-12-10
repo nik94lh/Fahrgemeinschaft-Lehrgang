@@ -35,6 +35,23 @@
     .listing-table td::before { content: none; }
     .listing-profile-link { display: inline-block; padding-block: .24rem; }
     .booking-list tbody tr { grid-template-columns: minmax(0, 1fr); }
+    .booking-list thead {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+    }
+    .booking-list thead tr { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0 0 .65rem; }
+    .booking-list thead th { padding: 0; border: 0; background: none; }
+    .booking-list thead th:not([data-sort-column]) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .booking-list .booking-sort-control { min-height: 2.75rem; padding-inline: .5rem; border: 1px solid var(--line); }
     .booking-list .booking-course { font-size: 1.06rem; }
     .booking-list .listing-meta { color: var(--muted); font-size: .88rem; }
     .booking-list .booking-status-cell { inline-size: auto; }

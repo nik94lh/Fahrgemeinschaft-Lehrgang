@@ -23,7 +23,7 @@ NAVIGATION_GROUPS = (
     ("Lehrgänge", ("overview", "bookings", "calendar", "people", "brigades", "review")),
     ("Fahrten", ("rides", "ride_history", "statistics")),
     ("E-Mail", ("mail_receipts", "preview", "mailbox", "outbound_settings")),
-    ("Verwaltung", ("account_list", "workspace_settings", "admin_mfa_policy", "legal_settings_save")),
+    ("Verwaltung", ("account_list", "workspace_settings", "ride_text_editor", "admin_mfa_policy", "legal_settings_save")),
 )
 NAVIGATION_LABELS = SECTIONS | {
     "ride_history": "Verlauf",
@@ -32,8 +32,9 @@ NAVIGATION_LABELS = SECTIONS | {
     "account_list": "Benutzer",
     "admin_mfa_policy": "Sicherheit",
     "legal_settings_save": "Rechtstexte",
+    "ride_text_editor": "Teilnahmetexte",
 }
-_SECURE_ADMIN_PAGES = frozenset({"outbound_settings", "admin_mfa_policy", "legal_settings_save"})
+_SECURE_ADMIN_PAGES = frozenset({"outbound_settings", "admin_mfa_policy", "legal_settings_save", "ride_text_editor"})
 
 
 def section_actions(section):

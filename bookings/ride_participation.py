@@ -27,6 +27,7 @@ from .models import (
 )
 from .ride_codes import code_digest, compact_code_v1, display_code, group_short_code, legacy_code, normalize_code
 from .ride_segments import ride_segments
+from .ride_texts import render_ride_mail, ride_texts
 from .rides_matching import BERLIN, ride_scope
 from .services import _lock_import
 from .visibility import visible_seat_condition
@@ -446,15 +447,6 @@ def record_ride_reply(participation_id, token_digest, *, answer, brigade="", pho
     return entry
 
 
-def notice_message(notice):
-    return {
-        RideNotice.Kind.INVITATION: "Für deinen Lehrgang kommt eine Fahrgemeinschaft infrage.",
-        RideNotice.Kind.CONTACTS: "Mindestens zwei Personen haben zugesagt. Die Kontaktdaten sind im Portal verfügbar.",
-        RideNotice.Kind.NEW_PEER: "Eine weitere Person hat zugesagt und ihre Kontaktdaten freigegeben.",
-        RideNotice.Kind.WITHDRAWAL: "Eine Zusage wurde nachträglich zurückgezogen. Die Kontaktliste wurde aktualisiert.",
-    }[notice.kind]
-
-
 @sensitive_variables()
 def notice_preview(notice, *, access_code=None):
     participation = notice.participation
@@ -463,43 +455,13 @@ def notice_preview(notice, *, access_code=None):
     start = case.travel_date.strftime("%d.%m.%Y")
     period = start if case.return_date == case.travel_date else f"{start} bis {case.return_date:%d.%m.%Y}"
     course = participation.session.course.name if participation.session else "Lehrgang"
-    label, action = {
-        RideNotice.Kind.INVITATION: (
-            "Mögliche Fahrgemeinschaft",
-            "Gib bitte an, ob du Interesse an der Fahrgemeinschaft hast. "
-            "Bei einer Zusage wählst du die Kontaktwege, die du freigeben willst.",
-        ),
-        RideNotice.Kind.CONTACTS: (
-            "Kontakte freigegeben",
-            "Melde dich im Teilnahmeportal an, um die freigegebenen Kontaktdaten zu sehen und euch abzusprechen.",
-        ),
-        RideNotice.Kind.NEW_PEER: (
-            "Weitere Zusage",
-            "Die aktualisierte Kontaktliste findest du im Teilnahmeportal.",
-        ),
-        RideNotice.Kind.WITHDRAWAL: (
-            "Rückmeldung zur Fahrgemeinschaft geändert",
-            "Den aktuellen Stand findest du im Teilnahmeportal.",
-        ),
-    }[notice.kind]
     code = group_short_code(access_code) if access_code else invite_code(participation)
     portal = f"https://{settings.RIDE_PORTAL_HOST}{reverse('ride_portal')}"
-    link = f"{portal}#{code}"
-    return {
-        "recipient": participation.email,
-        "subject": ("Testvorschau · " if case.is_test else "") + f"{label} · {school} · {period}",
-        "body": (
-            f"Hallo {participation.participant.name},\n\n"
-            f"{course} · {school} · {period}\n\n"
-            f"{notice_message(notice)} {action}\n\n"
-            f"Direkt zum Teilnahmeportal: {link}\n"
-            f"Alternativ öffne {portal} und gib deinen persönlichen Zugangscode ein: {code}\n"
-            + ("Der Zugangscode ist einmal verwendbar und 24 Stunden gültig."
-               if access_code else "Der Zugangscode ist einmal verwendbar.")
-        ),
-        "link": link,
-        "code": code,
-    }
+    return render_ride_mail(
+        ride_texts(notice.kind), name=participation.participant.name, course=course,
+        school=school, period=period, portal=portal, code=code, is_test=case.is_test,
+        timed_code=bool(access_code),
+    ) | {"recipient": participation.email}
 
 
 @sensitive_variables()

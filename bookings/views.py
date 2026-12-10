@@ -13,7 +13,7 @@ from accounts.access import can_view
 from mailimport.participant_settings import get_functional_addresses
 
 from .booking_delete_view import BOOKING_DELETED_SESSION_KEY
-from .booking_search import booking_filters, booking_id_query
+from .booking_search import booking_filters, booking_id_query, booking_sort, booking_sort_headings, order_bookings
 from .booking_state import booking_missing_fields
 from .booking_status import booking_status_cards, booking_status_prefetches
 from .models import BookingStatus, EmailEvent, RideCase, School
@@ -24,12 +24,6 @@ from .visibility import production_mode, visible_events, visible_seats, visible_
 
 
 PENDING_BOOKING_STATUSES = (BookingStatus.APPROVED, BookingStatus.AWAITING_CONFIRMATION)
-
-
-def _seats():
-    return visible_seats().select_related("session__course", "participant").order_by(
-        "session__starts_at", "session__course__name", "pk"
-    )
 
 
 @never_cache
@@ -88,7 +82,9 @@ def bookings(request):
     selected_status = filters.get("status", "")
     selected_school = filters.get("school", "")
     query = filters.get("q", "")
-    seats = _seats()
+    sort = booking_sort(request.GET)
+    sort_params = {"sort": sort} if sort else {}
+    seats = visible_seats().select_related("session__course", "participant")
     if selected_status == "pending":
         seats = seats.filter(status__in=PENDING_BOOKING_STATUSES)
     elif selected_status:
@@ -110,13 +106,15 @@ def bookings(request):
             if booking_id is not None:
                 matches |= Q(pk=booking_id)
             seats = seats.filter(matches)
-    seats = seats.prefetch_related(*booking_status_prefetches())
+    seats = order_bookings(seats, sort).prefetch_related(*booking_status_prefetches())
     page_obj = Paginator(seats, 25).get_page(request.GET.get("page"))
-    detail_params = filters.copy()
+    detail_params = filters | sort_params
     if page_obj.number > 1:
         detail_params["list_page"] = page_obj.number
     imported = not production_mode() and request.GET.get("importiert") == "1"
-    pagination_params = filters | {"importiert": "1"} if imported else filters
+    pagination_params = filters | sort_params
+    if imported:
+        pagination_params["importiert"] = "1"
     functional_addresses = set(get_functional_addresses()) if page_obj else set()
     booking_rows = [
         {
@@ -137,6 +135,9 @@ def bookings(request):
         "selected_status": selected_status,
         "selected_school": selected_school,
         "query": query,
+        "sort": sort,
+        "sort_headings": booking_sort_headings(filters, sort),
+        "clear_filters_url": reverse("bookings", query=sort_params),
         "querystring": urlencode(pagination_params),
         "detail_querystring": urlencode(detail_params),
     })

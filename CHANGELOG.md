@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.37.0
+
+- **Buchungen** lassen sich nach Name, Lehrgang und Zeitraum über alle Ergebnisseiten sortieren. Ein dritter Klick stellt die ursprüngliche Reihenfolge wieder her.
+- Unter **Verwaltung → Teilnahmetexte** können Administratoren die Betreffzeilen und Nachrichtentexte für Einladung, Kontaktfreigabe, weitere Zusage und zurückgezogene Zusage sowie ausgewählte Hinweise im Teilnahmeportal bearbeiten. Die Vorschau verwendet Beispieldaten.
+
 ## 0.36.2
 
 - Zugeordnete Buchungen eines Fahrgemeinschaftsvorschlags lassen sich nach Name, Lehrgang und Zeitraum sortieren. Ein weiterer Klick kehrt die Reihenfolge um. Der dritte Klick stellt die ursprüngliche Reihenfolge wieder her.

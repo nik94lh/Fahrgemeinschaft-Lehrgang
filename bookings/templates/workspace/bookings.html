@@ -8,6 +8,7 @@
     {% if deleted_booking_id %}<p class="notice" role="status">Buchung {{ deleted_booking_id|stringformat:"d" }} wurde endgültig gelöscht.</p>{% endif %}
     {% if imported %}<p class="notice" role="status">Die E-Mail wurde ausgewertet.{% if workspace_view.review %} Nicht eindeutige Ereignisse findest du unter <a href="{% url 'review' %}">Klärung</a>.{% endif %}</p>{% endif %}
     <form class="panel filters listing-filters booking-filters" method="get" role="search" aria-label="Buchungen filtern">
+        {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
         <label class="booking-query">Lehrgang, Person, Referenz oder Buchungs-ID<input name="q" type="search" maxlength="100" value="{{ query }}"></label>
         <label>Schulungsort
             <select name="school">
@@ -23,14 +24,20 @@
         </label>
         <div class="list-actions">
             <button type="submit">Filtern</button>
-            {% if query or selected_school or selected_status %}<a class="button-link list-clear" href="{% url 'bookings' %}">Filter zurücksetzen</a>{% endif %}
+            {% if query or selected_school or selected_status %}<a class="button-link list-clear" href="{{ clear_filters_url }}">Filter zurücksetzen</a>{% endif %}
         </div>
     </form>
-    <section class="panel">
+    <section class="panel" id="buchungsliste">
         {% if booking_rows %}
             <div class="table-scroll" tabindex="0" role="region" aria-label="Buchungsliste">
                 <table class="mobile-table listing-table booking-list" role="table" aria-label="Buchungsliste">
-                    <thead role="rowgroup"><tr role="row"><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Zeitraum</th><th scope="col">Teilnehmer/in</th><th scope="col">Status</th></tr></thead>
+                    <thead role="rowgroup"><tr role="row">
+                        {% include "workspace/booking_sort_heading.html" with column=sort_headings.course only %}
+                        <th scope="col">Schulungsort</th>
+                        {% include "workspace/booking_sort_heading.html" with column=sort_headings.period only %}
+                        {% include "workspace/booking_sort_heading.html" with column=sort_headings.name only %}
+                        <th scope="col">Status</th>
+                    </tr></thead>
                     <tbody role="rowgroup">{% for row in booking_rows %}{% with seat=row.seat %}
                         <tr role="row">
                             <td role="cell" class="booking-course" data-label="Lehrgang">
@@ -40,7 +47,7 @@
                             </td>
                             <td role="cell" class="listing-meta booking-venue" data-label="Schulungsort">{{ seat.session.get_venue_display }}</td>
                             <td role="cell" class="listing-meta" data-label="Zeitraum">{% include "workspace/session_period.html" with session=seat.session only %}</td>
-                            <td role="cell" class="booking-person" data-label="Teilnehmer/in">{% if seat.participant %}{{ seat.participant.name }}{% else %}<span class="quiet">Teilnehmer nicht zugeordnet</span>{% endif %}</td>
+                            <td role="cell" class="booking-person" data-label="Name">{% if seat.participant %}{{ seat.participant.name }}{% else %}<span class="quiet">Teilnehmer nicht zugeordnet</span>{% endif %}</td>
                             <td role="cell" data-label="Status" class="booking-status-cell">
                                 <div>
                                     <span class="status-label status-{{ seat.status }}">{{ seat.get_status_display }}</span>

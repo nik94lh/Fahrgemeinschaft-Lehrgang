@@ -26,6 +26,7 @@ from .ride_participation import (
     redeem_ride_code,
     validate_ride_phone,
 )
+from .ride_texts import DEFAULT_RIDE_TEXTS, PORTAL_TEXT_KEY, ride_texts
 
 
 PORTAL_GRANT = "ride_participation_grant"
@@ -45,7 +46,7 @@ class AccessCodeForm(forms.Form):
 
 class RideReplyForm(forms.Form):
     answer = forms.ChoiceField(
-        label="Hast du Interesse an der Fahrgemeinschaft?", choices=(("yes", "Ja"), ("no", "Nein")),
+        choices=(("yes", "Ja"), ("no", "Nein")),
         widget=forms.RadioSelect,
     )
     brigade = forms.CharField(label="Feuerwehr (optional)", max_length=120, required=False)
@@ -62,9 +63,10 @@ class RideReplyForm(forms.Form):
         required=False,
     )
 
-    def __init__(self, *args, is_test=True, **kwargs):
+    def __init__(self, *args, is_test=True, reply_question=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.is_test = is_test
+        self.fields["answer"].label = reply_question or DEFAULT_RIDE_TEXTS[PORTAL_TEXT_KEY]["reply_question"]
         if is_test:
             self.fields["phone"].label = "Testtelefon"
             self.fields["phone"].help_text = "Zum Beispiel 000 000 001."
@@ -139,11 +141,16 @@ def _overview_context(participation):
 
 
 @sensitive_variables()
-def _render_portal(request, *, participation=None, form=None, access_error="", session_ended=False, status=200):
-    context = {"code_form": AccessCodeForm(), "access_error": access_error, "session_ended": session_ended}
+def _render_portal(request, *, participation=None, form=None, access_error="", session_ended=False, status=200, text=None):
+    if text is None:
+        text = ride_texts(PORTAL_TEXT_KEY)
+    context = {
+        "code_form": AccessCodeForm(), "access_error": access_error,
+        "session_ended": session_ended, "portal_text": text,
+    }
     if participation is not None:
         if form is None:
-            form = RideReplyForm(is_test=participation.case.is_test, initial={
+            form = RideReplyForm(is_test=participation.case.is_test, reply_question=text["reply_question"], initial={
                 "answer": participation.answer if participation.answer != "pending" else "",
                 "brigade": participation.brigade,
                 "channels": participation.channels,
@@ -195,7 +202,9 @@ def ride_portal(request):
         scope = request.headers.get("X-BMS-Portal-View", "")
         if participation is None or not constant_time_compare(scope, _portal_scope(request)):
             return HttpResponse(status=403, content_type="text/plain")
-        return render(request, "ride_portal/overview.html", _overview_context(participation))
+        return render(request, "ride_portal/overview.html", {
+            **_overview_context(participation), "portal_text": ride_texts(PORTAL_TEXT_KEY),
+        })
     return _render_portal(request, participation=participation, session_ended=session_ended)
 
 
@@ -211,7 +220,8 @@ def ride_portal_reply(request):
         request.session.pop(PORTAL_GRANT, None)
         return _render_portal(request, access_error=SESSION_ERROR, status=403)
 
-    form = RideReplyForm(request.POST, is_test=participation.case.is_test)
+    text = ride_texts(PORTAL_TEXT_KEY)
+    form = RideReplyForm(request.POST, is_test=participation.case.is_test, reply_question=text["reply_question"])
     if form.is_valid():
         try:
             record_ride_reply(*grant, **form.cleaned_data)
@@ -223,7 +233,7 @@ def ride_portal_reply(request):
             form.add_error(None, str(error))
         else:
             return redirect("ride_portal")
-    return _render_portal(request, participation=participation, form=form, status=400)
+    return _render_portal(request, participation=participation, form=form, status=400, text=text)
 
 
 @_private_response

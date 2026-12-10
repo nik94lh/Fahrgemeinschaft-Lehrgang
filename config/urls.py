@@ -24,6 +24,7 @@ from bookings.ride_inquiry_views import ride_automation, ride_inquiry_start, rid
 from bookings.ride_management import ride_confirm, ride_remove, ride_restore
 from bookings.ride_portal import ride_portal, ride_portal_reply, ride_portal_script
 from bookings.ride_settings import rides_settings, workspace_settings
+from bookings.ride_text_views import ride_text_editor
 from bookings.ride_simulation import (
     ride_simulation,
     ride_simulation_open,
@@ -99,6 +100,7 @@ urlpatterns = [
     path("einstellungen/", workspace_settings, name="workspace_settings"),
     path("einstellungen/sicherheit/", admin_mfa_policy, name="admin_mfa_policy"),
     path("einstellungen/rechtliches/", legal_settings_save, name="legal_settings_save"),
+    path("einstellungen/teilnahmetexte/", ride_text_editor, name="ride_text_editor"),
     path("einstellungen/impressum-entwurf/", legal_draft, name="legal_draft"),
     path("kalender/", calendar, name="calendar"),
     path("kalender/<int:session_id>/", calendar_detail, name="calendar_detail"),
