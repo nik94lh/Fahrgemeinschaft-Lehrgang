@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.36.2
+
+- Zugeordnete Buchungen eines Fahrgemeinschaftsvorschlags lassen sich nach Name, Lehrgang und Zeitraum sortieren. Ein weiterer Klick kehrt die Reihenfolge um. Der dritte Klick stellt die ursprüngliche Reihenfolge wieder her.
+
 ## 0.36.1
 
 - Das Teilnahmeportal hebt jede geteilte Person als eigenen Kontakt hervor. Die Liste zeigt nur die freigegebenen Kontaktwege und die freiwillige Feuerwehrangabe.
