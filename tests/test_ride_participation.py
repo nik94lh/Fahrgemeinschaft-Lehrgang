@@ -13,7 +13,8 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from bookings.models import (
-    BookingStatus, Course, CourseSeat, CourseSession, Participant, RideCase, RideNotice, RideParticipation, School,
+    BookingStatus, Course, CourseSeat, CourseSession, Participant, RideCase, RideConfiguration,
+    RideNotice, RideParticipation, School,
 )
 from bookings.ride_participation import (
     active_participation, invite_code, notice_preview, participation_for_code, portal_overview, start_ride_inquiry,
@@ -359,6 +360,27 @@ class RideParticipationFlowTests(TestCase):
         self.assertNotContains(withdrawn, 'id="portal-contacts"')
         self.reply(first, "no")
         self.assertContains(self.live_overview(first, scope), "Du hast abgesagt.")
+
+    def test_portal_uses_configured_copy_for_the_form_waiting_note_and_shared_contacts(self):
+        RideConfiguration.objects.create(text_overrides={"portal": {
+            "reply_question": "Möchtest du gemeinsam zur Schule fahren?",
+            "waiting_hint": "Sobald jemand zusagt, siehst du die Kontakte.",
+            "contacts_heading": "Mitfahrkontakte",
+        }})
+        (_, first_code), (_, second_code), _ = self.start()
+        first, second = (Client(enforce_csrf_checks=True) for _ in range(2))
+        self.login(first, first_code)
+        self.login(second, second_code)
+        self.assertContains(self.page(first), "Möchtest du gemeinsam zur Schule fahren?")
+        invalid = self.post(first, REPLY, answer="yes", channels=["email"])
+        self.assertContains(invalid, "Möchtest du gemeinsam zur Schule fahren?", status_code=400)
+        self.reply(first, "yes", channels=["email"], consent="on")
+        waiting = self.page(first)
+        self.assertContains(waiting, "Sobald jemand zusagt, siehst du die Kontakte.")
+        self.reply(second, "yes", channels=["email"], consent="on")
+        shared = self.live_overview(first, waiting.context["portal_scope"])
+        self.assertContains(shared, '<h2 id="portal-contacts">Mitfahrkontakte</h2>', html=True)
+        self.assertNotContains(shared, "Sobald jemand zusagt, siehst du die Kontakte.")
 
     def test_live_overview_is_bound_to_an_active_portal_session(self):
         (entry, first_code), (peer, second_code), _ = self.start()

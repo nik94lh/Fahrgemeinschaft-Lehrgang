@@ -4,7 +4,7 @@
             {% if contact_note %}{{ contact_note }}
             {% elif participation.answer == 'no' %}Du hast abgesagt.
             {% elif not possible_peer_count %}{% if participation.answer == 'yes' %}Du hast zugesagt. {% endif %}Zurzeit kommt keine weitere Person infrage.
-            {% elif participation.answer == 'yes' %}Du hast zugesagt. Die Kontakte erscheinen, sobald eine weitere Person zustimmt.
+            {% elif participation.answer == 'yes' %}Du hast zugesagt. {{ portal_text.waiting_hint }}
             {% elif possible_peer_count == 1 %}1 weitere Person kommt infrage.
             {% else %}{{ possible_peer_count }} weitere Personen kommen infrage.{% endif %}
         </p>
@@ -12,7 +12,7 @@
 
     {% if contacts %}
         <section class="portal-shared" aria-labelledby="portal-contacts" data-portal-contact-info>
-            <h2 id="portal-contacts">Geteilte Kontakte</h2>
+            <h2 id="portal-contacts">{{ portal_text.contacts_heading }}</h2>
             <ul class="portal-records" role="list">
                 {% for contact in contacts %}
                     <li>

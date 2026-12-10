@@ -26,7 +26,7 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
                 ("Stammdaten", ["Personen", "Feuerwehren"]),
                 ("Fahrten", ["Verlauf"]),
                 ("E-Mail", ["Vorschau", "Postfach", "Versandkonto"]),
-                ("Verwaltung", ["Benutzer", "Vermittlung", "Sicherheit", "Rechtstexte"]),
+                ("Verwaltung", ["Benutzer", "Vermittlung", "Teilnahmetexte", "Sicherheit", "Rechtstexte"]),
             ],
         )
         self.assertNotIn("<details", primary)

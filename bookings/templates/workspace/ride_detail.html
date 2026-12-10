@@ -22,29 +22,6 @@
     .ride-notice-preview label { display: block; margin-block: .55rem .25rem; }
     .ride-notice-preview textarea, .ride-notice-preview input { display: block; width: min(100%, 40rem); padding: .55rem; border: 1px solid var(--line); border-radius: .35rem; color: var(--ink); background: var(--surface); font: inherit; }
     .ride-notice-preview .button-link { margin-block-start: .55rem; }
-    .ride-booking-sort {
-        display: inline-flex;
-        align-items: center;
-        gap: .35rem;
-        width: auto;
-        min-height: 1.75rem;
-        margin: 0;
-        padding: .2rem .35rem;
-        border: 0;
-        border-radius: .25rem;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        font-weight: inherit;
-    }
-    .ride-booking-sort:not(:disabled):hover, [aria-sort] .ride-booking-sort {
-        background: #eaf2ff;
-        color: var(--accent);
-    }
-    .ride-booking-sort:disabled { background: transparent; cursor: default; }
-    .ride-booking-sort:disabled span { display: none; }
-    .ride-booking-sort span { flex: 0 0 .75rem; text-align: center; }
-    .ride-booking-sort:focus-visible { outline-offset: -2px; }
     .ride-booking-period { display: flex; flex-wrap: wrap; gap: .15rem .35rem; }
     .ride-booking-period > * { white-space: nowrap; }
     @container data-table (inline-size <= 33rem) {
@@ -208,9 +185,9 @@
                 <table role="table" class="mobile-table ride-booking-table" aria-labelledby="ride-bookings">
                     <thead role="rowgroup"><tr role="row">
                         <th scope="col">Buchung</th>
-                        <th scope="col" data-sort-column="name"><button type="button" class="ride-booking-sort" disabled>Name <span aria-hidden="true">↕</span></button></th>
-                        <th scope="col" data-sort-column="course"><button type="button" class="ride-booking-sort" disabled>Lehrgang <span aria-hidden="true">↕</span></button></th>
-                        <th scope="col" data-sort-column="period"><button type="button" class="ride-booking-sort" disabled>Zeitraum <span aria-hidden="true">↕</span></button></th>
+                        <th scope="col" data-sort-column="name"><button type="button" class="booking-sort-control ride-booking-sort" disabled>Name <span aria-hidden="true">↕</span></button></th>
+                        <th scope="col" data-sort-column="course"><button type="button" class="booking-sort-control ride-booking-sort" disabled>Lehrgang <span aria-hidden="true">↕</span></button></th>
+                        <th scope="col" data-sort-column="period"><button type="button" class="booking-sort-control ride-booking-sort" disabled>Zeitraum <span aria-hidden="true">↕</span></button></th>
                         <th scope="col">Buchungsstatus</th>
                     </tr></thead>
                     <tbody role="rowgroup">

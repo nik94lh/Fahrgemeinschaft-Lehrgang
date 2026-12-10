@@ -61,7 +61,7 @@ class BookingDetailTests(WorkspaceTestCase):
             for _ in range(25)
         ])
         seat = extra_bookings[-1]
-        filters = {"q": "Übungslehrgang Brandwache", "school": "geretsried", "status": "confirmed"}
+        filters = {"q": "Übungslehrgang Brandwache", "school": "geretsried", "status": "confirmed", "sort": "-period"}
         list_url = reverse("bookings", query={**filters, "page": 2})
         navigation = {**filters, "list_page": 2}
         detail_url = reverse("booking_detail", args=[seat.pk], query=navigation)

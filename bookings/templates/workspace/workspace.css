@@ -65,6 +65,30 @@ table { border-collapse: collapse; width: 100%; text-align: left; }
 th, td { padding: .65rem .65rem .65rem 0; border-block-end: 1px solid var(--rule); }
 th { color: var(--muted); font-size: .9rem; white-space: nowrap; }
 td { vertical-align: top; }
+.booking-sort-control {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    width: auto;
+    min-height: 1.75rem;
+    margin: 0;
+    padding: .2rem .35rem;
+    border: 0;
+    border-radius: .25rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    text-decoration: none;
+}
+.booking-sort-control:not(:disabled):hover, [aria-sort] .booking-sort-control {
+    background: #eaf2ff;
+    color: var(--accent);
+}
+.booking-sort-control:disabled { background: transparent; cursor: default; }
+.booking-sort-control:disabled span { display: none; }
+.booking-sort-control span { flex: 0 0 .75rem; text-align: center; }
+.booking-sort-control:focus-visible { outline-offset: -2px; }
 .filters { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: .8rem; margin-block-end: 1rem; }
 .filters button { margin: 0; }
 .filters label, .panel form > p > label { display: block; font-weight: 650; }

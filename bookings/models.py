@@ -292,6 +292,7 @@ class RideConfiguration(models.Model):
         default=DEFAULT_RIDE_LEAD_DAYS, validators=[MaxValueValidator(MAX_RIDE_LEAD_DAYS)],
     )
     automatic_inquiries = models.BooleanField(default=False, db_default=False)
+    text_overrides = models.JSONField(default=dict, db_default={}, blank=True)
 
     class Meta:
         constraints = [

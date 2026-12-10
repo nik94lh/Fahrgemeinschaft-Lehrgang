@@ -181,6 +181,6 @@ class CoursePeriodTests(WorkspaceTestCase):
     def test_bookings_show_both_ends_of_a_period_in_berlin_time(self):
         response = self.client.get(reverse("bookings"))
 
-        self.assertContains(response, '<th scope="col">Zeitraum</th>', count=1)
+        self.assertContains(response, '<th scope="col" data-sort-column="period">', count=1)
         self.assertContains(response, "10.05.2027, 09:45 Uhr", count=2)
         self.assertContains(response, "14.05.2027, 15:00 Uhr", count=2)

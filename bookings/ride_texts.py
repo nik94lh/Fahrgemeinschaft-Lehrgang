@@ -1,0 +1,69 @@
+"""Editable text for participation messages and the participant portal."""
+
+from django.views.decorators.debug import sensitive_variables
+
+from .models import RideConfiguration, RideNotice
+
+
+PORTAL_TEXT_KEY = "portal"
+DEFAULT_RIDE_TEXTS = {
+    RideNotice.Kind.INVITATION: {
+        "subject": "Mögliche Fahrgemeinschaft",
+        "body": (
+            "Für deinen Lehrgang kommt eine Fahrgemeinschaft infrage. "
+            "Gib bitte an, ob du Interesse an der Fahrgemeinschaft hast. "
+            "Bei einer Zusage wählst du die Kontaktwege, die du freigeben willst."
+        ),
+    },
+    RideNotice.Kind.CONTACTS: {
+        "subject": "Kontakte freigegeben",
+        "body": (
+            "Mindestens zwei Personen haben zugesagt. Die Kontaktdaten sind im Portal verfügbar. "
+            "Melde dich im Teilnahmeportal an, um die freigegebenen Kontaktdaten zu sehen und euch abzusprechen."
+        ),
+    },
+    RideNotice.Kind.NEW_PEER: {
+        "subject": "Weitere Zusage",
+        "body": (
+            "Eine weitere Person hat zugesagt und ihre Kontaktdaten freigegeben. "
+            "Die aktualisierte Kontaktliste findest du im Teilnahmeportal."
+        ),
+    },
+    RideNotice.Kind.WITHDRAWAL: {
+        "subject": "Rückmeldung zur Fahrgemeinschaft geändert",
+        "body": "Eine Zusage wurde nachträglich zurückgezogen. Die Kontaktliste wurde aktualisiert. "
+                "Den aktuellen Stand findest du im Teilnahmeportal.",
+    },
+    PORTAL_TEXT_KEY: {
+        "access_hint": "Gib den Zugangscode aus deiner E-Mail ein.",
+        "reply_question": "Hast du Interesse an der Fahrgemeinschaft?",
+        "waiting_hint": "Die Kontakte erscheinen, sobald eine weitere Person zustimmt.",
+        "contacts_heading": "Geteilte Kontakte",
+    },
+}
+
+
+def ride_texts(kind, *, overrides=None):
+    if overrides is None:
+        overrides = RideConfiguration.objects.filter(pk=1).values_list("text_overrides", flat=True).first() or {}
+    return DEFAULT_RIDE_TEXTS[kind] | overrides.get(kind, {})
+
+
+@sensitive_variables()
+def render_ride_mail(text, *, name, course, school, period, portal, code, is_test=False, timed_code=True):
+    link = f"{portal}#{code}"
+    prefix = "Testvorschau · " if is_test else ""
+    validity = " und 24 Stunden gültig" if timed_code else ""
+    return {
+        "subject": f"{prefix}{text['subject']} · {school} · {period}",
+        "body": (
+            f"Hallo {name},\n\n"
+            f"{course} · {school} · {period}\n\n"
+            f"{text['body']}\n\n"
+            f"Direkt zum Teilnahmeportal: {link}\n"
+            f"Alternativ öffne {portal} und gib deinen persönlichen Zugangscode ein: {code}\n"
+            f"Der Zugangscode ist einmal verwendbar{validity}."
+        ),
+        "link": link,
+        "code": code,
+    }
