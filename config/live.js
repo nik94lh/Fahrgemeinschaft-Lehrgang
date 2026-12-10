@@ -119,6 +119,8 @@
             throw new Error("Invalid live update fragment");
         }
 
+        // Apply client-side presentation state before comparing visible content.
+        document.dispatchEvent(new CustomEvent("bms:prepare-live-content", { detail: template.content }));
         let pending = false;
         for (const target of targets) {
             const incoming = regions.get(target.dataset.liveRegion);

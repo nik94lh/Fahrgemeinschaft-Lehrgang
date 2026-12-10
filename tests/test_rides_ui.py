@@ -232,8 +232,10 @@ class RideCaseWorkspaceTests(WorkspaceTestCase):
         booking_link = reverse("booking_detail", args=[self.first_seat.pk])
         self.assertContains(response, f'<a href="{booking_link}">Buchungs-ID {self.first_seat.pk}</a>', html=True)
         self.assertContains(response, "Fahrgemeinschaftsvorschlag")
-        self.assertContains(response, "Lehrgangsbeginn")
-        self.assertContains(response, "Lehrgangsende")
+        for column in ("name", "course", "period"):
+            self.assertContains(response, f'data-sort-column="{column}"')
+        self.assertContains(response, f'data-period-start="{int(self.first_seat.session.starts_at.timestamp())}"')
+        self.assertContains(response, f'data-period-end="{int(self.first_seat.session.ends_at.timestamp())}"')
         self.assertContains(response, f"{case.travel_date:%d.%m.%Y}, 08:15")
         self.assertContains(response, f"{case.return_date:%d.%m.%Y}, 17:30")
         self.assertNotContains(response, "Fallstatus")
