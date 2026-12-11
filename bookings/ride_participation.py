@@ -8,6 +8,7 @@ from secrets import token_hex
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
+from django.db.models.functions import Lower, Trim
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
@@ -126,6 +127,12 @@ def _entries():
     if settings.BMS_PRODUCTION:
         entries = entries.filter(case__is_test=False)
     return with_case_membership(entries)
+
+
+def ride_access_request_candidates(email):
+    return _entries().alias(recipient=Lower(Trim("email"))).filter(
+        recipient=email, case__is_test=False, expires_at__gt=timezone.now(), invitation_issued=True,
+    )
 
 
 def _accessible_ride_period(entry, now, *, functional_addresses=None):
@@ -448,7 +455,7 @@ def record_ride_reply(participation_id, token_digest, *, answer, brigade="", pho
 
 
 @sensitive_variables()
-def notice_preview(notice, *, access_code=None):
+def notice_preview(notice, *, access_code=None, code_expires_at=None):
     participation = notice.participation
     case = participation.case
     school = case.get_school_display()
@@ -460,7 +467,7 @@ def notice_preview(notice, *, access_code=None):
     return render_ride_mail(
         ride_texts(notice.kind), name=participation.participant.name, course=course,
         school=school, period=period, portal=portal, code=code, is_test=case.is_test,
-        timed_code=bool(access_code),
+        code_expires_at=code_expires_at,
     ) | {"recipient": participation.email}
 
 
@@ -478,6 +485,8 @@ def ride_notice_can_deliver(notice, *, now):
     period = _accessible_ride_period(entry, now)
     if period is None:
         return False
+    if notice.kind == RideNotice.Kind.ACCESS:
+        return entry.invitation_issued
     if notice.kind == RideNotice.Kind.INVITATION:
         if (period.legacy_whole_course or now >= min(case.earliest, period.starts_at)) and not any(
             delivery.status == RideMailDelivery.Status.SENT
@@ -492,7 +501,7 @@ def ride_notice_can_deliver(notice, *, now):
             return False
         if notice.kind != RideNotice.Kind.CONTACTS:
             latest = next((item for item in reversed(list(entry.notices.all()))
-                           if item.kind != RideNotice.Kind.INVITATION), None)
+                           if item.kind not in (RideNotice.Kind.INVITATION, RideNotice.Kind.ACCESS)), None)
             if latest is None or latest.pk != notice.pk:
                 return False
         if notice.kind != RideNotice.Kind.WITHDRAWAL and len(consenting) < 2:

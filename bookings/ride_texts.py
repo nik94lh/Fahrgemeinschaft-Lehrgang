@@ -3,6 +3,7 @@
 from django.views.decorators.debug import sensitive_variables
 
 from .models import RideConfiguration, RideNotice
+from .ride_segments import BERLIN
 
 
 PORTAL_TEXT_KEY = "portal"
@@ -34,6 +35,13 @@ DEFAULT_RIDE_TEXTS = {
         "body": "Eine Zusage wurde nachträglich zurückgezogen. Die Kontaktliste wurde aktualisiert. "
                 "Den aktuellen Stand findest du im Teilnahmeportal.",
     },
+    RideNotice.Kind.ACCESS: {
+        "subject": "Neuer Zugangscode zur Fahrgemeinschaft",
+        "body": (
+            "Du hast einen neuen Code für das Teilnahmeportal angefordert. "
+            "Dort findest du den aktuellen Stand deiner Fahrgemeinschaft."
+        ),
+    },
     PORTAL_TEXT_KEY: {
         "access_hint": "Gib den Zugangscode aus deiner E-Mail ein.",
         "reply_question": "Hast du Interesse an der Fahrgemeinschaft?",
@@ -50,10 +58,13 @@ def ride_texts(kind, *, overrides=None):
 
 
 @sensitive_variables()
-def render_ride_mail(text, *, name, course, school, period, portal, code, is_test=False, timed_code=True):
+def render_ride_mail(text, *, name, course, school, period, portal, code, is_test=False, code_expires_at=None):
     link = f"{portal}#{code}"
     prefix = "Testvorschau · " if is_test else ""
-    validity = " und 24 Stunden gültig" if timed_code else ""
+    validity = ""
+    if code_expires_at is not None:
+        expiry = code_expires_at.astimezone(BERLIN)
+        validity = f" und bis {expiry:%d.%m.%Y um %H:%M} Uhr gültig"
     return {
         "subject": f"{prefix}{text['subject']} · {school} · {period}",
         "body": (

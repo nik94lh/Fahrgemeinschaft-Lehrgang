@@ -68,6 +68,19 @@
                 <p class="portal-note portal-code-help">Jeder Code kann einmal verwendet werden.</p>
                 <button type="submit">Öffnen</button>
             </form>
+            <details class="portal-code-recovery"{% if code_requested or code_request_form.is_bound %} open{% endif %}>
+                <summary>Neuen Code anfordern</summary>
+                {% if code_requested %}
+                    <p class="portal-note" role="status">Wenn zu dieser Adresse eine aktive Teilnahme vorliegt, erhältst du einen neuen Code per E-Mail.</p>
+                {% else %}
+                    <p class="portal-note">Gib die E-Mail-Adresse ein, an die deine Einladung ging.</p>
+                {% endif %}
+                <form class="portal-access-form" method="post" action="{% url 'ride_portal' %}">
+                    {% csrf_token %}
+                    <div class="portal-field">{{ code_request_form.email.as_field_group }}</div>
+                    <button type="submit" name="action" value="request-code">Code anfordern</button>
+                </form>
+            </details>
         {% endif %}
     </main>
     {% include "legal/footer.html" %}

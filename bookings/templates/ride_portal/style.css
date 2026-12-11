@@ -98,13 +98,13 @@ a { color: var(--portal-accent); text-underline-offset: .16em; }
 .portal-trip dd { font-weight: 650; }
 
 .portal-reply-section { border-block-start: 1px solid var(--portal-line); }
-.portal-reply-section summary {
+.portal-reply-section summary, .portal-code-recovery summary {
     min-block-size: 2.75rem;
     padding-block: .62rem;
     font-weight: 650;
     cursor: pointer;
 }
-.portal-reply-section summary::marker { color: var(--portal-accent); }
+.portal-reply-section summary::marker, .portal-code-recovery summary::marker { color: var(--portal-accent); }
 .portal-reply { margin-block-start: .45rem; }
 fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 legend, .portal-field label { padding: 0; font-weight: 650; }
@@ -136,7 +136,7 @@ input[type="radio"], input[type="checkbox"] {
 }
 .portal-contact-fields { display: grid; gap: .9rem; margin-block-start: .6rem; }
 .portal-field > label { display: block; }
-input[type="text"] {
+input[type="text"], input[type="email"] {
     inline-size: 100%;
     min-block-size: 2.75rem;
     margin-block-start: .3rem;
@@ -168,6 +168,12 @@ button:hover, .portal-reopen-link:hover { background: var(--portal-accent-hover)
 .portal-access-form { max-inline-size: 28rem; margin-block-start: .75rem; }
 .portal-access-form .portal-field { margin-block-start: 1.2rem; }
 .portal-code-help { margin-block-start: .35rem; }
+.portal-code-recovery {
+    max-inline-size: 28rem;
+    margin-block-start: 1.35rem;
+    border-block-start: 1px solid var(--portal-line);
+}
+.portal-code-recovery .portal-field { margin-block-start: .75rem; }
 .portal-access-form button, .portal-reply button { inline-size: 100%; margin-block-start: 1rem; }
 .portal-alert, .errorlist {
     margin: .65rem 0;

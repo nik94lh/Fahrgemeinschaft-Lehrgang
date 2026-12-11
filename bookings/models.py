@@ -386,6 +386,7 @@ class RideNotice(models.Model):
         CONTACTS = "contacts", "Kontakte zur Fahrgemeinschaft verfügbar"
         NEW_PEER = "new_peer", "Weitere Zusage zur Fahrgemeinschaft"
         WITHDRAWAL = "withdrawal", "Zusage zur Fahrgemeinschaft zurückgezogen"
+        ACCESS = "access", "Neuer Zugangscode zur Fahrgemeinschaft"
 
     participation = models.ForeignKey(RideParticipation, on_delete=models.CASCADE, related_name="notices")
     kind = models.CharField(max_length=10, choices=Kind.choices)
@@ -393,6 +394,11 @@ class RideNotice(models.Model):
 
     class Meta:
         ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["participation"], condition=Q(kind="access"), name="bookings_one_ride_access_notice",
+            ),
+        ]
 
 
 class RideMailDelivery(models.Model):

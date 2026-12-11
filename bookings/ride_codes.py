@@ -2,10 +2,13 @@
 
 import re
 from base64 import b32encode, urlsafe_b64encode
+from datetime import timedelta
 from hashlib import sha256
 from secrets import token_bytes
 
 from django.utils.crypto import salted_hmac
+
+from .models import RideNotice
 
 
 _ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -13,6 +16,10 @@ _ENCODE = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", _ALPHABET)
 _TYPED_ALIASES = str.maketrans({"I": "1", "L": "1", "O": "0"})
 _LEGACY_CODE = re.compile(r"[A-Za-z0-9_-]{43}")
 _SHORT_CODE = re.compile(rf"[{_ALPHABET}]{{16}}")
+
+
+def mail_code_lifetime(kind):
+    return timedelta(days=7 if kind == RideNotice.Kind.INVITATION else 1)
 
 
 def code_digest(code):

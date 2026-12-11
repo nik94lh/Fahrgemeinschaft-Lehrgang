@@ -8,6 +8,7 @@ from django import forms
 from django.http import FileResponse, HttpResponse
 from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.utils.crypto import constant_time_compare, salted_hmac
@@ -16,8 +17,10 @@ from django.views.decorators.debug import sensitive_post_parameters, sensitive_v
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from accounts.login_throttle import reserve_login_attempt
+from mailimport.email_address import normalize_contact_email
 
 from .models import RideNotice, RideParticipation
+from .ride_mail import queue_ride_access_request
 from .ride_participation import (
     CONTACT_CHANNELS,
     active_participation,
@@ -31,8 +34,8 @@ from .ride_texts import DEFAULT_RIDE_TEXTS, PORTAL_TEXT_KEY, ride_texts
 
 PORTAL_GRANT = "ride_participation_grant"
 SESSION_LIFETIME = timedelta(hours=24)
-CODE_ERROR = "Dieser Zugangscode ist ungültig, abgelaufen oder bereits verwendet. Wende dich bei Bedarf an die zuständige Stelle."
-SESSION_ERROR = "Dieser Zugang ist nicht mehr gültig. Verwende einen neuen Zugangscode."
+CODE_ERROR = "Dieser Zugangscode ist ungültig, abgelaufen oder bereits verwendet. Fordere bei Bedarf einen neuen Code an."
+SESSION_ERROR = "Dieser Zugang ist nicht mehr gültig. Fordere einen neuen Zugangscode an."
 THROTTLE_ERROR = "Zu viele Versuche. Warte kurz und gib dann deinen Zugangscode ein."
 PHONE_CHANNELS = {"whatsapp", "call"}
 
@@ -42,6 +45,19 @@ class AccessCodeForm(forms.Form):
         label="Zugangscode", max_length=43,
         widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
     )
+
+
+class RequestAccessCodeForm(forms.Form):
+    email = forms.EmailField(
+        label="E-Mail-Adresse", max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "autocapitalize": "none", "spellcheck": "false"}),
+    )
+
+    def clean_email(self):
+        email = normalize_contact_email(self.cleaned_data["email"])
+        if email is None:
+            raise forms.ValidationError("Gib eine gültige E-Mail-Adresse ein.")
+        return email
 
 
 class RideReplyForm(forms.Form):
@@ -141,12 +157,17 @@ def _overview_context(participation):
 
 
 @sensitive_variables()
-def _render_portal(request, *, participation=None, form=None, access_error="", session_ended=False, status=200, text=None):
+def _render_portal(
+    request, *, participation=None, form=None, access_error="", session_ended=False,
+    status=200, text=None, code_request_form=None,
+):
     if text is None:
         text = ride_texts(PORTAL_TEXT_KEY)
     context = {
         "code_form": AccessCodeForm(), "access_error": access_error,
         "session_ended": session_ended, "portal_text": text,
+        "code_request_form": code_request_form if code_request_form is not None else RequestAccessCodeForm(),
+        "code_requested": request.method == "GET" and request.GET.get("zugang") == "angefordert",
     }
     if participation is not None:
         if form is None:
@@ -161,24 +182,39 @@ def _render_portal(request, *, participation=None, form=None, access_error="", s
     return render(request, "ride_portal/page.html", context, status=status)
 
 
-@sensitive_post_parameters("code")
+@sensitive_variables("email", "form")
+def _request_access_code(request):
+    form = RequestAccessCodeForm(request.POST)
+    email = form.cleaned_data["email"] if form.is_valid() else None
+    retry_after = reserve_login_attempt(request, scope="bookings.ride-access-request", account_identifier=email)
+    if email is None:
+        return _render_portal(request, code_request_form=form, status=400)
+    if retry_after is None:
+        queue_ride_access_request(email)
+    return redirect(reverse("ride_portal", query={"zugang": "angefordert"}))
+
+
+@sensitive_post_parameters("code", "email")
 @sensitive_variables("form", "participation", "code")
 @_private_response
 @require_http_methods(["GET", "HEAD", "POST"])
 @csrf_protect
 def ride_portal(request):
     if request.method == "POST":
-        if request.POST.get("action") == "logout":
+        action = request.POST.get("action", "code")
+        if action == "logout":
             request.session.flush()
             rotate_token(request)
             return redirect("ride_portal")
+        if action == "request-code":
+            return _request_access_code(request)
         retry_after = reserve_login_attempt(request, scope="bookings.ride-portal-throttle")
         if retry_after is not None:
             response = _render_portal(request, access_error=THROTTLE_ERROR, status=429)
             response.headers["Retry-After"] = str(retry_after)
             return response
         form = AccessCodeForm(request.POST)
-        if request.POST.get("action", "code") == "code" and form.is_valid():
+        if action == "code" and form.is_valid():
             code = form.cleaned_data["code"]
             participation = redeem_ride_code(code)
             if participation is not None:

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.38.0
+
+- Neu versendete Einladungslinks sind bis zu sieben Tage und längstens bis zum Ende des Teilnahmezugangs gültig. Die E-Mail nennt die genaue Frist.
+- Über **Neuen Code anfordern** können Teilnehmende einen frischen Einmalcode für ihre aktiven Teilnahmen an die hinterlegte Adresse erhalten. Der Text der Zugangs-E-Mail ist unter **Verwaltung → Teilnahmetexte** bearbeitbar.
+
 ## 0.37.0
 
 - **Buchungen** lassen sich nach Name, Lehrgang und Zeitraum über alle Ergebnisseiten sortieren. Ein dritter Klick stellt die ursprüngliche Reihenfolge wieder her.
