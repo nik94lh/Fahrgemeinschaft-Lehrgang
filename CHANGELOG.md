@@ -5,7 +5,7 @@
 - Neu versendete Einladungslinks sind bis zu sieben Tage und längstens bis zum Ende des Teilnahmezugangs gültig. Die E-Mail nennt die genaue Frist.
 - Über **Neuen Code anfordern** können Teilnehmende einen frischen Einmalcode für ihre aktiven Teilnahmen an die hinterlegte Adresse erhalten. Der Text der Zugangs-E-Mail ist unter **Verwaltung → Teilnahmetexte** bearbeitbar.
 - Code-Eingabe, Anforderung und Bestätigung haben je eine eigene Ansicht. Die erste Teilnahmefrage erscheint direkt. Kontaktfelder folgen bei einer Zusage.
-- Das Teilnahmeportal zeigt Kontakte als gegliederte Liste und die Fahrtdaten in einer kompakten Übersicht. Größere Auswahlflächen, sichtbarer Tastaturfokus und eine an das Gerät angepasste helle oder dunkle Darstellung erleichtern die Bedienung.
+- Das Teilnahmeportal zeigt die Kontakte der anderen in einer gemeinsamen Liste. Eigene Angaben stehen im Rückmeldeformular. Größere Auswahlflächen, sichtbarer Tastaturfokus und der Hell- und Dunkelmodus erleichtern die Bedienung.
 
 ## 0.37.0
 

@@ -46,7 +46,7 @@ DEFAULT_RIDE_TEXTS = {
         "access_hint": "Deinen Einmalcode findest du in der E-Mail.",
         "reply_question": "Hast du Interesse an der Fahrgemeinschaft?",
         "waiting_hint": "Die Kontakte erscheinen, sobald eine weitere Person zustimmt.",
-        "contacts_heading": "Geteilte Kontakte",
+        "contacts_heading": "Kontakte der anderen",
     },
 }
 

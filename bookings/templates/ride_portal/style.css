@@ -144,7 +144,12 @@ a:hover { color: var(--portal-accent-hover); }
     border: 1px solid var(--portal-line);
     border-radius: var(--portal-panel-radius);
 }
-.portal-records li { padding: .8rem 1rem; }
+.portal-records li {
+    display: grid;
+    align-items: center;
+    gap: .3rem 1rem;
+    padding: .8rem 1rem;
+}
 .portal-records li + li { border-block-start: 1px solid var(--portal-line); }
 .portal-records h3 + .portal-note { margin-block-start: .15rem; }
 .portal-contact-email a {
@@ -159,7 +164,6 @@ a:hover { color: var(--portal-accent-hover); }
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 .55rem;
-    margin-block-start: .3rem;
 }
 .portal-contact-phone span:first-child { font-weight: 620; font-variant-numeric: tabular-nums; }
 
@@ -242,6 +246,14 @@ input[type="radio"], input[type="checkbox"] {
     accent-color: var(--portal-accent);
 }
 .portal-contact-fields { display: grid; gap: .9rem; margin-block-start: 1rem; }
+.portal-contact-fields > legend { margin-block-end: .5rem; font-size: 1.125rem; }
+.portal-own-contact {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .4rem 1rem;
+}
+.portal-own-contact dt { font-size: .9375rem; }
+.portal-own-contact dd { font-weight: 620; }
 .portal-field > label { display: block; font-size: 1rem; }
 input[type="text"], input[type="email"] {
     inline-size: 100%;
@@ -349,12 +361,13 @@ button:hover, .portal-reopen-link:hover {
     #portal-live, [data-portal-overview] { display: contents; }
     .portal-summary { grid-area: status; margin-block-end: 1rem; }
     .portal-shared { grid-area: contacts; margin-block-end: 1rem; }
+    .portal-records li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
     .portal-context { grid-area: trip; }
     .portal-reply-section { grid-area: reply; }
     .portal-logout { grid-area: logout; margin-block-start: 1rem; }
 }
 @supports selector(:has(*)) {
     .portal-reply:not(:has(input[name="answer"][value="yes"]:checked)) .portal-contact-fields { display: none; }
-    .portal-reply:not(:has(input[name="channels"][value="email"]:checked)) .portal-own-contact { display: none; }
+    .portal-reply:not(:has(input[name="channels"][value="email"]:checked)) .portal-own-email { display: none; }
     .portal-reply:not(:has(input[name="channels"][value="call"]:checked, input[name="channels"][value="whatsapp"]:checked)) .portal-phone { display: none; }
 }

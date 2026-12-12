@@ -233,6 +233,8 @@ class RideParticipationFlowTests(TestCase):
 
         first_page = self.page(first)
         self.assertContains(first_page, 'data-contact-count="2"')
+        self.assertContains(first_page, '<h2 id="portal-contacts">Kontakte der anderen</h2>', html=True)
+        self.assertContains(first_page, 'class="portal-records"', count=1)
         self.assertNotContains(first_page, "Eine weitere Person hat zugesagt")
         self.assertNotContains(first_page, "Mindestens zwei Personen haben zugesagt.")
         updates = list(RideNotice.objects.filter(kind="new_peer"))
@@ -280,7 +282,14 @@ class RideParticipationFlowTests(TestCase):
         self.assert_answers("yes", "pending", "pending")
         answered = self.page(first)
         self.assertContains(answered, '<details class="portal-reply-section">')
-        self.assertContains(answered, "Rückmeldung ändern")
+        self.assertContains(answered, "Deine Rückmeldung ändern")
+        self.assertContains(answered, "<legend>Deine Angaben</legend>", html=True)
+        self.assertContains(answered, f"<div><dt>Dein Name</dt><dd>{first_person.name}</dd></div>", html=True)
+        self.assertContains(
+            answered,
+            f'<div class="portal-own-email"><dt>Deine E-Mail-Adresse</dt><dd>{first_person.email}</dd></div>',
+            html=True,
+        )
         self.assertNotContains(answered, second_person.name)
         invalid_edit = self.post(first, REPLY, answer="yes", channels=["call"], consent="on")
         self.assertContains(invalid_edit, '<details class="portal-reply-section" open>', status_code=400)

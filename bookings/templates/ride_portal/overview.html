@@ -16,15 +16,19 @@
             <ul class="portal-records" role="list">
                 {% for contact in contacts %}
                     <li>
-                        <h3>{{ contact.name }}</h3>
-                        {% if contact.brigade %}<p class="portal-note">{{ contact.brigade }}</p>{% endif %}
-                        {% if contact.email %}<p class="portal-contact-email"><a href="mailto:{{ contact.email|urlencode:'@' }}">{{ contact.email }}</a></p>{% endif %}
-                        {% if contact.phone %}
-                            <p class="portal-contact-phone">
-                                <span>{{ contact.phone }}</span>
-                                <span class="portal-note">{{ contact.phone_channels|join:" · " }}</span>
-                            </p>
-                        {% endif %}
+                        <div>
+                            <h3>{{ contact.name }}</h3>
+                            {% if contact.brigade %}<p class="portal-note">{{ contact.brigade }}</p>{% endif %}
+                        </div>
+                        <div>
+                            {% if contact.email %}<p class="portal-contact-email"><a href="mailto:{{ contact.email|urlencode:'@' }}">{{ contact.email }}</a></p>{% endif %}
+                            {% if contact.phone %}
+                                <p class="portal-contact-phone">
+                                    <span>{{ contact.phone }}</span>
+                                    <span class="portal-note">{{ contact.phone_channels|join:" · " }}</span>
+                                </p>
+                            {% endif %}
+                        </div>
                     </li>
                 {% endfor %}
             </ul>
