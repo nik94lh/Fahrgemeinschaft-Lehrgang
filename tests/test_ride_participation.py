@@ -261,7 +261,10 @@ class RideParticipationFlowTests(TestCase):
         first_person, second_person, third_person = self.people[:3]
         for client, code in ((first, first_code), (second, second_code), (third, third_code)):
             self.login(client, code)
-        self.assertContains(self.page(first), '<details class="portal-reply-section" open>')
+        pending = self.page(first)
+        self.assertContains(pending, '<section class="portal-reply-section" id="portal-reply">')
+        self.assertContains(pending, "Hast du Interesse an der Fahrgemeinschaft?")
+        self.assertNotContains(pending, '<details class="portal-reply-section"')
         first_fields = {"channels": ["email"], "phone": "000000001", "consent": "on"}
         second_fields = {
             "channels": ["whatsapp", "call"], "phone": "000000002", "consent": "on",
@@ -269,7 +272,7 @@ class RideParticipationFlowTests(TestCase):
         }
 
         without_consent = self.post(first, REPLY, answer="yes", channels=["email"])
-        self.assertEqual(without_consent.status_code, 400)
+        self.assertContains(without_consent, '<section class="portal-reply-section" id="portal-reply">', status_code=400)
         self.assert_answers("pending", "pending", "pending")
 
         self.reply(first, "yes", **first_fields)

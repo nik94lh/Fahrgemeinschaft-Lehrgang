@@ -157,8 +157,14 @@ class RideMailTests(TestCase):
             )
 
         email = notice.participation.email
+        request_url = reverse("ride_portal", query={"zugang": "anfordern"})
         initial = client.get(path, secure=True, **headers)
-        self.assertContains(initial, "Neuen Code anfordern")
+        self.assertContains(initial, f'href="{request_url}">Neuen Code anfordern</a>')
+        self.assertContains(initial, 'name="code"')
+        self.assertNotContains(initial, 'name="email"')
+        request_page = client.get(request_url, secure=True, **headers)
+        self.assertContains(request_page, 'name="email"')
+        self.assertNotContains(request_page, 'name="code"')
         denied = client.post(path, {"action": "request-code", "email": email}, secure=True, **headers)
         self.assertEqual(denied.status_code, 403)
         self.assertFalse(RideNotice.objects.filter(kind=RideNotice.Kind.ACCESS).exists())
@@ -168,6 +174,10 @@ class RideMailTests(TestCase):
         now = notice.deliveries.get().claimed_at + timedelta(days=3)
         with patch("django.utils.timezone.now", return_value=now):
             self.assertContains(client.get(path, secure=True, **headers), "Neuen Code anfordern")
+            invalid = post({"action": "request-code", "email": "ungueltig"})
+            self.assertContains(invalid, 'aria-invalid="true"', status_code=400)
+            self.assertContains(invalid, 'name="email"', status_code=400)
+            self.assertNotContains(invalid, 'name="code"', status_code=400)
             joined = reverse("ride_portal", query={"zugang": "angefordert"})
             for address in ("unbekannt@example.com", email.upper()):
                 requested = post({"action": "request-code", "email": address})
@@ -175,6 +185,9 @@ class RideMailTests(TestCase):
                 self.assertNotContains(requested, address, status_code=302)
                 result = client.get(joined, secure=True, **headers)
                 self.assertContains(result, "Wenn zu dieser Adresse eine aktive Teilnahme vorliegt")
+                self.assertContains(result, f'href="{path}">Code eingeben</a>')
+                self.assertNotContains(result, 'name="email"')
+                self.assertNotContains(result, 'name="code"')
                 self.assertNotContains(result, notice.participation.participant.name)
 
             self.assertEqual(self.transport.call_count, 1)

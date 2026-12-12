@@ -67,7 +67,7 @@ class RideReplyForm(forms.Form):
     )
     brigade = forms.CharField(label="Feuerwehr (optional)", max_length=120, required=False)
     channels = forms.MultipleChoiceField(
-        label="Über welche Kanäle dürfen dich die anderen erreichen?", choices=CONTACT_CHANNELS,
+        label="Wie dürfen dich die anderen erreichen?", choices=CONTACT_CHANNELS,
         widget=forms.CheckboxSelectMultiple, required=False,
     )
     phone = forms.CharField(
@@ -163,11 +163,14 @@ def _render_portal(
 ):
     if text is None:
         text = ride_texts(PORTAL_TEXT_KEY)
+    access_step = request.GET.get("zugang") if request.method in {"GET", "HEAD"} else None
+    if code_request_form is not None:
+        access_step = "anfordern"
     context = {
         "code_form": AccessCodeForm(), "access_error": access_error,
         "session_ended": session_ended, "portal_text": text,
         "code_request_form": code_request_form if code_request_form is not None else RequestAccessCodeForm(),
-        "code_requested": request.method == "GET" and request.GET.get("zugang") == "angefordert",
+        "access_step": access_step,
     }
     if participation is not None:
         if form is None:

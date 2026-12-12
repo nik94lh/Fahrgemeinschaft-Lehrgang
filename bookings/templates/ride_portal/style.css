@@ -98,13 +98,14 @@ a { color: var(--portal-accent); text-underline-offset: .16em; }
 .portal-trip dd { font-weight: 650; }
 
 .portal-reply-section { border-block-start: 1px solid var(--portal-line); }
-.portal-reply-section summary, .portal-code-recovery summary {
+section.portal-reply-section { padding-block-start: .65rem; }
+.portal-reply-section summary {
     min-block-size: 2.75rem;
     padding-block: .62rem;
     font-weight: 650;
     cursor: pointer;
 }
-.portal-reply-section summary::marker, .portal-code-recovery summary::marker { color: var(--portal-accent); }
+.portal-reply-section summary::marker { color: var(--portal-accent); }
 .portal-reply { margin-block-start: .45rem; }
 fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 legend, .portal-field label { padding: 0; font-weight: 650; }
@@ -165,15 +166,14 @@ button, .portal-reopen-link {
 button:hover, .portal-reopen-link:hover { background: var(--portal-accent-hover); }
 :focus-visible { outline: 2px solid var(--portal-accent); outline-offset: 3px; }
 
-.portal-access-form { max-inline-size: 28rem; margin-block-start: .75rem; }
-.portal-access-form .portal-field { margin-block-start: 1.2rem; }
-.portal-code-help { margin-block-start: .35rem; }
-.portal-code-recovery {
-    max-inline-size: 28rem;
-    margin-block-start: 1.35rem;
-    border-block-start: 1px solid var(--portal-line);
+.portal-access-step { max-inline-size: 28rem; margin-block-start: .75rem; }
+.portal-access-form .portal-field { margin-block-start: 1rem; }
+.portal-access-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    margin-block-start: .45rem;
 }
-.portal-code-recovery .portal-field { margin-block-start: .75rem; }
 .portal-access-form button, .portal-reply button { inline-size: 100%; margin-block-start: 1rem; }
 .portal-alert, .errorlist {
     margin: .65rem 0;
@@ -239,5 +239,6 @@ button:hover, .portal-reopen-link:hover { background: var(--portal-accent-hover)
 }
 @supports selector(:has(*)) {
     .portal-reply:not(:has(input[name="answer"][value="yes"]:checked)) .portal-contact-fields { display: none; }
+    .portal-reply:not(:has(input[name="channels"][value="email"]:checked)) .portal-own-contact { display: none; }
     .portal-reply:not(:has(input[name="channels"][value="call"]:checked, input[name="channels"][value="whatsapp"]:checked)) .portal-phone { display: none; }
 }

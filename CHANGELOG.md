@@ -4,6 +4,7 @@
 
 - Neu versendete Einladungslinks sind bis zu sieben Tage und längstens bis zum Ende des Teilnahmezugangs gültig. Die E-Mail nennt die genaue Frist.
 - Über **Neuen Code anfordern** können Teilnehmende einen frischen Einmalcode für ihre aktiven Teilnahmen an die hinterlegte Adresse erhalten. Der Text der Zugangs-E-Mail ist unter **Verwaltung → Teilnahmetexte** bearbeitbar.
+- Code-Eingabe, Anforderung und Bestätigung haben je eine eigene Ansicht. Die erste Teilnahmefrage erscheint direkt. Kontaktfelder folgen bei einer Zusage.
 
 ## 0.37.0
 
