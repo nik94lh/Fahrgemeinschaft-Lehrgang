@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from bookings.models import BookingStatus, Course, CourseSeat, CourseSession, Participant, RideCase, RideMailDelivery, RideNotice, School
-from bookings.ride_mail import deliver_ride_mail
+from bookings.ride_mail import deliver_ride_mail, queue_ride_access_request
 from bookings.ride_participation import invite_code, participation_for_code, portal_overview, record_ride_reply, run_automatic_ride_inquiries
 from bookings.rides_matching import sync_ride_cases
 from mailimport.models import ParticipantRecognitionConfiguration
@@ -185,6 +185,21 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         self.assertTrue(retry["body"] != first_mail["body"])
         self.assertNotEqual(retry["message_id"], first_mail["message_id"])
         self.assertEqual(case.participation_requests.count(), 2)
+
+    @patch("mailimport.outbound.outbound_enabled", return_value=True)
+    @patch("mailimport.outbound.send_ride_mail")
+    def test_access_request_does_not_replace_a_pending_notice_about_a_new_peer(self, send, smtp):
+        case = self.make_case(participant_count=3)
+        self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True)
+        self.assertEqual(deliver_ride_mail(), 3)
+        entries = list(case.participation_requests.order_by("pk"))
+        for entry in entries:
+            record_ride_reply(entry.pk, entry.token_digest, answer="yes", channels=["email"], consent=True)
+        queue_ride_access_request(entries[0].email)
+        self.assertEqual(deliver_ride_mail(), 6)
+        self.assertEqual(RideMailDelivery.objects.filter(
+            notice__kind=RideNotice.Kind.NEW_PEER, status=RideMailDelivery.Status.SENT,
+        ).count(), 2)
 
     @patch("mailimport.outbound.outbound_enabled", return_value=True)
     @patch("mailimport.outbound.send_ride_mail")

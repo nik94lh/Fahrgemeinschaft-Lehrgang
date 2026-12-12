@@ -12,15 +12,15 @@ from mailimport import outbound
 from mailimport.email_address import normalize_contact_email
 
 from .models import RideMailDelivery, RideNotice
-from .ride_codes import code_digest, new_access_code
-from .ride_participation import notice_preview, ride_notice_can_deliver
+from .ride_codes import code_digest, mail_code_lifetime, new_access_code
+from .ride_participation import notice_preview, ride_access_request_candidates, ride_notice_can_deliver
 from .services import _lock_import
 
 
 Status = RideMailDelivery.Status
 ACTIVE_DELIVERIES = {Status.PENDING, Status.SENDING}
 CLAIM_TIMEOUT = timedelta(minutes=15)
-ACCESS_CODE_LIFETIME = timedelta(hours=24)
+ACCESS_REQUEST_INTERVAL = timedelta(minutes=5)
 
 
 @transaction.atomic
@@ -58,14 +58,49 @@ def queue_ride_resend(notice_id):
     return RideMailDelivery.objects.create(notice=notice)
 
 
+@sensitive_variables("email", "entries", "entry")
+@transaction.atomic
+def queue_ride_access_request(email):
+    if not outbound.outbound_enabled():
+        return
+    pilot = outbound.pilot_ride_recipients()
+    if pilot is not None and email not in pilot:
+        return
+
+    entries = ride_access_request_candidates(email)
+    if not entries.exists():
+        return
+    _lock_import()
+    now = timezone.now()
+    if RideMailDelivery.objects.filter(
+        notice__kind=RideNotice.Kind.ACCESS, notice__participation__in=entries,
+        created_at__gte=now - ACCESS_REQUEST_INTERVAL,
+    ).exists():
+        return
+
+    for entry in entries:
+        candidate = RideNotice(participation=entry, kind=RideNotice.Kind.ACCESS)
+        if not ride_notice_can_deliver(candidate, now=now):
+            continue
+        notice, _ = RideNotice.objects.get_or_create(participation=entry, kind=RideNotice.Kind.ACCESS)
+        if not notice.deliveries.filter(status__in=ACTIVE_DELIVERIES).exists():
+            RideMailDelivery.objects.create(notice=notice)
+
+
 @sensitive_variables("code")
 @transaction.atomic(durable=True)
 def _claim_delivery(delivery_id):
+    pending = RideMailDelivery.objects.filter(pk=delivery_id, status=Status.PENDING)
+    validity = pending.values_list("notice__kind", "notice__participation__expires_at").first()
+    if validity is None:
+        return None
+    kind, participation_expires_at = validity
     code = new_access_code()
     now = timezone.now()
-    claimed = RideMailDelivery.objects.filter(pk=delivery_id, status=Status.PENDING).update(
+    claimed = pending.update(
         status=Status.SENDING, claimed_at=now,
-        access_code_digest=code_digest(code), access_code_expires_at=now + ACCESS_CODE_LIFETIME,
+        access_code_digest=code_digest(code),
+        access_code_expires_at=min(now + mail_code_lifetime(kind), participation_expires_at),
     )
     # Commit the digest with the claim so a mail accepted just before a worker stops can still be used.
     return code if claimed else None
@@ -93,7 +128,7 @@ def _send_claimed_delivery(delivery_id, code):
     if not ride_notice_can_deliver(notice, now=timezone.now()):
         delivery.status = Status.CANCELLED
     else:
-        payload = notice_preview(notice, access_code=code)
+        payload = notice_preview(notice, access_code=code, code_expires_at=delivery.access_code_expires_at)
         try:
             outbound.send_ride_mail(
                 recipient=payload["recipient"], subject=payload["subject"], body=payload["body"],

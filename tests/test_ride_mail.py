@@ -20,8 +20,8 @@ from bookings.ride_participation import invite_code, participation_for_code, red
 from mailimport import outbound
 
 
-def make_notice(*, is_test=False, sequence=1):
-    start = timezone.now() + timedelta(days=3)
+def make_notice(*, is_test=False, sequence=1, days_until_start=3):
+    start = timezone.now() + timedelta(days=days_until_start)
     end = start + timedelta(days=1)
     session = CourseSession.objects.create(
         course=Course.objects.create(name="Synthetischer Lehrgang"), school=School.WUERZBURG,
@@ -111,7 +111,7 @@ class RideMailTests(TestCase):
         self.assertEqual(list(notice.deliveries.all()), [second, first])
 
     def test_successful_resend_replaces_only_earlier_codes_for_the_same_notice(self):
-        notice = make_notice()
+        notice = make_notice(days_until_start=10)
         ride_mail.queue_ride_notices([notice])
         self.assertEqual(ride_mail.deliver_ride_mail(), 1)
         first = sent_code(self.transport)
@@ -124,9 +124,129 @@ class RideMailTests(TestCase):
         self.assertEqual(participation_for_code(second), notice.participation)
 
         delivery = notice.deliveries.first()
-        self.assertEqual(delivery.access_code_expires_at - delivery.claimed_at, timedelta(days=1))
+        self.assertEqual(delivery.access_code_expires_at - delivery.claimed_at, timedelta(days=7))
+        expiry = timezone.localtime(delivery.access_code_expires_at)
+        self.assertIn(f"bis {expiry:%d.%m.%Y um %H:%M} Uhr gültig", self.transport.call_args.kwargs["body"])
+        with patch("django.utils.timezone.now", return_value=delivery.claimed_at + timedelta(days=4)):
+            self.assertEqual(participation_for_code(second), notice.participation)
         with patch("django.utils.timezone.now", return_value=delivery.access_code_expires_at):
             self.assertIsNone(redeem_ride_code(second))
+
+    def test_invitation_code_expires_when_its_participation_ends(self):
+        notice = make_notice()
+        ride_mail.queue_ride_notices([notice])
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        delivery = notice.deliveries.get()
+        self.assertEqual(delivery.access_code_expires_at, notice.participation.expires_at)
+        with patch("django.utils.timezone.now", return_value=delivery.access_code_expires_at):
+            self.assertIsNone(redeem_ride_code(sent_code(self.transport)))
+
+    @override_settings(ALLOWED_HOSTS=["mitfahren.example.test"])
+    def test_expired_session_can_be_reopened_with_a_code_requested_in_the_portal(self):
+        notice = make_notice(days_until_start=10)
+        ride_mail.queue_ride_notices([notice])
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        original_code = sent_code(self.transport)
+        client = Client(enforce_csrf_checks=True)
+        headers = {"HTTP_HOST": "mitfahren.example.test", "HTTP_ORIGIN": "https://mitfahren.example.test"}
+        path = reverse("ride_portal")
+
+        def post(data):
+            return client.post(
+                path, data, secure=True, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value, **headers,
+            )
+
+        email = notice.participation.email
+        request_url = reverse("ride_portal", query={"zugang": "anfordern"})
+        initial = client.get(path, secure=True, **headers)
+        self.assertContains(initial, f'href="{request_url}">Neuen Code anfordern</a>')
+        self.assertContains(initial, 'name="code"')
+        self.assertContains(initial, 'autocomplete="one-time-code"')
+        self.assertContains(initial, 'aria-describedby="portal-code-instructions"')
+        self.assertNotContains(initial, 'name="email"')
+        request_page = client.get(request_url, secure=True, **headers)
+        self.assertContains(request_page, 'name="email"')
+        self.assertNotContains(request_page, 'name="code"')
+        denied = client.post(path, {"action": "request-code", "email": email}, secure=True, **headers)
+        self.assertEqual(denied.status_code, 403)
+        self.assertFalse(RideNotice.objects.filter(kind=RideNotice.Kind.ACCESS).exists())
+        self.assertRedirects(post({"code": original_code}), path, fetch_redirect_response=False)
+        self.assertIsNone(participation_for_code(original_code))
+
+        now = notice.deliveries.get().claimed_at + timedelta(days=3)
+        with patch("django.utils.timezone.now", return_value=now):
+            self.assertContains(client.get(path, secure=True, **headers), "Neuen Code anfordern")
+            invalid = post({"action": "request-code", "email": "ungueltig"})
+            self.assertContains(invalid, 'aria-invalid="true"', status_code=400)
+            self.assertContains(invalid, 'name="email"', status_code=400)
+            self.assertNotContains(invalid, 'name="code"', status_code=400)
+            joined = reverse("ride_portal", query={"zugang": "angefordert"})
+            for address in ("unbekannt@example.com", email.upper()):
+                requested = post({"action": "request-code", "email": address})
+                self.assertRedirects(requested, joined, fetch_redirect_response=False)
+                self.assertNotContains(requested, address, status_code=302)
+                result = client.get(joined, secure=True, **headers)
+                self.assertContains(result, "Wenn zu dieser Adresse eine aktive Teilnahme vorliegt")
+                self.assertContains(result, f'href="{path}">Code eingeben</a>')
+                self.assertNotContains(result, 'name="email"')
+                self.assertNotContains(result, 'name="code"')
+                self.assertNotContains(result, notice.participation.participant.name)
+
+            self.assertEqual(self.transport.call_count, 1)
+            self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+            self.assertEqual(self.transport.call_args.kwargs["recipient"], email)
+            self.assertIn("Neuer Zugangscode zur Fahrgemeinschaft", self.transport.call_args.kwargs["subject"])
+            replacement = sent_code(self.transport)
+            self.assertIsNone(redeem_ride_code(original_code))
+            self.assertRedirects(post({"code": replacement}), path, fetch_redirect_response=False)
+            self.assertIsNone(participation_for_code(replacement))
+            self.assertContains(client.get(path, secure=True, **headers), notice.participation.participant.name)
+
+        renewal = RideMailDelivery.objects.get(notice__kind=RideNotice.Kind.ACCESS)
+        self.assertEqual(renewal.access_code_expires_at - renewal.claimed_at, timedelta(hours=24))
+
+    def test_access_request_requires_an_issued_invitation_and_rechecks_eligibility_at_delivery(self):
+        notice = make_notice()
+        email = notice.participation.email
+        ride_mail.queue_ride_notices([notice])
+        ride_mail.queue_ride_access_request(email)
+        self.assertFalse(RideNotice.objects.filter(kind=RideNotice.Kind.ACCESS).exists())
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        with override_settings(BMS_SMTP_PILOT_RECIPIENTS="different@example.com"):
+            ride_mail.queue_ride_access_request(email)
+        self.enabled.return_value = False
+        ride_mail.queue_ride_access_request(email)
+        self.assertFalse(RideNotice.objects.filter(kind=RideNotice.Kind.ACCESS).exists())
+
+        self.enabled.return_value = True
+        ride_mail.queue_ride_access_request(email)
+        CourseSeat.objects.filter(pk=notice.participation.seat_id).update(status=BookingStatus.CANCELLED)
+        self.assertEqual(ride_mail.deliver_ride_mail(), 0)
+        self.assertEqual(RideMailDelivery.objects.get(notice__kind=RideNotice.Kind.ACCESS).status,
+                         RideMailDelivery.Status.CANCELLED)
+        self.assertEqual(self.transport.call_count, 1)
+
+    def test_repeat_requests_reuse_the_notice_and_only_supersede_earlier_renewal_codes(self):
+        invitation = make_notice()
+        email = invitation.participation.email
+        ride_mail.queue_ride_notices([invitation])
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        original = sent_code(self.transport)
+        ride_mail.queue_ride_access_request(email)
+        ride_mail.queue_ride_access_request(email)
+        self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+        first = sent_code(self.transport)
+        ride_mail.queue_ride_access_request(email)
+        self.assertEqual(ride_mail.deliver_ride_mail(), 0)
+        renewal = RideNotice.objects.get(kind=RideNotice.Kind.ACCESS)
+        self.assertEqual(renewal.deliveries.count(), 1)
+        with patch("django.utils.timezone.now", return_value=timezone.now() + timedelta(minutes=6)):
+            ride_mail.queue_ride_access_request(email)
+            self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+            self.assertIsNone(participation_for_code(first))
+            self.assertEqual(redeem_ride_code(sent_code(self.transport)), invitation.participation)
+            self.assertEqual(participation_for_code(original), invitation.participation)
+        self.assertEqual(renewal.deliveries.count(), 2)
 
     @override_settings(ALLOWED_HOSTS=["mitfahren.example.test"])
     def test_delivery_link_needs_a_csrf_checked_post_and_establishes_an_expiring_session(self):
@@ -231,7 +351,7 @@ class RideMailTests(TestCase):
         self.assertTrue(ride_mail.can_resend_ride_notice(notice))
 
     def test_staff_can_replace_expired_code_after_an_uncertain_delivery_even_during_the_course(self):
-        notice = make_notice()
+        notice = make_notice(days_until_start=10)
         self.transport.side_effect = outbound.SMTPDeliveryUncertain()
         ride_mail.queue_ride_notices([notice])
         self.assertEqual(ride_mail.deliver_ride_mail(), 0)
@@ -249,6 +369,33 @@ class RideMailTests(TestCase):
 
 @override_settings(HTTPS=True, RIDE_PORTAL_HOST="mitfahren.example.test")
 class ConcurrentRideMailTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_simultaneous_public_access_requests_only_queue_one_delivery(self):
+        invitation = make_notice()
+        email = invitation.participation.email
+        barrier = Barrier(2, timeout=5)
+
+        def request_access():
+            try:
+                barrier.wait()
+                ride_mail.queue_ride_access_request(email)
+            finally:
+                connections.close_all()
+
+        with (
+            patch.object(outbound, "outbound_enabled", return_value=True),
+            patch.object(outbound, "send_ride_mail"),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            ride_mail.queue_ride_notices([invitation])
+            self.assertEqual(ride_mail.deliver_ride_mail(), 1)
+            requests = [pool.submit(request_access) for _ in range(2)]
+            for request in requests:
+                request.result(timeout=5)
+
+        renewal = RideNotice.objects.get(participation=invitation.participation, kind=RideNotice.Kind.ACCESS)
+        self.assertEqual(renewal.deliveries.get().status, RideMailDelivery.Status.PENDING)
+
     @skipUnlessDBFeature("has_select_for_update")
     def test_parallel_posts_can_redeem_a_delivery_code_or_legacy_alias_only_once(self):
         notice = make_notice()
