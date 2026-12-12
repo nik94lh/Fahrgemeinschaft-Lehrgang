@@ -43,7 +43,10 @@ PHONE_CHANNELS = {"whatsapp", "call"}
 class AccessCodeForm(forms.Form):
     code = forms.CharField(
         label="Zugangscode", max_length=43,
-        widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
+        widget=forms.TextInput(attrs={
+            "autocomplete": "one-time-code", "autocapitalize": "none", "spellcheck": "false",
+            "aria-describedby": "portal-code-instructions",
+        }),
     )
 
 

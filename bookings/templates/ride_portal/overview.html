@@ -34,7 +34,8 @@
     <section class="portal-context" aria-labelledby="portal-ride">
         <h2 id="portal-ride">Fahrtübersicht</h2>
         <p class="portal-venue">
-            {% if participation.seat %}<strong>{{ participation.seat.session.course.name }}</strong> · {% endif %}{{ participation.case.get_school_display }}
+            {% if participation.seat %}<strong>{{ participation.seat.session.course.name }}</strong>{% endif %}
+            <span class="portal-note">{{ participation.case.get_school_display }}</span>
         </p>
         <dl class="portal-trip">
             <div><dt>Hinfahrt</dt><dd><time datetime="{{ participation.case.travel_date|date:'Y-m-d' }}">{{ participation.case.travel_date|date:"d.m.Y" }}</time></dd></div>

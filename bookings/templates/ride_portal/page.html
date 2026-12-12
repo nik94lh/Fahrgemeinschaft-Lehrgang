@@ -12,11 +12,11 @@
 <body class="portal-page">
     <header class="portal-header">
         <div class="portal-width">
-            <div class="portal-brand"><strong>BMS</strong><span aria-hidden="true">·</span><span>Fahrgemeinschaften</span></div>
+            <div class="portal-brand"><strong>BMS</strong><span>Fahrgemeinschaften</span></div>
             {% if participation.case.is_test %}<span class="portal-test">Testbetrieb</span>{% endif %}
         </div>
     </header>
-    <main class="portal-width">
+    <main class="portal-width{% if not participation %} portal-entry{% endif %}">
         <h1 id="portal-title">
             {% if participation %}Deine Fahrgemeinschaft
             {% elif access_step == 'angefordert' %}Code angefordert

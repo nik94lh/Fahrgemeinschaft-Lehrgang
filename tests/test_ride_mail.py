@@ -161,6 +161,8 @@ class RideMailTests(TestCase):
         initial = client.get(path, secure=True, **headers)
         self.assertContains(initial, f'href="{request_url}">Neuen Code anfordern</a>')
         self.assertContains(initial, 'name="code"')
+        self.assertContains(initial, 'autocomplete="one-time-code"')
+        self.assertContains(initial, 'aria-describedby="portal-code-instructions"')
         self.assertNotContains(initial, 'name="email"')
         request_page = client.get(request_url, secure=True, **headers)
         self.assertContains(request_page, 'name="email"')
