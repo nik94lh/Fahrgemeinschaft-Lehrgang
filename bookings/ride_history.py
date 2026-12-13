@@ -38,7 +38,9 @@ def with_contact_release(cases):
 
 def ride_history_metrics(cases):
     outcomes = with_contact_release(cases).aggregate(
+        proposals=Count("pk"),
         confirmed=Count("pk", filter=Q(ride_confirmed_at__isnull=False)),
+        released=Count("pk", filter=Q(contacts_were_released=True)),
         awaiting_confirmation=Count(
             "pk", filter=Q(contacts_were_released=True, ride_confirmed_at__isnull=True),
         ),
@@ -50,13 +52,16 @@ def ride_history_metrics(cases):
         no=Count("pk", filter=Q(answer=answers.NO)),
         unanswered=Count("pk", filter=Q(answer=answers.PENDING)),
     )
+    answered = replies["yes"] + replies["no"]
+    total = answered + replies["unanswered"]
+    response_rate = round(100 * answered / total) if total else None
     release = RideNotice.objects.filter(participation_id=OuterRef("pk"), kind=RideNotice.Kind.CONTACTS)
     sharing = entries.filter(
         Exists(release), answer=answers.YES, consented_at__isnull=False,
     ).aggregate(people=Count("pk"), groups=Count("case_id", distinct=True))
     # One shared vehicle per group can replace the other vehicles on both legs.
     potential_saved_legs = 2 * (sharing["people"] - sharing["groups"])
-    return outcomes | replies | {"potential_saved_legs": potential_saved_legs}
+    return outcomes | replies | {"response_rate": response_rate, "potential_saved_legs": potential_saved_legs}
 
 
 @never_cache

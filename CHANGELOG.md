@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.38.1
+
+- Die Auswertung unter **Fahrgemeinschaften** zeigt Vorschläge, Kontaktfreigaben, Rückmeldungen und offene Ergebnisse in einer kompakten Übersicht. Neu ist der Rücklauf der vergangenen Teilnahmeabfragen.
+
 ## 0.38.0
 
 - Neu versendete Einladungslinks sind bis zu sieben Tage und längstens bis zum Ende des Teilnahmezugangs gültig. Die E-Mail nennt die genaue Frist.
