@@ -21,7 +21,7 @@ from mailimport import outbound
 from mailimport.participant_settings import get_functional_addresses
 
 from .models import RideCase, RideNotice, RideParticipation
-from .ride_history import ride_history_modes
+from .ride_history import completed_ride_cases, ride_history_metrics, ride_history_modes, with_contact_release
 from .ride_inquiry_views import get_ride_automation, inquiry_controls_available
 from .ride_mail import can_resend_ride_notice
 from .ride_participation import (
@@ -33,7 +33,7 @@ from .rides_matching import BERLIN, ride_scope, set_ride_case_status, sync_ride_
 from .visibility import visible_seat_condition
 
 
-RIDE_PHASE_CHOICES = {"ready": "Bereit zur Vermittlung", "standby": "Standby"}
+RIDE_PHASE_CHOICES = {"ready": "Bereit zur Vermittlung", "standby": "Standby", "ongoing": "Lehrgang läuft"}
 INQUIRY_MESSAGES = {
     "vorbereitet": "Testabfrage vorbereitet. Die Einladungen stehen als Vorschau bereit.",
     "unveraendert": "Für diesen Vorschlag sind bereits Testeinladungen vorbereitet.",
@@ -101,14 +101,14 @@ class _Mediation:
 def _mediation(case: RideCase, *, now: datetime, lead_days: int) -> _Mediation:
     if case.removed_at is not None:
         return _Mediation("removed", "Manuell entfernt")
-    if not case.currently_matches:
-        if now >= case.earliest:
-            return _Mediation("elapsed", "Terminbeginn verstrichen")
-        return _Mediation("inactive", "Kein aktueller Treffer")
     if case.status == RideCase.Status.CLOSED:
         return _Mediation("closed", case.get_status_display())
+    if case.return_latest is not None and case.return_latest <= now:
+        return _Mediation("elapsed", "Zeitraum beendet")
     if now >= case.earliest:
-        return _Mediation("started", "Lehrgang begonnen")
+        return _Mediation("started", "Lehrgang läuft")
+    if not case.currently_matches:
+        return _Mediation("inactive", "Kein aktueller Treffer")
     if case.travel_date > _ride_window_end(now=now, lead_days=lead_days):
         return _Mediation("standby", "Standby", case.travel_date - timedelta(days=lead_days))
     return _Mediation("ready", "Bereit zur Vermittlung")
@@ -167,6 +167,15 @@ def _inquiry_summary(participations, active_ids):
     )
 
 
+def _outstanding_ride_replies(cases, *, now):
+    entries = _inquiry_participations().filter(
+        case__in=cases,
+        answer=RideParticipation.Answer.PENDING, expires_at__gt=now, invitation_issued=True,
+    ).select_related("case")
+    excluded = get_functional_addresses()
+    return sum(_has_access(entry, now, functional_addresses=excluded) for entry in entries.iterator())
+
+
 @never_cache
 @require_safe
 def rides(request):
@@ -179,14 +188,33 @@ def rides(request):
     now = timezone.now()
     lead_days = get_ride_lead_days() if not archived else None
     active_count = 0
+    history_page = None
+    history_metrics = None
+    history_querystring = ""
+    current_query = params
+    participant_count = Count("seats__participant_id", filter=visible_seat_condition("seats__"), distinct=True)
     if archived:
         cases = RideCase.objects.filter(ride_scope()).exclude(direction=RideCase.ROUND_TRIP)
     else:
         eligible, phases = ride_phase_filters(now=now, lead_days=lead_days)
-        cases = RideCase.objects.filter(eligible)
+        ongoing = ride_scope() & Q(
+            direction=RideCase.ROUND_TRIP, removed_at__isnull=True, earliest__lte=now, return_latest__gt=now,
+        ) & ~Q(status=RideCase.Status.CLOSED)
+        cases = RideCase.objects.filter(eligible | ongoing)
         active_count = cases.count()
-        if selected_phase:
-            cases = cases.filter(phases[selected_phase])
+        past_cases = completed_ride_cases(now=now)
+        history_metrics = ride_history_metrics(past_cases.filter(is_test=False))
+        history_metrics["outstanding"] = _outstanding_ride_replies(cases.filter(is_test=False), now=now)
+        past_cards = with_contact_release(past_cases).annotate(participant_count=participant_count).order_by(
+            "-return_latest", "-earliest", "-pk",
+        )
+        history_page = Paginator(past_cards, 4).get_page(request.GET.get("verlauf_seite"))
+        if history_page.number > 1:
+            current_query = params | {"verlauf_seite": history_page.number}
+        if selected_phase == "ongoing":
+            cases = cases.filter(ongoing)
+        elif selected_phase:
+            cases = cases.filter(eligible, phases[selected_phase])
     if selected_status:
         cases = cases.filter(status=selected_status)
     show_inquiries = not archived and inquiry_controls_available(request)
@@ -199,13 +227,13 @@ def rides(request):
         outbound_settings_url = reverse("outbound_settings")
     if manual_inquiries:
         cases = cases.annotate(has_uninvited=uninvited_participants())
-    cases = cases.annotate(participant_count=Count(
-        "seats__participant_id", filter=visible_seat_condition("seats__"), distinct=True,
-    )).order_by(
+    cases = cases.annotate(participant_count=participant_count).order_by(
         "-currently_matches", "travel_date", "earliest", "pk",
     )
     page_obj = Paginator(cases, 25).get_page(request.GET.get("page"))
     detail_params = params | ({"page": page_obj.number} if page_obj.number > 1 else {})
+    if not archived:
+        history_querystring = urlencode(detail_params)
     ride_cards = []
     if not archived and page_obj:
         if show_inquiries:
@@ -241,12 +269,15 @@ def rides(request):
         "ride_simulation_available": not settings.BMS_PRODUCTION,
         "outbound_settings_url": outbound_settings_url,
         "active_count": active_count,
+        "history_page": history_page,
+        "history_metrics": history_metrics,
+        "history_querystring": history_querystring,
         "status_choices": [choice for choice in RideCase.Status.choices if archived or choice[0] != RideCase.Status.CLOSED],
         "selected_status": selected_status,
         "phase_choices": RIDE_PHASE_CHOICES.items(),
         "selected_phase": selected_phase,
         "archived": archived,
-        "querystring": urlencode(params),
+        "querystring": urlencode(current_query),
         "detail_query": urlencode(detail_params),
         "synced": request.GET.get("abgleich") == "1",
         "removed": request.GET.get("entfernt") == "1",

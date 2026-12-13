@@ -180,13 +180,25 @@ class RideCaseWorkspaceTests(WorkspaceTestCase):
         refreshed = self.client.post(reverse("rides_sync"), filters)
         self.assertRedirects(refreshed, f"{list_url}?abgleich=1&{query}")
 
-    def test_started_and_closed_cases_move_to_history(self):
+    def test_started_cases_stay_current_until_the_return_time(self):
         case = self.sync()
         detail = reverse("ride_detail", args=[case.pk])
         with patch("django.utils.timezone.now", return_value=case.earliest):
             started = self.client.get(reverse("rides"))
-            self.assertNotContains(started, detail)
-            self.assertContains(self.client.get(detail), "Lehrgang begonnen")
+            self.assertEqual(list(started.context["page_obj"]), [case])
+            self.assertEqual(list(started.context["history_page"]), [])
+            self.assertContains(started, "Lehrgang läuft")
+            self.assertContains(self.client.get(detail), "Lehrgang läuft")
+
+        with patch("django.utils.timezone.now", return_value=case.return_latest - timedelta(microseconds=1)):
+            before_return = self.client.get(reverse("rides"), {"phase": "ongoing"}, HTTP_X_BMS_LIVE="1")
+            self.assertEqual(list(before_return.context["page_obj"]), [case])
+            self.assertEqual(list(before_return.context["history_page"]), [])
+        with patch("django.utils.timezone.now", return_value=case.return_latest):
+            elapsed = self.client.get(reverse("rides"), HTTP_X_BMS_LIVE="1")
+            self.assertEqual(list(elapsed.context["page_obj"]), [])
+            self.assertEqual(list(elapsed.context["history_page"]), [case])
+            self.assertContains(elapsed, f'{detail}?verlauf=regulaer')
 
         case.status = RideCase.Status.CLOSED
         case.save(update_fields=["status"])
@@ -199,8 +211,12 @@ class RideCaseWorkspaceTests(WorkspaceTestCase):
         with patch("django.utils.timezone.now", return_value=case.earliest):
             self.client.post(reverse("rides_sync"))
             listing = self.client.get(reverse("rides"))
-            self.assertNotContains(listing, detail)
-            self.assertContains(self.client.get(detail), "Terminbeginn verstrichen")
+            self.assertEqual(list(listing.context["page_obj"]), [case])
+            self.assertContains(self.client.get(detail), "Lehrgang läuft")
+        with patch("django.utils.timezone.now", return_value=case.return_latest):
+            listing = self.client.get(reverse("rides"))
+            self.assertEqual(list(listing.context["history_page"]), [case])
+            self.assertContains(self.client.get(detail), "Zeitraum beendet")
 
     def test_empty_after_sync_shows_match_requirements_and_permitted_next_actions(self):
         self.first_seat.status = BookingStatus.AWAITING_CONFIRMATION

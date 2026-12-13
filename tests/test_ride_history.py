@@ -7,7 +7,10 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from bookings.models import Carpool, Participant, RideCase, RideNotice, RideParticipation, School
+from bookings.models import (
+    BookingStatus, Carpool, Course, CourseSeat, CourseSession, Participant, RideCase, RideMailDelivery,
+    RideNotice, RideParticipation, School,
+)
 from tests.workspace_client import WorkspaceTestCase
 
 
@@ -34,11 +37,11 @@ class RideHistoryTests(WorkspaceTestCase):
             **fields,
         )
 
-    def notice(self, case, participant, *kinds):
+    def notice(self, case, participant, *kinds, answer=RideParticipation.Answer.NO):
         entry = RideParticipation.objects.create(
             case=case, participant=participant, email=participant.email,
             token_digest=f"{case.pk:032x}{participant.pk:032x}", expires_at=self.now - timedelta(minutes=1),
-            answer=RideParticipation.Answer.NO,
+            answer=answer, consented_at=self.now - timedelta(days=2) if answer == RideParticipation.Answer.YES else None,
         )
         RideNotice.objects.bulk_create([RideNotice(participation=entry, kind=kind) for kind in kinds])
 
@@ -53,7 +56,7 @@ class RideHistoryTests(WorkspaceTestCase):
 
     def test_history_separates_regular_test_and_removed_proposals(self):
         past = self.case("past", days=-3)
-        started = self.case("started", days=0)
+        self.case("started", days=0)
         closed = self.case("closed", days=4, status=RideCase.Status.CLOSED)
         self.case("future-open", days=7)
         self.case("legacy", direction=Carpool.Direction.OUTBOUND)
@@ -62,7 +65,7 @@ class RideHistoryTests(WorkspaceTestCase):
         removed_test = self.case("past-removed-test", is_test=True, removed_at=self.now - timedelta(minutes=1))
 
         for mode, cases in (
-            ("regulaer", [closed, started, past]),
+            ("regulaer", [closed, past]),
             ("test", [test]),
             ("entfernt", [removed, removed_test]),
         ):
@@ -71,8 +74,66 @@ class RideHistoryTests(WorkspaceTestCase):
                 self.assertEqual(list(response.context["page_obj"]), cases)
                 for case in cases:
                     self.assertContains(response, f'{reverse("ride_detail", args=[case.pk])}?verlauf={mode}')
-        self.assertEqual(list(self.history(verlauf="invalid").context["page_obj"]), [closed, started, past])
-        self.assertEqual(list(self.history().context["page_obj"]), [closed, started, past])
+        self.assertEqual(list(self.history(verlauf="invalid").context["page_obj"]), [closed, past])
+        self.assertEqual(list(self.history().context["page_obj"]), [closed, past])
+
+    def test_cards_paginate_the_completed_periods_independently_of_the_active_list(self):
+        past = [self.case(f"archive-{index}", days=-index) for index in range(1, 6)]
+        upcoming = self.case("upcoming", days=2)
+        first = self.client.get(reverse("rides"), {"phase": "ready"})
+        self.assertEqual(list(first.context["page_obj"]), [upcoming])
+        self.assertEqual(list(first.context["history_page"]), past[:4])
+        self.assertContains(first, 'id="vergangene-fahrgemeinschaften"')
+        self.assertContains(first, "?phase=ready&amp;verlauf_seite=2#vergangene-fahrgemeinschaften")
+        second = self.client.get(reverse("rides"), {"phase": "ready", "verlauf_seite": "2"})
+        self.assertEqual(list(second.context["page_obj"]), [upcoming])
+        self.assertEqual(list(second.context["history_page"]), past[4:])
+
+    def test_summary_separates_confirmations_answers_and_estimated_legs(self):
+        confirmed = self.case("confirmed", days=-3, ride_confirmed_at=self.now)
+        awaiting = self.case("awaiting", days=-2)
+        hidden = self.case("removed", days=-3, removed_at=self.now, ride_confirmed_at=self.now)
+        test = self.case("test", days=-3, is_test=True, ride_confirmed_at=self.now)
+        days_until_tuesday = (1 - timezone.localtime(self.now).weekday()) % 7 or 7
+        upcoming = self.case("active-requests", days=days_until_tuesday)
+        people = [
+            Participant.objects.create(name=f"Synthetische Person {number}", email=f"history-{number}@example.com")
+            for number in range(4)
+        ]
+        contacts = RideNotice.Kind.CONTACTS
+        for person in people[:3]:
+            self.notice(confirmed, person, contacts, contacts, answer=RideParticipation.Answer.YES)
+        self.notice(confirmed, people[3], answer=RideParticipation.Answer.PENDING)
+        for person in people[:2]:
+            self.notice(awaiting, person, contacts, answer=RideParticipation.Answer.YES)
+        self.notice(awaiting, people[2], contacts, RideNotice.Kind.WITHDRAWAL)
+        self.notice(hidden, people[0], contacts, answer=RideParticipation.Answer.YES)
+        self.notice(test, people[1], contacts, answer=RideParticipation.Answer.YES)
+        session = CourseSession.objects.create(
+            course=Course.objects.create(name="Synthetischer Lehrgang"),
+            school=upcoming.school, starts_at=upcoming.earliest, ends_at=upcoming.return_latest,
+        )
+        for person in people[2:]:
+            seat = CourseSeat.objects.create(session=session, participant=person, status=BookingStatus.CONFIRMED)
+            upcoming.seats.add(seat)
+            entry = RideParticipation.objects.create(
+                case=upcoming, participant=person, email=person.email, seat=seat, session=session,
+                token_digest=f"{upcoming.pk:032x}{person.pk:032x}", expires_at=upcoming.return_latest,
+            )
+            invite = RideNotice.objects.create(participation=entry, kind=RideNotice.Kind.INVITATION)
+            if person == people[2]:
+                RideMailDelivery.objects.create(notice=invite, status=RideMailDelivery.Status.SENT)
+
+        with patch("django.utils.timezone.now", return_value=self.now):
+            response = self.client.get(reverse("rides"), {"phase": "ongoing"})
+        self.assertEqual(response.context["history_metrics"], {
+            "confirmed": 1, "awaiting_confirmation": 1, "yes": 5, "no": 1, "unanswered": 1,
+            "potential_saved_legs": 6, "outstanding": 1,
+        })
+        self.assertContains(response, "Schätzung nach Kontaktfreigabe")
+        for person in people:
+            self.assertNotContains(response, person.name)
+            self.assertNotContains(response, person.email)
 
     def test_counts_only_explicit_confirmation_and_deduplicates_release_evidence(self):
         confirmed = self.case("confirmed", ride_confirmed_at=self.now)

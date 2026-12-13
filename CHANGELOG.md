@@ -6,6 +6,7 @@
 - Über **Neuen Code anfordern** können Teilnehmende einen frischen Einmalcode für ihre aktiven Teilnahmen an die hinterlegte Adresse erhalten. Der Text der Zugangs-E-Mail ist unter **Verwaltung → Teilnahmetexte** bearbeitbar.
 - Code-Eingabe, Anforderung und Bestätigung haben je eine eigene Ansicht. Die erste Teilnahmefrage erscheint direkt. Kontaktfelder folgen bei einer Zusage.
 - Das Teilnahmeportal zeigt die Kontakte der anderen in einer gemeinsamen Liste. Eigene Angaben stehen im Rückmeldeformular. Größere Auswahlflächen, sichtbarer Tastaturfokus und der Hell- und Dunkelmodus erleichtern die Bedienung.
+- Fahrgemeinschaften bleiben bis zum Ende ihres Zeitraums in der aktuellen Übersicht. Danach erscheinen sie als Kacheln im Verlauf darunter. Die Kopfzeile zeigt bestätigte Fahrten, Rückmeldungen, offene Antworten und eine Schätzung möglicher eingesparter Einzelstrecken.
 
 ## 0.37.0
 

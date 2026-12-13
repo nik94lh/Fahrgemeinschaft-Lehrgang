@@ -2,6 +2,13 @@
 {% block main_layout %}{% if not archived %} class="workspace-main-wide"{% endif %}{% endblock %}
 {% block title %}{% if archived %}Frühere Einzelstrecken{% else %}Fahrgemeinschaftsvorschläge{% endif %}{% endblock %}
 {% block page_styles %}
+    .ride-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem 1.15rem; margin: 0 0 1rem; padding: .8rem 1rem; }
+    .ride-metrics dt { color: var(--muted); font-size: .9rem; }
+    .ride-metrics dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+    .ride-metrics strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+    .ride-metrics small { display: block; color: var(--muted); font-size: .85rem; }
+    .ride-history-section { margin-block-start: 1.55rem; padding-block-start: 1.15rem; border-block-start: 1px solid var(--rule); scroll-margin-block-start: 1rem; }
+    .ride-history-section > h2 { margin-block-end: .75rem; }
     .ride-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; margin-block-end: 1rem; padding: .8rem 1rem; }
     .ride-filter { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; margin: 0; }
     .ride-filter > div { min-inline-size: 0; }
@@ -49,6 +56,8 @@
     .ride-match-help { margin-block-start: 1rem; }
     .ride-match-help .ride-page-actions { margin-block-start: .65rem; }
     @media (max-width: 680px) {
+        .ride-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .8rem; }
+        .ride-metrics > div:last-child { grid-column: 1 / -1; }
         .ride-filter { flex: 1 1 100%; }
         .ride-filter > div { flex: 1 1 8.25rem; }
         .ride-filter > .ride-phase-field { flex-basis: 11rem; }
@@ -72,6 +81,26 @@
         {% if removed %}<p class="notice" role="status">Vorschlag entfernt.</p>{% endif %}
         {% if restored %}<p class="notice" role="status">Vorschlag wiederhergestellt.</p>{% endif %}
         {% if synced %}<p class="notice" role="status">Abgleich abgeschlossen.{% if not active_count %} Keine aktuell passenden Vorschläge.{% endif %}</p>{% endif %}
+        <dl class="panel ride-metrics" aria-label="Auswertung der Fahrgemeinschaften">
+            <div>
+                <dt>Fahrten im Verlauf</dt>
+                <dd><strong>{{ history_metrics.confirmed }}</strong> bestätigt
+                    <small>{{ history_metrics.awaiting_confirmation }} nach Kontaktfreigabe ohne Fahrbestätigung</small>
+                </dd>
+            </div>
+            <div>
+                <dt>Rückmeldungen im Verlauf</dt>
+                <dd><strong>{{ history_metrics.yes }}</strong> Ja · <strong>{{ history_metrics.no }}</strong> Nein
+                    <small>{{ history_metrics.unanswered }} ohne Antwort · {{ history_metrics.outstanding }} aktuell offen</small>
+                </dd>
+            </div>
+            <div>
+                <dt>Mögliche Einsparung im Verlauf</dt>
+                <dd><strong>{{ history_metrics.potential_saved_legs }}</strong> Einzelstrecken
+                    <small>Schätzung nach Kontaktfreigabe. Je Gruppe ein Auto, sonst je Person ein Auto.</small>
+                </dd>
+            </div>
+        </dl>
     {% endif %}
 
     <section aria-labelledby="ride-cases">
@@ -110,7 +139,7 @@
                 </form>
             {% endif %}
             {% if not archived %}
-                <dl class="ride-toolbar-count"><dt>Aktuell passende Vorschläge</dt><dd>{{ active_count }}</dd></dl>
+                <dl class="ride-toolbar-count"><dt>Aktuelle Vorschläge</dt><dd>{{ active_count }}</dd></dl>
             {% endif %}
         </div>
         {% if archived and page_obj %}
@@ -175,4 +204,19 @@
             </div>
         {% endif %}
     </section>
+    {% if not archived %}
+        <section id="vergangene-fahrgemeinschaften" class="ride-history-section" aria-labelledby="ride-history-title">
+            <h2 id="ride-history-title">Vergangene Fahrgemeinschaften</h2>
+            {% if history_page %}
+                <ul class="ride-grid" role="list">
+                    {% for item in history_page %}
+                        <li>{% include "workspace/ride_card.html" with item=item historical=True only %}</li>
+                    {% endfor %}
+                </ul>
+                {% include "workspace/pagination.html" with page_obj=history_page querystring=history_querystring page_parameter="verlauf_seite" page_fragment="#vergangene-fahrgemeinschaften" pagination_label="Seiten im Fahrtenverlauf" only %}
+            {% else %}
+                <p class="quiet">Noch keine vergangenen Fahrgemeinschaften.</p>
+            {% endif %}
+        </section>
+    {% endif %}
 {% endblock %}
