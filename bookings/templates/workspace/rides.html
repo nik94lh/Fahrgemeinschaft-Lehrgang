@@ -2,11 +2,18 @@
 {% block main_layout %}{% if not archived %} class="workspace-main-wide"{% endif %}{% endblock %}
 {% block title %}{% if archived %}Frühere Einzelstrecken{% else %}Fahrgemeinschaftsvorschläge{% endif %}{% endblock %}
 {% block page_styles %}
-    .ride-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem 1.15rem; margin: 0 0 1rem; padding: .8rem 1rem; }
-    .ride-metrics dt { color: var(--muted); font-size: .9rem; }
-    .ride-metrics dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
-    .ride-metrics strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-    .ride-metrics small { display: block; color: var(--muted); font-size: .85rem; }
+    .ride-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1rem; margin: 0 0 1rem; padding: .5rem .85rem; }
+    .ride-metrics h2 { margin: 0 0 .25rem; font-size: .925rem; line-height: 1.25; }
+    .ride-metric-values { margin: 0; font-size: .875rem; line-height: 1.35; }
+    .ride-metric-values div { display: flex; justify-content: space-between; align-items: baseline; gap: .45rem; }
+    .ride-metric-values dt { min-inline-size: 0; color: var(--muted); overflow-wrap: anywhere; }
+    .ride-metric-values dd { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ride-metric-estimate { margin: 0; color: var(--muted); font-size: .875rem; }
+    .ride-metric-estimate strong { margin-inline-end: .25rem; color: var(--ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    @media (min-width: 56rem) {
+        .ride-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .ride-metrics > div + div { border-inline-start: 1px solid var(--rule); padding-inline-start: 1rem; }
+    }
     .ride-history-section { margin-block-start: 1.55rem; padding-block-start: 1.15rem; border-block-start: 1px solid var(--rule); scroll-margin-block-start: 1rem; }
     .ride-history-section > h2 { margin-block-end: .75rem; }
     .ride-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; margin-block-end: 1rem; padding: .8rem 1rem; }
@@ -56,8 +63,6 @@
     .ride-match-help { margin-block-start: 1rem; }
     .ride-match-help .ride-page-actions { margin-block-start: .65rem; }
     @media (max-width: 680px) {
-        .ride-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .8rem; }
-        .ride-metrics > div:last-child { grid-column: 1 / -1; }
         .ride-filter { flex: 1 1 100%; }
         .ride-filter > div { flex: 1 1 8.25rem; }
         .ride-filter > .ride-phase-field { flex-basis: 11rem; }
@@ -81,26 +86,36 @@
         {% if removed %}<p class="notice" role="status">Vorschlag entfernt.</p>{% endif %}
         {% if restored %}<p class="notice" role="status">Vorschlag wiederhergestellt.</p>{% endif %}
         {% if synced %}<p class="notice" role="status">Abgleich abgeschlossen.{% if not active_count %} Keine aktuell passenden Vorschläge.{% endif %}</p>{% endif %}
-        <dl class="panel ride-metrics" aria-label="Auswertung der Fahrgemeinschaften">
+        <section class="panel ride-metrics" aria-label="Auswertung der Fahrgemeinschaften">
             <div>
-                <dt>Fahrten im Verlauf</dt>
-                <dd><strong>{{ history_metrics.confirmed }}</strong> bestätigt
-                    <small>{{ history_metrics.awaiting_confirmation }} nach Kontaktfreigabe ohne Fahrbestätigung</small>
-                </dd>
+                <h2>Fahrten im Verlauf</h2>
+                <dl class="ride-metric-values">
+                    <div><dt>Vorschläge</dt><dd>{{ history_metrics.proposals }}</dd></div>
+                    <div><dt>Kontakte geteilt</dt><dd>{{ history_metrics.released }}</dd></div>
+                    <div><dt>Fahrten bestätigt</dt><dd>{{ history_metrics.confirmed }}</dd></div>
+                </dl>
             </div>
             <div>
-                <dt>Rückmeldungen im Verlauf</dt>
-                <dd><strong>{{ history_metrics.yes }}</strong> Ja · <strong>{{ history_metrics.no }}</strong> Nein
-                    <small>{{ history_metrics.unanswered }} ohne Antwort · {{ history_metrics.outstanding }} aktuell offen</small>
-                </dd>
+                <h2>Antworten im Verlauf</h2>
+                <dl class="ride-metric-values">
+                    <div><dt>Ja</dt><dd>{{ history_metrics.yes }}</dd></div>
+                    <div><dt>Nein</dt><dd>{{ history_metrics.no }}</dd></div>
+                    <div><dt>Ohne Antwort</dt><dd>{{ history_metrics.unanswered }}</dd></div>
+                    <div><dt>Rücklauf</dt><dd>{% if history_metrics.response_rate is not None %}{{ history_metrics.response_rate }} %{% else %}–{% endif %}</dd></div>
+                </dl>
             </div>
             <div>
-                <dt>Mögliche Einsparung im Verlauf</dt>
-                <dd><strong>{{ history_metrics.potential_saved_legs }}</strong> Einzelstrecken
-                    <small>Schätzung nach Kontaktfreigabe. Je Gruppe ein Auto, sonst je Person ein Auto.</small>
-                </dd>
+                <h2>Noch offen</h2>
+                <dl class="ride-metric-values">
+                    <div><dt>Antworten</dt><dd>{{ history_metrics.outstanding }}</dd></div>
+                    <div><dt>Fahrtergebnisse</dt><dd>{{ history_metrics.awaiting_confirmation }}</dd></div>
+                </dl>
             </div>
-        </dl>
+            <div>
+                <h2>Einsparpotenzial</h2>
+                <p class="ride-metric-estimate"><strong>{{ history_metrics.potential_saved_legs }}</strong> Einzelstrecken geschätzt</p>
+            </div>
+        </section>
     {% endif %}
 
     <section aria-labelledby="ride-cases">

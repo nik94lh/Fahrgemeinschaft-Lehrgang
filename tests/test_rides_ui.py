@@ -53,6 +53,7 @@ class RideCaseWorkspaceTests(WorkspaceTestCase):
         listing = self.client.get(reverse("rides"))
         self.assertContains(listing, "Abgleich starten")
         self.assertContains(listing, "Noch keine Fahrgemeinschaftsvorschläge")
+        self.assertContains(listing, "<div><dt>Rücklauf</dt><dd>–</dd></div>", html=True)
         self.assertNotContains(listing, "Frühere Einzelstrecken")
         self.assertEqual(self.client.get(reverse("rides_sync")).status_code, 405)
         client = self.authenticated_client(enforce_csrf_checks=True)

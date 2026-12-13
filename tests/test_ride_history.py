@@ -127,10 +127,12 @@ class RideHistoryTests(WorkspaceTestCase):
         with patch("django.utils.timezone.now", return_value=self.now):
             response = self.client.get(reverse("rides"), {"phase": "ongoing"})
         self.assertEqual(response.context["history_metrics"], {
-            "confirmed": 1, "awaiting_confirmation": 1, "yes": 5, "no": 1, "unanswered": 1,
+            "proposals": 2, "released": 2, "confirmed": 1, "awaiting_confirmation": 1,
+            "yes": 5, "no": 1, "unanswered": 1, "response_rate": 86,
             "potential_saved_legs": 6, "outstanding": 1,
         })
-        self.assertContains(response, "Schätzung nach Kontaktfreigabe")
+        self.assertContains(response, "<div><dt>Rücklauf</dt><dd>86 %</dd></div>", html=True)
+        self.assertContains(response, "Einzelstrecken geschätzt")
         for person in people:
             self.assertNotContains(response, person.name)
             self.assertNotContains(response, person.email)
