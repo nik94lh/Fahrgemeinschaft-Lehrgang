@@ -233,6 +233,8 @@ class RideParticipationFlowTests(TestCase):
 
         first_page = self.page(first)
         self.assertContains(first_page, 'data-contact-count="2"')
+        self.assertContains(first_page, '<h2 id="portal-contacts">Kontakte der anderen</h2>', html=True)
+        self.assertContains(first_page, 'class="portal-records"', count=1)
         self.assertNotContains(first_page, "Eine weitere Person hat zugesagt")
         self.assertNotContains(first_page, "Mindestens zwei Personen haben zugesagt.")
         updates = list(RideNotice.objects.filter(kind="new_peer"))
@@ -261,7 +263,10 @@ class RideParticipationFlowTests(TestCase):
         first_person, second_person, third_person = self.people[:3]
         for client, code in ((first, first_code), (second, second_code), (third, third_code)):
             self.login(client, code)
-        self.assertContains(self.page(first), '<details class="portal-reply-section" open>')
+        pending = self.page(first)
+        self.assertContains(pending, '<section class="portal-reply-section" id="portal-reply">')
+        self.assertContains(pending, "Hast du Interesse an der Fahrgemeinschaft?")
+        self.assertNotContains(pending, '<details class="portal-reply-section"')
         first_fields = {"channels": ["email"], "phone": "000000001", "consent": "on"}
         second_fields = {
             "channels": ["whatsapp", "call"], "phone": "000000002", "consent": "on",
@@ -269,7 +274,7 @@ class RideParticipationFlowTests(TestCase):
         }
 
         without_consent = self.post(first, REPLY, answer="yes", channels=["email"])
-        self.assertEqual(without_consent.status_code, 400)
+        self.assertContains(without_consent, '<section class="portal-reply-section" id="portal-reply">', status_code=400)
         self.assert_answers("pending", "pending", "pending")
 
         self.reply(first, "yes", **first_fields)
@@ -277,7 +282,14 @@ class RideParticipationFlowTests(TestCase):
         self.assert_answers("yes", "pending", "pending")
         answered = self.page(first)
         self.assertContains(answered, '<details class="portal-reply-section">')
-        self.assertContains(answered, "Rückmeldung ändern")
+        self.assertContains(answered, "Deine Rückmeldung ändern")
+        self.assertContains(answered, "<legend>Deine Angaben</legend>", html=True)
+        self.assertContains(answered, f"<div><dt>Dein Name</dt><dd>{first_person.name}</dd></div>", html=True)
+        self.assertContains(
+            answered,
+            f'<div class="portal-own-email"><dt>Deine E-Mail-Adresse</dt><dd>{first_person.email}</dd></div>',
+            html=True,
+        )
         self.assertNotContains(answered, second_person.name)
         invalid_edit = self.post(first, REPLY, answer="yes", channels=["call"], consent="on")
         self.assertContains(invalid_edit, '<details class="portal-reply-section" open>', status_code=400)

@@ -4,13 +4,13 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
-from .models import RideCase, RideNotice
+from .models import RideCase, RideNotice, RideParticipation
 from .ride_participation import visible_ride_participation_condition
 from .rides_matching import ride_scope
 
@@ -20,6 +20,43 @@ HISTORY_MODES = {"regulaer": "Regulär", "test": "Test", "entfernt": "Entfernte"
 
 def ride_history_modes():
     return {mode: label for mode, label in HISTORY_MODES.items() if mode != "test" or not settings.BMS_PRODUCTION}
+
+
+def completed_ride_cases(*, now):
+    return RideCase.objects.filter(
+        ride_scope(), direction=RideCase.ROUND_TRIP, removed_at__isnull=True, return_latest__lte=now,
+    )
+
+
+def with_contact_release(cases):
+    releases = RideNotice.objects.filter(
+        visible_ride_participation_condition("participation__"),
+        participation__case_id=OuterRef("pk"), kind=RideNotice.Kind.CONTACTS,
+    )
+    return cases.annotate(contacts_were_released=Exists(releases))
+
+
+def ride_history_metrics(cases):
+    outcomes = with_contact_release(cases).aggregate(
+        confirmed=Count("pk", filter=Q(ride_confirmed_at__isnull=False)),
+        awaiting_confirmation=Count(
+            "pk", filter=Q(contacts_were_released=True, ride_confirmed_at__isnull=True),
+        ),
+    )
+    entries = RideParticipation.objects.filter(visible_ride_participation_condition(), case__in=cases)
+    answers = RideParticipation.Answer
+    replies = entries.aggregate(
+        yes=Count("pk", filter=Q(answer=answers.YES)),
+        no=Count("pk", filter=Q(answer=answers.NO)),
+        unanswered=Count("pk", filter=Q(answer=answers.PENDING)),
+    )
+    release = RideNotice.objects.filter(participation_id=OuterRef("pk"), kind=RideNotice.Kind.CONTACTS)
+    sharing = entries.filter(
+        Exists(release), answer=answers.YES, consented_at__isnull=False,
+    ).aggregate(people=Count("pk"), groups=Count("case_id", distinct=True))
+    # One shared vehicle per group can replace the other vehicles on both legs.
+    potential_saved_legs = 2 * (sharing["people"] - sharing["groups"])
+    return outcomes | replies | {"potential_saved_legs": potential_saved_legs}
 
 
 @never_cache
@@ -35,7 +72,7 @@ def ride_history(request):
         cases = cases.filter(removed_at__isnull=False).order_by("-removed_at", "-pk")
     else:
         cases = cases.filter(
-            Q(earliest__lte=timezone.now()) | Q(status=RideCase.Status.CLOSED),
+            Q(return_latest__lte=timezone.now()) | Q(status=RideCase.Status.CLOSED),
             removed_at__isnull=True, is_test=(mode == "test"),
         ).order_by("-travel_date", "-earliest", "-pk")
 

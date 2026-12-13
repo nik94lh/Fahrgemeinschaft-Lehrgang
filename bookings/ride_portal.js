@@ -6,7 +6,7 @@
         if (!code) {
             return;
         }
-        window.history.replaceState(null, "", window.location.pathname);
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
         const form = document.getElementById("ride-portal-code");
         const legacyCode = /^[A-Za-z0-9_-]{43}$/;
         const shortCode = /^(?:[0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/i;
@@ -15,7 +15,7 @@
             form.hidden = false;
             const instructions = document.getElementById("portal-code-instructions");
             if (instructions) {
-                instructions.textContent = "Der Zugangscode aus deinem Link ist eingetragen. Wähle „Öffnen“.";
+                instructions.textContent = "Dein Code ist eingetragen.";
             }
             form.querySelector('button[type="submit"]').focus();
         }

@@ -1,6 +1,7 @@
 """Workspace editor for participation mail and portal text."""
 
 import json
+from datetime import datetime
 from hashlib import sha256
 
 from django import forms
@@ -16,6 +17,8 @@ from django.views.decorators.debug import sensitive_post_parameters, sensitive_v
 from django.views.decorators.http import require_http_methods
 
 from .models import RideConfiguration, RideNotice
+from .ride_codes import mail_code_lifetime
+from .ride_segments import BERLIN
 from .ride_texts import DEFAULT_RIDE_TEXTS, PORTAL_TEXT_KEY, render_ride_mail, ride_texts
 
 
@@ -24,6 +27,7 @@ _TEMPLATE_LABELS = {
     RideNotice.Kind.CONTACTS: "Kontaktfreigabe",
     RideNotice.Kind.NEW_PEER: "Weitere Zusage",
     RideNotice.Kind.WITHDRAWAL: "Zusage zurückgezogen",
+    RideNotice.Kind.ACCESS: "Neuer Zugangscode",
     PORTAL_TEXT_KEY: "Teilnahmeportal",
 }
 _PORTAL_FIELDS = {
@@ -116,6 +120,7 @@ def ride_text_editor(request):
             text, name="Alex Beispiel", course="Übungslehrgang", school="SFS Würzburg",
             period="10.05.2027 bis 14.05.2027", portal="https://mitfahren.example.invalid/teilnahme/",
             code="BEISPIEL-CODE",
+            code_expires_at=datetime(2027, 5, 7, 9, 15, tzinfo=BERLIN) + mail_code_lifetime(kind),
         )
     return render(request, "workspace/ride_text_editor.html", {
         "section": "ride_text_editor",

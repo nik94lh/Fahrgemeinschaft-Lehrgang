@@ -56,6 +56,21 @@ class RidePortalThrottleTests(TestCase):
         with patch("django.utils.timezone.now", return_value=self.instant + timedelta(seconds=36)):
             self.assertEqual(self.post_code().status_code, 400)
 
+    def test_access_requests_limit_normalized_email_across_client_addresses(self):
+        with (
+            patch("django.utils.timezone.now", return_value=self.instant),
+            patch("bookings.ride_portal.queue_ride_access_request") as queue,
+        ):
+            for index in range(11):
+                result = self.post_code(
+                    {"action": "request-code", "email": "Testperson@EXAMPLE.com"},
+                    address=f"192.0.2.{index + 10}",
+                )
+                self.assertRedirects(result, "/teilnahme/?zugang=angefordert", fetch_redirect_response=False)
+            self.assertEqual(queue.call_count, 10)
+            queue.assert_called_with("testperson@example.com")
+            self.assertEqual(self.post_code().status_code, 400)
+
     def test_uses_caddy_client_address_and_keeps_csrf_protection(self):
         strict = Client(enforce_csrf_checks=True)
         denied = strict.post("/teilnahme/", {"code": CODE}, secure=True, HTTP_HOST=PORTAL_HOST)
