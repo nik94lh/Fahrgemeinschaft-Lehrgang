@@ -285,18 +285,26 @@ def restore_ride_case(case_id: int, *, now: datetime | None = None) -> RideCase:
 
 
 @transaction.atomic
-def set_ride_confirmed(case_id: int, confirmed: bool, *, now: datetime | None = None) -> RideCase:
-    """Record whether the proposed round trip actually took place."""
+def set_ride_outcome(
+    case_id: int, outcome: str, *, expected_outcome: str, now: datetime | None = None,
+) -> RideCase:
+    """Record a completed trip's outcome independently of its workflow status."""
+    if outcome not in RideCase.Outcome.values:
+        raise ValueError("Wähle ein gültiges Fahrtergebnis.")
     case = RideCase.objects.select_for_update().filter(ride_scope(), pk=case_id).first()
     now = now or timezone.now()
     if (
         case is None or case.removed_at is not None or case.direction != RideCase.ROUND_TRIP
         or case.return_latest > now
     ):
-        raise ValueError("Erst nach der Rückfahrt kann die Durchführung bestätigt werden.")
-    if confirmed != (case.ride_confirmed_at is not None):
-        case.ride_confirmed_at = now if confirmed else None
-        case.save(update_fields=["ride_confirmed_at"])
+        raise ValueError("Erst nach der Rückfahrt kann das Ergebnis eingetragen werden.")
+    if outcome == case.ride_outcome:
+        return case
+    if case.ride_outcome != expected_outcome:
+        raise ValueError("Das Fahrtergebnis wurde inzwischen geändert.")
+    case.ride_confirmed_at = now if outcome == RideCase.Outcome.CONFIRMED else None
+    case.ride_not_taken_at = now if outcome == RideCase.Outcome.NOT_TAKEN else None
+    case.save(update_fields=["ride_confirmed_at", "ride_not_taken_at"])
     return case
 
 

@@ -34,7 +34,7 @@
                         <th scope="col">Schulungsort</th>
                         <th scope="col">Hin- und Rückfahrt</th>
                         <th scope="col">Bearbeitungsstand</th>
-                        <th scope="col">Fahrtbestätigung</th>
+                        <th scope="col">Fahrtergebnis</th>
                         {% if selected_mode == 'entfernt' %}<th scope="col">Entfernt am</th>{% endif %}
                     </tr>
                 </thead>
@@ -55,13 +55,17 @@
                                 </div>
                             </td>
                             <td role="cell" data-label="Status"><span class="status-label status-{{ item.status }}">{{ item.get_status_display }}</span></td>
-                            <td role="cell" data-label="Bestätigung">
-                                {% if item.ride_confirmed_at %}
+                            <td role="cell" data-label="Fahrtergebnis">
+                                {% if item.ride_outcome_at %}
                                     <div>
-                                        <span class="status-label status-confirmed">Fahrt bestätigt</span>
-                                        <time class="ride-history-when" datetime="{{ item.ride_confirmed_at|date:'c' }}">{{ item.ride_confirmed_at|date:"d.m.Y" }}</time>
+                                        {% if item.ride_confirmed_at %}
+                                            <span class="status-label status-confirmed">Fahrt bestätigt</span>
+                                        {% else %}
+                                            <span class="status-label status-cancelled">{{ item.ride_outcome.label }}</span>
+                                        {% endif %}
+                                        <time class="ride-history-when" datetime="{{ item.ride_outcome_at|date:'c' }}">{{ item.ride_outcome_at|date:"d.m.Y" }}</time>
                                     </div>
-                                {% else %}<span class="quiet">Keine Bestätigung</span>{% endif %}
+                                {% else %}<span class="quiet">Nicht erfasst</span>{% endif %}
                             </td>
                             {% if selected_mode == 'entfernt' %}
                                 <td role="cell" data-label="Entfernt am"><time datetime="{{ item.removed_at|date:'c' }}">{{ item.removed_at|date:"d.m.Y, H:i" }} Uhr</time></td>

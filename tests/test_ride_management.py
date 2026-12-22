@@ -104,6 +104,29 @@ class RideManagementTests(TestCase):
                 self.past.refresh_from_db()
                 self.assertEqual(self.past.ride_confirmed_at is not None, value == "1")
 
+    def test_negative_result_requires_edit_rights_and_does_not_get_overwritten_by_stale_forms(self):
+        action = self.action(self.past, "fahrt-bestaetigen")
+        detail = f"{RIDES}{self.past.pk}/"
+        data = {"confirmed": "not_taken", "expected_outcome": "0"}
+        self.client.force_login(self.viewer)
+        self.assertNotContains(self.client.get(detail), action)
+        self.assertEqual(self.client.post(action, data).status_code, 403)
+        editor = Client(enforce_csrf_checks=True)
+        editor.force_login(self.editor)
+        self.assertEqual(editor.post(action, data).status_code, 403)
+
+        self.client.force_login(self.editor)
+        form = self.client.get(detail)
+        self.assertContains(form, 'name="expected_outcome" value="0"')
+        self.assertContains(form, "Nicht zustande gekommen")
+        self.assertEqual(self.client.post(action, data).status_code, 302)
+        for stale_data in ({"confirmed": "1", "expected_outcome": "0"}, {"confirmed": "1"}, {"confirmed": "0"}):
+            stale = self.client.post(action, stale_data)
+            self.assertRedirects(stale, f"{detail}?aktion=nicht-moeglich", fetch_redirect_response=False)
+        self.past.refresh_from_db()
+        self.assertEqual(self.past.ride_outcome, RideCase.Outcome.NOT_TAKEN)
+        self.assertIsNone(self.past.ride_confirmed_at)
+
     def test_past_test_proposal_returns_to_the_matching_history_mode(self):
         self.client.force_login(self.editor)
         RideCase.objects.filter(pk=self.past.pk).update(is_test=True)

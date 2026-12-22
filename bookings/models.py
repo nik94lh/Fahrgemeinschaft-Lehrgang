@@ -306,6 +306,11 @@ class RideConfiguration(models.Model):
 class RideCase(models.Model):
     ROUND_TRIP = "roundtrip"
 
+    class Outcome(models.TextChoices):
+        OPEN = "0", "Offen"
+        CONFIRMED = "1", "Zustande gekommen"
+        NOT_TAKEN = "not_taken", "Nicht zustande gekommen"
+
     class Status(models.TextChoices):
         OPEN = "open", "Offen"
         IN_REVIEW = "in_review", "In Prüfung"
@@ -328,12 +333,29 @@ class RideCase(models.Model):
     is_test = models.BooleanField(default=False, db_default=False)
     removed_at = models.DateTimeField(null=True, blank=True)
     ride_confirmed_at = models.DateTimeField(null=True, blank=True)
+    ride_not_taken_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def ride_outcome_at(self):
+        return self.ride_confirmed_at or self.ride_not_taken_at
+
+    @property
+    def ride_outcome(self):
+        if self.ride_confirmed_at is not None:
+            return self.Outcome.CONFIRMED
+        if self.ride_not_taken_at is not None:
+            return self.Outcome.NOT_TAKEN
+        return self.Outcome.OPEN
 
     class Meta:
         ordering = ["travel_date", "earliest", "pk"]
         indexes = [models.Index(fields=["currently_matches", "travel_date"], name="bookings_ride_active_day")]
         constraints = [
             models.CheckConstraint(condition=Q(earliest__lte=F("latest")), name="bookings_ride_ordered_times"),
+            models.CheckConstraint(
+                condition=Q(ride_confirmed_at__isnull=True) | Q(ride_not_taken_at__isnull=True),
+                name="bookings_ride_one_outcome",
+            ),
             models.CheckConstraint(
                 condition=Q(
                     direction="roundtrip",

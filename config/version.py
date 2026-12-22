@@ -3,7 +3,7 @@
 from django.conf import settings
 
 
-BMS_VERSION = "0.38.2"
+BMS_VERSION = "0.38.3"
 
 
 def version_context(_request):
