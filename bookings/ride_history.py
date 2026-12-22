@@ -11,7 +11,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 from .models import RideCase, RideNotice, RideParticipation
-from .ride_participation import visible_ride_participation_condition
+from .ride_participation import visible_ride_participation_condition, with_case_membership
 from .rides_matching import ride_scope
 
 
@@ -47,10 +47,10 @@ def ride_history_metrics(cases):
     )
     entries = RideParticipation.objects.filter(visible_ride_participation_condition(), case__in=cases)
     answers = RideParticipation.Answer
-    replies = entries.aggregate(
+    replies = with_case_membership(entries).aggregate(
         yes=Count("pk", filter=Q(answer=answers.YES)),
         no=Count("pk", filter=Q(answer=answers.NO)),
-        unanswered=Count("pk", filter=Q(answer=answers.PENDING)),
+        unanswered=Count("pk", filter=Q(answer=answers.PENDING, invitation_issued=True)),
     )
     answered = replies["yes"] + replies["no"]
     total = answered + replies["unanswered"]

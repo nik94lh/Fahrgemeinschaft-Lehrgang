@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.38.2
+
+- Die kompakte Auswertung unter **Fahrgemeinschaften** lässt sich zwischen aktuellem Monat, aktuellem Jahr und Gesamt umschalten. Maßgeblich ist das Hinfahrtdatum in der Berliner Zeitzone.
+- Der Rücklauf wertet offene Antworten aus, sobald die Einladung verschickt wurde oder ihr Versandstatus unklar ist. Die Fahrgemeinschaftsübersicht lädt die Funktionsadressen einmal pro Seitenaufruf.
+
 ## 0.38.1
 
 - Die Auswertung unter **Fahrgemeinschaften** zeigt Vorschläge, Kontaktfreigaben, Rückmeldungen und offene Ergebnisse in einer kompakten Übersicht. Neu ist der Rücklauf der vergangenen Teilnahmeabfragen.
