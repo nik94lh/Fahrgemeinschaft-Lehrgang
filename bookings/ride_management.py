@@ -11,7 +11,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from .booking_search import positive_integer
 from .models import RideCase
 from .ride_history import ride_history_modes
-from .rides_matching import remove_ride_case, restore_ride_case, ride_scope, set_ride_confirmed
+from .rides_matching import remove_ride_case, restore_ride_case, ride_scope, set_ride_outcome
 
 
 def _round_trip(case_id):
@@ -86,11 +86,14 @@ def ride_restore(request, case_id):
 def ride_confirm(request, case_id):
     _round_trip(case_id)
     state = request.POST.get("confirmed")
-    if state not in {"0", "1"}:
+    # Older forms could only confirm an open trip or undo a positive result.
+    previous = RideCase.Outcome.CONFIRMED if state == RideCase.Outcome.OPEN else RideCase.Outcome.OPEN
+    expected = request.POST.get("expected_outcome", previous)
+    if state not in RideCase.Outcome.values or expected not in RideCase.Outcome.values:
         return HttpResponseBadRequest("Wähle aus, ob die Fahrt stattgefunden hat.")
     origin = _origin(request.POST)
     try:
-        set_ride_confirmed(case_id, state == "1")
+        set_ride_outcome(case_id, state, expected_outcome=expected)
     except ValueError:
         return redirect(_detail_url(case_id, origin, aktion="nicht-moeglich"))
     return redirect(_detail_url(case_id, origin, fahrt=state))

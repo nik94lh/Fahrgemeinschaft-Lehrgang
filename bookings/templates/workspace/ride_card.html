@@ -4,6 +4,8 @@
         {% if historical %}
             {% if item.ride_confirmed_at %}
                 <span class="status-label status-confirmed">Fahrt bestätigt</span>
+            {% elif item.ride_not_taken_at %}
+                <span class="status-label status-cancelled">{{ item.ride_outcome.label }}</span>
             {% elif item.contacts_were_released %}
                 <span class="status-label">Kontakte wurden freigegeben</span>
             {% else %}
@@ -72,7 +74,11 @@
         </form>
     {% endif %}
     <footer class="ride-card-footer">
-        {% if mediation.state == "closed" %}
+        {% if historical %}
+            {% if item.contacts_were_released and not item.ride_outcome_at %}
+                <span class="status-label status-review">Fahrtergebnis offen</span>
+            {% endif %}
+        {% elif mediation.state == "closed" %}
             <dl class="ride-card-workflow">
                 <dt>Letzter Abgleich</dt>
                 <dd><span class="status-label">Passend</span></dd>

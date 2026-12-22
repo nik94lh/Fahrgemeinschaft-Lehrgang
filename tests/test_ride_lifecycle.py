@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -178,21 +179,34 @@ class RideLifecycleTests(TestCase):
         self.assertEqual(case.latest, self.starts)
         self.assertCountEqual(case.seats.all(), remaining)
 
-    def test_confirming_a_ride_is_distinct_from_closing_and_requires_return_time(self):
+    def test_ride_outcomes_are_independent_of_closing_and_require_return_time(self):
         self.booking(1, is_test=False)
         self.booking(2, hours=2, is_test=False)
         case = self.match_case()
-        set_confirmed = rides_matching.set_ride_confirmed
+        record = rides_matching.set_ride_outcome
+        outcomes = RideCase.Outcome
         end = case.return_latest
 
-        with self.assertRaises(ValueError):
-            set_confirmed(case.pk, True, now=end - timedelta(microseconds=1))
-        self.assertEqual(set_confirmed(case.pk, True, now=end).ride_confirmed_at, end)
-        self.assertEqual(set_confirmed(case.pk, True, now=end + timedelta(hours=1)).ride_confirmed_at, end)
-        case.refresh_from_db()
-        self.assertEqual(case.status, RideCase.Status.OPEN)
-        self.assertIsNone(set_confirmed(case.pk, False, now=end).ride_confirmed_at)
-        self.assertIsNone(set_confirmed(case.pk, False, now=end).ride_confirmed_at)
+        for result in (outcomes.CONFIRMED, outcomes.NOT_TAKEN):
+            with self.subTest(result=result):
+                with self.assertRaises(ValueError):
+                    record(case.pk, result, expected_outcome=outcomes.OPEN, now=end - timedelta(microseconds=1))
+                saved = record(case.pk, result, expected_outcome=outcomes.OPEN, now=end)
+                self.assertEqual(saved.ride_outcome, result)
+                self.assertEqual(saved.ride_outcome_at, end)
+                self.assertEqual(saved.status, RideCase.Status.OPEN)
+                repeat = record(case.pk, result, expected_outcome=outcomes.OPEN, now=end + timedelta(hours=1))
+                self.assertEqual(repeat.ride_outcome_at, end)
+                reset = record(case.pk, outcomes.OPEN, expected_outcome=result, now=end + timedelta(hours=2))
+                self.assertIsNone(reset.ride_outcome_at)
+                self.assertEqual(reset.ride_outcome, outcomes.OPEN)
+
+    def test_database_rejects_conflicting_ride_outcomes(self):
+        self.booking(1)
+        self.booking(2)
+        case = self.match_case()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            RideCase.objects.filter(pk=case.pk).update(ride_confirmed_at=self.now, ride_not_taken_at=self.now)
 
     def test_manual_ride_confirmation_rejects_removed_and_legacy_cases(self):
         self.booking(1)
@@ -207,4 +221,6 @@ class RideLifecycleTests(TestCase):
         )
         for case_id in (case.pk, legacy.pk, 999999):
             with self.subTest(case_id=case_id), self.assertRaises(ValueError):
-                rides_matching.set_ride_confirmed(case_id, True, now=past)
+                rides_matching.set_ride_outcome(
+                    case_id, RideCase.Outcome.NOT_TAKEN, expected_outcome=RideCase.Outcome.OPEN, now=past,
+                )

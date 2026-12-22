@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.38.3
+
+- Unter **Fahrgemeinschaften → Vergangene Fahrgemeinschaften → Details** kannst du eine Fahrt als **Nicht zustande gekommen** markieren und das Ergebnis bei Bedarf zurücksetzen.
+- Die Auswertung zählt solche Fahrten als **Ausgefallen**. Sie entfallen bei den offenen Fahrtergebnissen und beim geschätzten Einsparpotenzial. Rückmeldungen und Kontaktfreigaben bleiben erhalten.
+
 ## 0.38.2
 
 - Die kompakte Auswertung unter **Fahrgemeinschaften** lässt sich zwischen aktuellem Monat, aktuellem Jahr und Gesamt umschalten. Maßgeblich ist das Hinfahrtdatum in der Berliner Zeitzone.

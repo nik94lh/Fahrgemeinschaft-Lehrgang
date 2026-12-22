@@ -93,7 +93,7 @@ class RideHistoryTests(WorkspaceTestCase):
 
     def test_metric_periods_use_berlin_departure_day_for_past_rides_and_open_replies(self):
         self.now = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
-        prior_year = self.case("prior-year", days=-400)
+        prior_year = self.case("prior-year", days=-400, ride_not_taken_at=self.now)
         previous_month = self.case("previous-month", days=-1, ride_confirmed_at=self.now)
         person = Participant.objects.create(name="Synthetische Person", email="periods@example.com")
         self.notice(prior_year, person)
@@ -114,13 +114,13 @@ class RideHistoryTests(WorkspaceTestCase):
             RideMailDelivery.objects.create(notice=invite, status=RideMailDelivery.Status.SENT)
 
         all_metrics = {
-            "proposals": 2, "confirmed": 1, "released": 1, "yes": 1, "no": 1, "outstanding": 2,
+            "proposals": 2, "confirmed": 1, "not_taken": 1, "released": 1, "yes": 1, "no": 1, "outstanding": 2,
         }
         with patch("django.utils.timezone.now", return_value=self.now):
             client = self.authenticated_client()
             for value, label, expected in (
                 ("monat", "Monat", dict.fromkeys(all_metrics, 0) | {"outstanding": 1}),
-                ("jahr", "Jahr", all_metrics | {"proposals": 1, "no": 0, "outstanding": 1}),
+                ("jahr", "Jahr", all_metrics | {"proposals": 1, "not_taken": 0, "no": 0, "outstanding": 1}),
                 ("gesamt", "Gesamt", all_metrics),
                 ("unbekannt", "Gesamt", all_metrics),
             ):
@@ -173,7 +173,7 @@ class RideHistoryTests(WorkspaceTestCase):
         with patch("django.utils.timezone.now", return_value=self.now):
             response = self.client.get(reverse("rides"), {"phase": "ongoing"})
         self.assertEqual(response.context["history_metrics"], {
-            "proposals": 2, "released": 2, "confirmed": 1, "awaiting_confirmation": 1,
+            "proposals": 2, "released": 2, "confirmed": 1, "not_taken": 0, "awaiting_confirmation": 1,
             "yes": 5, "no": 1, "unanswered": 1, "response_rate": 86,
             "potential_saved_legs": 6, "outstanding": 1,
         })
@@ -183,6 +183,50 @@ class RideHistoryTests(WorkspaceTestCase):
         for person in people:
             self.assertNotContains(response, person.name)
             self.assertNotContains(response, person.email)
+
+    def test_negative_outcome_resolves_only_this_ride_and_preserves_responses(self):
+        first = self.case("first", days=-2)
+        second = self.case("second", days=-3)
+        for number in range(2):
+            person = Participant.objects.create(name=f"Testperson {number}", email=f"ride-{number}@example.invalid")
+            for case in (first, second):
+                self.notice(case, person, RideNotice.Kind.CONTACTS, answer=RideParticipation.Answer.YES)
+
+        overview = reverse("rides")
+        before = self.client.get(overview)
+        metrics = before.context["history_metrics"]
+        self.assertEqual(metrics["awaiting_confirmation"], 2)
+        self.assertEqual(metrics["potential_saved_legs"], 4)
+        self.assertContains(before, "Fahrtergebnis offen", count=2)
+        action = reverse("ride_confirm", args=[first.pk])
+        saved = self.client.post(action, {
+            "confirmed": "not_taken", "expected_outcome": "0", "verlauf": "regulaer", "page": "2",
+        }, follow=True)
+        self.assertContains(saved, "Fahrtergebnis gespeichert.")
+        self.assertContains(saved, "Nicht zustande gekommen")
+        self.assertContains(saved, "Ergebnis zurücksetzen")
+        self.assertContains(saved, 'name="page" value="2"')
+        first.refresh_from_db()
+        self.assertIsNotNone(first.ride_not_taken_at)
+        self.assertIsNone(first.ride_confirmed_at)
+        history = self.history()
+        self.assertContains(history, "Nicht zustande gekommen")
+        self.assertContains(history, timezone.localtime(first.ride_not_taken_at).strftime("%d.%m.%Y"))
+        self.assertEqual(history.context["totals"]["confirmed"], 0)
+        updated = self.client.get(overview, headers={"X-BMS-Live": "1"})
+        self.assertContains(updated, "Fahrtergebnis offen", count=1)
+        self.assertContains(updated, "Nicht zustande gekommen", count=1)
+        self.assertContains(updated, "<div><dt>Ausgefallen</dt><dd>1</dd></div>", html=True)
+        self.assertEqual(updated.context["history_metrics"], metrics | {
+            "not_taken": 1, "awaiting_confirmation": 1, "potential_saved_legs": 2,
+        })
+
+        self.client.post(action, {"confirmed": "0", "expected_outcome": "not_taken"})
+        self.assertEqual(self.client.get(overview).context["history_metrics"], metrics)
+        self.client.post(action, {"confirmed": "1", "expected_outcome": "0"})
+        self.assertEqual(self.client.get(overview).context["history_metrics"], metrics | {
+            "confirmed": 1, "awaiting_confirmation": 1,
+        })
 
     def test_counts_only_explicit_confirmation_and_deduplicates_release_evidence(self):
         confirmed = self.case("confirmed", ride_confirmed_at=self.now)

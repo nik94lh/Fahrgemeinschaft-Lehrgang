@@ -436,5 +436,5 @@ def ride_detail(request, case_id):
         "can_confirm_ride": round_trip and case.removed_at is None and case.return_latest <= now,
         "action_failed": request.GET.get("aktion") == "nicht-moeglich",
         "restored": request.GET.get("wiederhergestellt") == "1",
-        "outcome_saved": request.GET.get("fahrt") in {"0", "1"},
+        "outcome_saved": request.GET.get("fahrt") == case.ride_outcome,
     }, status=status)
