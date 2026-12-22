@@ -154,7 +154,7 @@ class RideCaseWorkspaceTests(WorkspaceTestCase):
             filtered = self.client.get(reverse("rides"), {"phase": "ready", "status": RideCase.Status.IN_REVIEW})
             self.assertEqual(list(filtered.context["page_obj"]), [])
 
-    def test_phase_and_status_stay_in_pager_details_and_post_redirects(self):
+    def test_phase_status_and_metric_period_stay_in_pager_details_and_post_redirects(self):
         case = self.sync()
         RideCase.objects.bulk_create([
             RideCase(
@@ -165,18 +165,20 @@ class RideCaseWorkspaceTests(WorkspaceTestCase):
         ])
         list_url = reverse("rides")
         detail = reverse("ride_detail", args=[case.pk])
-        filters = {"status": "open", "phase": "ready"}
+        filters = {"status": "open", "phase": "ready", "zeitraum": "jahr"}
         first_page = self.client.get(list_url, filters)
-        self.assertContains(first_page, "?status=open&amp;phase=ready&amp;page=2")
+        self.assertContains(first_page, "?status=open&amp;phase=ready&amp;zeitraum=jahr&amp;page=2")
+        self.assertContains(first_page, '<input type="hidden" name="zeitraum" value="jahr">', count=2, html=True)
         filters["page"] = "2"
         second_page = self.client.get(list_url, filters)
-        query = "status=open&phase=ready&page=2"
+        query = "status=open&phase=ready&zeitraum=jahr&page=2"
+        escaped_query = query.replace("&", "&amp;")
         selected_detail = f"{detail}?{query}"
-        self.assertContains(second_page, f'{detail}?status=open&amp;phase=ready&amp;page=2')
+        self.assertContains(second_page, f"{detail}?{escaped_query}")
 
         status_update = self.client.post(selected_detail, {"status": "in_review", "expected_status": "open"})
         self.assertRedirects(status_update, f"{detail}?gespeichert=1&{query}")
-        self.assertContains(self.client.get(status_update.url), f"{list_url}?status=open&amp;phase=ready&amp;page=2")
+        self.assertContains(self.client.get(status_update.url), f"{list_url}?{escaped_query}")
 
         refreshed = self.client.post(reverse("rides_sync"), filters)
         self.assertRedirects(refreshed, f"{list_url}?abgleich=1&{query}")

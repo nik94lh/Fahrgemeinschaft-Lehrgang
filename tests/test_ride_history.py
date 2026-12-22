@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -44,6 +44,7 @@ class RideHistoryTests(WorkspaceTestCase):
             answer=answer, consented_at=self.now - timedelta(days=2) if answer == RideParticipation.Answer.YES else None,
         )
         RideNotice.objects.bulk_create([RideNotice(participation=entry, kind=kind) for kind in kinds])
+        return entry
 
     def test_history_requires_ride_view_access(self):
         self.assertRedirects(Client().get(self.url), f"/anmelden/?next={self.url}", fetch_redirect_response=False)
@@ -80,14 +81,56 @@ class RideHistoryTests(WorkspaceTestCase):
     def test_cards_paginate_the_completed_periods_independently_of_the_active_list(self):
         past = [self.case(f"archive-{index}", days=-index) for index in range(1, 6)]
         upcoming = self.case("upcoming", days=2)
-        first = self.client.get(reverse("rides"), {"phase": "ready"})
+        first = self.client.get(reverse("rides"), {"phase": "ready", "zeitraum": "monat"})
         self.assertEqual(list(first.context["page_obj"]), [upcoming])
         self.assertEqual(list(first.context["history_page"]), past[:4])
         self.assertContains(first, 'id="vergangene-fahrgemeinschaften"')
-        self.assertContains(first, "?phase=ready&amp;verlauf_seite=2#vergangene-fahrgemeinschaften")
-        second = self.client.get(reverse("rides"), {"phase": "ready", "verlauf_seite": "2"})
+        self.assertContains(first, "?phase=ready&amp;zeitraum=monat&amp;verlauf_seite=2#vergangene-fahrgemeinschaften")
+        second = self.client.get(reverse("rides"), {"phase": "ready", "zeitraum": "monat", "verlauf_seite": "2"})
         self.assertEqual(list(second.context["page_obj"]), [upcoming])
         self.assertEqual(list(second.context["history_page"]), past[4:])
+        self.assertContains(second, '?phase=ready&amp;zeitraum=jahr&amp;verlauf_seite=2">Jahr</a>')
+
+    def test_metric_periods_use_berlin_departure_day_for_past_rides_and_open_replies(self):
+        self.now = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
+        prior_year = self.case("prior-year", days=-400)
+        previous_month = self.case("previous-month", days=-1, ride_confirmed_at=self.now)
+        person = Participant.objects.create(name="Synthetische Person", email="periods@example.com")
+        self.notice(prior_year, person)
+        self.notice(previous_month, person, RideNotice.Kind.CONTACTS, answer=RideParticipation.Answer.YES)
+
+        course = Course.objects.create(name="Synthetischer Lehrgang")
+        for case in (self.case("current-month", days=1), self.case("next-year", days=35)):
+            session = CourseSession.objects.create(
+                course=course, school=case.school, starts_at=case.earliest, ends_at=case.return_latest,
+            )
+            seat = CourseSeat.objects.create(session=session, participant=person, status=BookingStatus.CONFIRMED)
+            case.seats.add(seat)
+            entry = RideParticipation.objects.create(
+                case=case, participant=person, email=person.email, seat=seat, session=session,
+                token_digest=f"{case.pk:032x}{person.pk:032x}", expires_at=case.return_latest,
+            )
+            invite = RideNotice.objects.create(participation=entry, kind=RideNotice.Kind.INVITATION)
+            RideMailDelivery.objects.create(notice=invite, status=RideMailDelivery.Status.SENT)
+
+        all_metrics = {
+            "proposals": 2, "confirmed": 1, "released": 1, "yes": 1, "no": 1, "outstanding": 2,
+        }
+        with patch("django.utils.timezone.now", return_value=self.now):
+            client = self.authenticated_client()
+            for value, label, expected in (
+                ("monat", "Monat", dict.fromkeys(all_metrics, 0) | {"outstanding": 1}),
+                ("jahr", "Jahr", all_metrics | {"proposals": 1, "no": 0, "outstanding": 1}),
+                ("gesamt", "Gesamt", all_metrics),
+                ("unbekannt", "Gesamt", all_metrics),
+            ):
+                with self.subTest(period=value):
+                    response = client.get(reverse("rides"), {"zeitraum": value}, headers={"X-BMS-Live": "1"})
+                    self.assertContains(response, f'aria-current="page">{label}</a>')
+                    metrics = response.context["history_metrics"]
+                    self.assertEqual({key: metrics[key] for key in expected}, expected)
+                    self.assertEqual(response.context["active_count"], 2)
+                    self.assertEqual(list(response.context["history_page"]), [previous_month, prior_year])
 
     def test_summary_separates_confirmations_answers_and_estimated_legs(self):
         confirmed = self.case("confirmed", days=-3, ride_confirmed_at=self.now)
@@ -103,10 +146,13 @@ class RideHistoryTests(WorkspaceTestCase):
         contacts = RideNotice.Kind.CONTACTS
         for person in people[:3]:
             self.notice(confirmed, person, contacts, contacts, answer=RideParticipation.Answer.YES)
-        self.notice(confirmed, people[3], answer=RideParticipation.Answer.PENDING)
+        sent = self.notice(confirmed, people[3], RideNotice.Kind.INVITATION, answer=RideParticipation.Answer.PENDING)
+        RideMailDelivery.objects.create(notice=sent.notices.get(), status=RideMailDelivery.Status.SENT)
         for person in people[:2]:
             self.notice(awaiting, person, contacts, answer=RideParticipation.Answer.YES)
         self.notice(awaiting, people[2], contacts, RideNotice.Kind.WITHDRAWAL)
+        unsent = self.notice(awaiting, people[3], RideNotice.Kind.INVITATION, answer=RideParticipation.Answer.PENDING)
+        RideMailDelivery.objects.create(notice=unsent.notices.get())
         self.notice(hidden, people[0], contacts, answer=RideParticipation.Answer.YES)
         self.notice(test, people[1], contacts, answer=RideParticipation.Answer.YES)
         session = CourseSession.objects.create(
@@ -132,6 +178,7 @@ class RideHistoryTests(WorkspaceTestCase):
             "potential_saved_legs": 6, "outstanding": 1,
         })
         self.assertContains(response, "<div><dt>Rücklauf</dt><dd>86 %</dd></div>", html=True)
+        self.assertContains(response, 'aria-current="page">Gesamt</a>')
         self.assertContains(response, "Einzelstrecken geschätzt")
         for person in people:
             self.assertNotContains(response, person.name)

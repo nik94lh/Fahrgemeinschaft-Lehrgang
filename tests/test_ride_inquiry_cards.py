@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.db import connection, transaction
 from django.test import override_settings
@@ -20,9 +21,10 @@ class RideInquiryCardTests(WorkspaceTestCase):
             course=Course.objects.create(name="Synthetischer Lehrgang"),
             school=School.WUERZBURG, starts_at=starts, ends_at=starts + timedelta(days=1),
         )
+        domain = "example.invalid" if is_test else "example.test"
         for index in range(3):
             participant = Participant.objects.create(
-                name=f"Fiktive Person {days}-{index}", email=f"person-{days}-{index}@example.invalid",
+                name=f"Fiktive Person {days}-{index}", email=f"person-{days}-{index}@{domain}",
             )
             CourseSeat.objects.create(
                 session=session, participant=participant, status=BookingStatus.CONFIRMED, is_test=is_test,
@@ -184,11 +186,12 @@ class RideInquiryCardTests(WorkspaceTestCase):
         self.assertNotContains(listing, "Noch nicht gestartet")
         self.assertNotContains(listing, "<dt>Einladungen</dt>", html=True)
 
-    def test_participation_queries_do_not_increase_per_card(self):
-        self.start(self.make_case())
+    @patch("mailimport.outbound.outbound_enabled", return_value=True)
+    def test_participation_queries_do_not_increase_per_card(self, _outbound_enabled):
+        self.start(self.make_case(is_test=False))
         with CaptureQueriesContext(connection) as one_case:
             self.listing()
-        self.start(self.make_case(days=7))
+        self.start(self.make_case(days=7, is_test=False))
         with CaptureQueriesContext(connection) as two_cases:
             self.listing()
         self.assertEqual(len(one_case), len(two_cases))

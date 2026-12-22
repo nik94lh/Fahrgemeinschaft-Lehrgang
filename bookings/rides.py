@@ -20,6 +20,7 @@ from accounts.access import can_edit, is_workspace_admin
 from mailimport import outbound
 from mailimport.participant_settings import get_functional_addresses
 
+from .booking_search import positive_integer
 from .models import RideCase, RideNotice, RideParticipation
 from .ride_history import completed_ride_cases, ride_history_metrics, ride_history_modes, with_contact_release
 from .ride_inquiry_views import get_ride_automation, inquiry_controls_available
@@ -34,6 +35,7 @@ from .visibility import visible_seat_condition
 
 
 RIDE_PHASE_CHOICES = {"ready": "Bereit zur Vermittlung", "standby": "Standby", "ongoing": "Lehrgang läuft"}
+RIDE_METRIC_PERIODS = {"monat": "Monat", "jahr": "Jahr", "gesamt": "Gesamt"}
 INQUIRY_MESSAGES = {
     "vorbereitet": "Testabfrage vorbereitet. Die Einladungen stehen als Vorschau bereit.",
     "unveraendert": "Für diesen Vorschlag sind bereits Testeinladungen vorbereitet.",
@@ -67,15 +69,29 @@ def _list_filters(params, *, archived=False, include_page=False):
         filters["status"] = status
     if not archived and phase in RIDE_PHASE_CHOICES:
         filters["phase"] = phase
+    metric_period = params.get("zeitraum", "")
+    if not archived and metric_period in RIDE_METRIC_PERIODS:
+        filters["zeitraum"] = metric_period
     if include_page:
-        try:
-            page = int(params.get("page", ""))
-        except ValueError:
-            pass
-        else:
-            if page > 1:
-                filters["page"] = page
+        page = positive_integer(params.get("page"))
+        if page and page > 1:
+            filters["page"] = page
+        history_page = positive_integer(params.get("verlauf_seite"))
+        if not archived and history_page and history_page > 1:
+            filters["verlauf_seite"] = history_page
     return filters
+
+
+def _metric_period_filter(period, *, now):
+    if period == "gesamt":
+        return Q()
+    today = timezone.localdate(now, timezone=BERLIN)
+    if period == "monat":
+        start = today.replace(day=1)
+        stop = (start + timedelta(days=32)).replace(day=1)
+    else:
+        start, stop = date(today.year, 1, 1), date(today.year + 1, 1, 1)
+    return Q(travel_date__gte=start, travel_date__lt=stop)
 
 
 def _ride_window_end(*, now: datetime, lead_days: int) -> date:
@@ -137,10 +153,12 @@ def _inquiry_participations():
     )
 
 
-def _active_inquiry_ids(case, participations, *, now):
+def _active_inquiry_ids(case, participations, *, now, functional_addresses=None):
     if not participations or not _open_ride_case(case):
         return set()
-    excluded = () if case.is_test else get_functional_addresses()
+    excluded = () if case.is_test else functional_addresses
+    if excluded is None:
+        excluded = get_functional_addresses()
     return {entry.pk for entry in participations if _has_access(entry, now, functional_addresses=excluded)}
 
 
@@ -167,13 +185,12 @@ def _inquiry_summary(participations, active_ids):
     )
 
 
-def _outstanding_ride_replies(cases, *, now):
+def _outstanding_ride_replies(cases, *, now, functional_addresses):
     entries = _inquiry_participations().filter(
         case__in=cases,
         answer=RideParticipation.Answer.PENDING, expires_at__gt=now, invitation_issued=True,
     ).select_related("case")
-    excluded = get_functional_addresses()
-    return sum(_has_access(entry, now, functional_addresses=excluded) for entry in entries.iterator())
+    return sum(_has_access(entry, now, functional_addresses=functional_addresses) for entry in entries.iterator())
 
 
 @never_cache
@@ -183,6 +200,7 @@ def rides(request):
     params = _list_filters(request.GET, archived=archived)
     selected_status = params.get("status", "")
     selected_phase = params.get("phase", "")
+    metric_period = params.get("zeitraum", "gesamt")
     if not archived and selected_status == RideCase.Status.CLOSED:
         return redirect("ride_history")
     now = timezone.now()
@@ -191,6 +209,9 @@ def rides(request):
     history_page = None
     history_metrics = None
     history_querystring = ""
+    metric_period_links = []
+    clear_filters_url = ""
+    functional_addresses = ()
     current_query = params
     participant_count = Count("seats__participant_id", filter=visible_seat_condition("seats__"), distinct=True)
     if archived:
@@ -203,8 +224,12 @@ def rides(request):
         cases = RideCase.objects.filter(eligible | ongoing)
         active_count = cases.count()
         past_cases = completed_ride_cases(now=now)
-        history_metrics = ride_history_metrics(past_cases.filter(is_test=False))
-        history_metrics["outstanding"] = _outstanding_ride_replies(cases.filter(is_test=False), now=now)
+        metric_scope = Q(is_test=False) & _metric_period_filter(metric_period, now=now)
+        functional_addresses = get_functional_addresses()
+        history_metrics = ride_history_metrics(past_cases.filter(metric_scope))
+        history_metrics["outstanding"] = _outstanding_ride_replies(
+            cases.filter(metric_scope), now=now, functional_addresses=functional_addresses,
+        )
         past_cards = with_contact_release(past_cases).annotate(participant_count=participant_count).order_by(
             "-return_latest", "-earliest", "-pk",
         )
@@ -231,9 +256,18 @@ def rides(request):
         "-currently_matches", "travel_date", "earliest", "pk",
     )
     page_obj = Paginator(cases, 25).get_page(request.GET.get("page"))
-    detail_params = params | ({"page": page_obj.number} if page_obj.number > 1 else {})
+    page_params = {"page": page_obj.number} if page_obj.number > 1 else {}
+    detail_params = current_query | page_params
     if not archived:
-        history_querystring = urlencode(detail_params)
+        history_querystring = urlencode(params | page_params)
+        metric_period_links = [
+            {"label": label, "current": value == metric_period,
+             "url": reverse("rides", query=detail_params | {"zeitraum": value})}
+            for value, label in RIDE_METRIC_PERIODS.items()
+        ]
+        clear_filters_url = reverse("rides", query={
+            key: value for key, value in current_query.items() if key not in {"status", "phase"}
+        })
     ride_cards = []
     if not archived and page_obj:
         if show_inquiries:
@@ -247,7 +281,9 @@ def rides(request):
             inquiry = None
             can_launch = can_start and (case.is_test or live_manual)
             if show_inquiries and (can_launch or case.inquiry_participations):
-                active_ids = _active_inquiry_ids(case, case.inquiry_participations, now=now)
+                active_ids = _active_inquiry_ids(
+                    case, case.inquiry_participations, now=now, functional_addresses=functional_addresses,
+                )
                 inquiry = _inquiry_summary(case.inquiry_participations, active_ids)
             show_start = manual_inquiries and can_start and case.has_uninvited
             blocker = ""
@@ -271,6 +307,9 @@ def rides(request):
         "active_count": active_count,
         "history_page": history_page,
         "history_metrics": history_metrics,
+        "metric_period": metric_period,
+        "metric_period_links": metric_period_links,
+        "clear_filters_url": clear_filters_url,
         "history_querystring": history_querystring,
         "status_choices": [choice for choice in RideCase.Status.choices if archived or choice[0] != RideCase.Status.CLOSED],
         "selected_status": selected_status,

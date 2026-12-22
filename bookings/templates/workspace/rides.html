@@ -2,7 +2,15 @@
 {% block main_layout %}{% if not archived %} class="workspace-main-wide"{% endif %}{% endblock %}
 {% block title %}{% if archived %}Frühere Einzelstrecken{% else %}Fahrgemeinschaftsvorschläge{% endif %}{% endblock %}
 {% block page_styles %}
-    .ride-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1rem; margin: 0 0 1rem; padding: .5rem .85rem; }
+    .ride-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "periods periods" "trips answers" "open savings"; gap: .55rem 1rem; margin: 0 0 1rem; padding: .5rem .85rem; }
+    .ride-metric-periods { grid-area: periods; display: flex; flex-wrap: wrap; align-self: start; gap: .15rem; }
+    .ride-metric-periods a { display: inline-flex; align-items: center; justify-content: center; min-block-size: 1.8rem; padding: .18rem .43rem; border: 1px solid var(--line); border-radius: .35rem; font-size: .8125rem; font-weight: 650; color: var(--ink); text-decoration: none; }
+    .ride-metric-periods a:hover { background: #eaf2ff; }
+    .ride-metric-periods a[aria-current] { color: white; background: var(--accent-strong); border-color: var(--accent-strong); }
+    .ride-metric-trips { grid-area: trips; }
+    .ride-metric-answers { grid-area: answers; }
+    .ride-metric-open { grid-area: open; }
+    .ride-metric-savings { grid-area: savings; }
     .ride-metrics h2 { margin: 0 0 .25rem; font-size: .925rem; line-height: 1.25; }
     .ride-metric-values { margin: 0; font-size: .875rem; line-height: 1.35; }
     .ride-metric-values div { display: flex; justify-content: space-between; align-items: baseline; gap: .45rem; }
@@ -10,9 +18,13 @@
     .ride-metric-values dd { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .ride-metric-estimate { margin: 0; color: var(--muted); font-size: .875rem; }
     .ride-metric-estimate strong { margin-inline-end: .25rem; color: var(--ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    @media (max-width: 23rem) {
+        .ride-metric-estimate strong { margin-inline-end: .1rem; font-size: 1rem; }
+    }
     @media (min-width: 56rem) {
-        .ride-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-        .ride-metrics > div + div { border-inline-start: 1px solid var(--rule); padding-inline-start: 1rem; }
+        .ride-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 1fr; grid-template-areas: "trips answers open periods" "trips answers open savings"; row-gap: 0; }
+        .ride-metrics > :not(.ride-metric-trips) { border-inline-start: 1px solid var(--rule); padding-inline-start: .8rem; }
+        .ride-metric-savings { padding-block-start: .25rem; }
     }
     .ride-history-section { margin-block-start: 1.55rem; padding-block-start: 1.15rem; border-block-start: 1px solid var(--rule); scroll-margin-block-start: 1rem; }
     .ride-history-section > h2 { margin-block-end: .75rem; }
@@ -87,16 +99,21 @@
         {% if restored %}<p class="notice" role="status">Vorschlag wiederhergestellt.</p>{% endif %}
         {% if synced %}<p class="notice" role="status">Abgleich abgeschlossen.{% if not active_count %} Keine aktuell passenden Vorschläge.{% endif %}</p>{% endif %}
         <section class="panel ride-metrics" aria-label="Auswertung der Fahrgemeinschaften">
-            <div>
-                <h2>Fahrten im Verlauf</h2>
+            <nav class="ride-metric-periods" aria-label="Zeitraum der Auswertung">
+                {% for period in metric_period_links %}
+                    <a href="{{ period.url }}"{% if period.current %} aria-current="page"{% endif %}>{{ period.label }}</a>
+                {% endfor %}
+            </nav>
+            <div class="ride-metric-trips">
+                <h2>Fahrtverlauf</h2>
                 <dl class="ride-metric-values">
                     <div><dt>Vorschläge</dt><dd>{{ history_metrics.proposals }}</dd></div>
                     <div><dt>Kontakte geteilt</dt><dd>{{ history_metrics.released }}</dd></div>
-                    <div><dt>Fahrten bestätigt</dt><dd>{{ history_metrics.confirmed }}</dd></div>
+                    <div><dt>Bestätigt</dt><dd>{{ history_metrics.confirmed }}</dd></div>
                 </dl>
             </div>
-            <div>
-                <h2>Antworten im Verlauf</h2>
+            <div class="ride-metric-answers">
+                <h2>Rückmeldungen</h2>
                 <dl class="ride-metric-values">
                     <div><dt>Ja</dt><dd>{{ history_metrics.yes }}</dd></div>
                     <div><dt>Nein</dt><dd>{{ history_metrics.no }}</dd></div>
@@ -104,14 +121,14 @@
                     <div><dt>Rücklauf</dt><dd>{% if history_metrics.response_rate is not None %}{{ history_metrics.response_rate }} %{% else %}–{% endif %}</dd></div>
                 </dl>
             </div>
-            <div>
+            <div class="ride-metric-open">
                 <h2>Noch offen</h2>
                 <dl class="ride-metric-values">
                     <div><dt>Antworten</dt><dd>{{ history_metrics.outstanding }}</dd></div>
-                    <div><dt>Fahrtergebnisse</dt><dd>{{ history_metrics.awaiting_confirmation }}</dd></div>
+                    <div><dt>Fahrt&shy;ergebnisse</dt><dd>{{ history_metrics.awaiting_confirmation }}</dd></div>
                 </dl>
             </div>
-            <div>
+            <div class="ride-metric-savings">
                 <h2>Einsparpotenzial</h2>
                 <p class="ride-metric-estimate"><strong>{{ history_metrics.potential_saved_legs }}</strong> Einzelstrecken geschätzt</p>
             </div>
@@ -122,6 +139,8 @@
         <div class="panel ride-toolbar">
             <form id="ride-list-filters" class="filters ride-filter" method="get">
                 {% if archived %}<input type="hidden" name="archiv" value="1">{% endif %}
+                {% if not archived and metric_period != "gesamt" %}<input type="hidden" name="zeitraum" value="{{ metric_period }}">{% endif %}
+                {% if history_page.number > 1 %}<input type="hidden" name="verlauf_seite" value="{{ history_page.number }}">{% endif %}
                 <div>
                     <label for="ride-status-filter">Bearbeitungsstand</label>
                     <select name="status" id="ride-status-filter">
@@ -149,7 +168,9 @@
                     {% csrf_token %}
                     {% if selected_status %}<input type="hidden" name="status" value="{{ selected_status }}">{% endif %}
                     {% if selected_phase %}<input type="hidden" name="phase" value="{{ selected_phase }}">{% endif %}
+                    {% if metric_period != "gesamt" %}<input type="hidden" name="zeitraum" value="{{ metric_period }}">{% endif %}
                     {% if page_obj.number > 1 %}<input type="hidden" name="page" value="{{ page_obj.number }}">{% endif %}
+                    {% if history_page.number > 1 %}<input type="hidden" name="verlauf_seite" value="{{ history_page.number }}">{% endif %}
                     <button type="submit">Abgleich starten</button>
                 </form>
             {% endif %}
@@ -200,9 +221,9 @@
         {% elif archived %}
             <p class="quiet">{% if selected_status %}Keine früheren Einzelstrecken mit diesem Bearbeitungsstand.{% else %}Keine früheren Einzelstrecken vorhanden.{% endif %}</p>
         {% elif selected_phase %}
-            <p class="quiet ride-page-actions">Keine Vorschläge passen zu den gewählten Filtern. <a class="button-link button-link--compact" href="{% url 'rides' %}">Filter zurücksetzen</a></p>
+            <p class="quiet ride-page-actions">Keine Vorschläge passen zu den gewählten Filtern. <a class="button-link button-link--compact" href="{{ clear_filters_url }}">Filter zurücksetzen</a></p>
         {% elif selected_status %}
-            <p class="quiet ride-page-actions">Keine Vorschläge mit diesem Bearbeitungsstand. <a class="button-link button-link--compact" href="{% url 'rides' %}">Filter zurücksetzen</a></p>
+            <p class="quiet ride-page-actions">Keine Vorschläge mit diesem Bearbeitungsstand. <a class="button-link button-link--compact" href="{{ clear_filters_url }}">Filter zurücksetzen</a></p>
         {% else %}
             <p>Noch keine Fahrgemeinschaftsvorschläge.</p>
         {% endif %}
