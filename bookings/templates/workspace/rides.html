@@ -18,6 +18,9 @@
     .ride-metric-values dd { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .ride-metric-estimate { margin: 0; color: var(--muted); font-size: .875rem; }
     .ride-metric-estimate strong { margin-inline-end: .25rem; color: var(--ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    @media (max-width: 23rem) {
+        .ride-metric-estimate strong { margin-inline-end: .1rem; font-size: 1rem; }
+    }
     @media (min-width: 56rem) {
         .ride-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 1fr; grid-template-areas: "trips answers open periods" "trips answers open savings"; row-gap: 0; }
         .ride-metrics > :not(.ride-metric-trips) { border-inline-start: 1px solid var(--rule); padding-inline-start: .8rem; }
@@ -102,15 +105,15 @@
                 {% endfor %}
             </nav>
             <div class="ride-metric-trips">
-                <h2>Fahrten im Verlauf</h2>
+                <h2>Fahrtverlauf</h2>
                 <dl class="ride-metric-values">
                     <div><dt>Vorschläge</dt><dd>{{ history_metrics.proposals }}</dd></div>
                     <div><dt>Kontakte geteilt</dt><dd>{{ history_metrics.released }}</dd></div>
-                    <div><dt>Fahrten bestätigt</dt><dd>{{ history_metrics.confirmed }}</dd></div>
+                    <div><dt>Bestätigt</dt><dd>{{ history_metrics.confirmed }}</dd></div>
                 </dl>
             </div>
             <div class="ride-metric-answers">
-                <h2>Antworten im Verlauf</h2>
+                <h2>Rückmeldungen</h2>
                 <dl class="ride-metric-values">
                     <div><dt>Ja</dt><dd>{{ history_metrics.yes }}</dd></div>
                     <div><dt>Nein</dt><dd>{{ history_metrics.no }}</dd></div>
@@ -122,7 +125,7 @@
                 <h2>Noch offen</h2>
                 <dl class="ride-metric-values">
                     <div><dt>Antworten</dt><dd>{{ history_metrics.outstanding }}</dd></div>
-                    <div><dt>Fahrtergebnisse</dt><dd>{{ history_metrics.awaiting_confirmation }}</dd></div>
+                    <div><dt>Fahrt&shy;ergebnisse</dt><dd>{{ history_metrics.awaiting_confirmation }}</dd></div>
                 </dl>
             </div>
             <div class="ride-metric-savings">
