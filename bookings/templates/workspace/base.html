@@ -25,7 +25,7 @@
     <a class="skip-link" href="#main-content">Zum Inhalt</a>
     <header class="app-header workspace-chrome{% if not request.user.is_authenticated %} workspace-chrome-public{% endif %}">
         <div class="workspace-chrome-inner">
-            <a class="workspace-chrome-brand" href="{{ workspace_home }}"><strong>BMS</strong><span>Lehrgangsverwaltung</span></a>
+            <a class="workspace-chrome-brand" href="{{ workspace_home }}">{% include "workspace/brand_mark.html" %}<strong>BMS</strong><span>Lehrgangsverwaltung</span></a>
             <div class="workspace-chrome-actions">
                 <div class="workspace-chrome-environment">
                     <span class="version">Version {{ bms_version }}</span>

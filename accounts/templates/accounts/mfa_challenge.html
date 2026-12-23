@@ -3,11 +3,11 @@
 {% block page_styles %}{% include "accounts/styles.css" %}{% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
-    <div class="page-heading"><h1>Anmeldung bestätigen</h1></div>
-    {% if retry_after %}
-        <p class="status-strip status-strip-warning account-narrow" role="status">Zu viele Versuche. Warte {{ retry_after }} Sekunden.</p>
-    {% endif %}
-    <section class="panel account-narrow" aria-label="Zwei-Faktor-Anmeldung">
+    <section class="panel account-narrow account-signin" aria-label="Zwei-Faktor-Anmeldung">
+        <div class="page-heading"><h1>Anmeldung bestätigen</h1></div>
+        {% if retry_after %}
+            <p class="status-strip status-strip-warning account-narrow" role="status">Zu viele Versuche. Warte {{ retry_after }} Sekunden.</p>
+        {% endif %}
         <p>Öffne deine Authenticator-App und gib den aktuellen BMS-Code ein.</p>
         <form method="post" class="account-form-fields">
             {% csrf_token %}

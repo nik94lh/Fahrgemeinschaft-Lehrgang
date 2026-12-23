@@ -1,10 +1,21 @@
 {% extends "workspace/base.html" %}
 {% block main_layout %} class="workspace-main-wide"{% endblock %}
 {% block title %}E-Mail-Vorschau{% endblock %}
+{% block page_styles %}
+    .mail-preview { max-inline-size: 76rem; margin-inline: auto; align-items: start; }
+    .mail-preview .upload { grid-template-columns: minmax(0, 1fr); }
+    .mail-preview .upload input { width: 100%; min-inline-size: 0; }
+    .mail-preview .upload input::file-selector-button { min-block-size: 2.75rem; }
+    .mail-preview .empty { color: var(--muted); }
+    .mail-preview .note .button-link { margin-block-start: .65rem; }
+    @media (max-width: 48rem) {
+        .mail-preview { grid-template-columns: minmax(0, 1fr); }
+    }
+{% endblock %}
 {% block content %}
         <h1 class="visually-hidden">E-Mail-Vorschau</h1>
         {% if not bms_production and review_created %}<p class="notice" role="status">Die Testmail wurde ausgewertet und zur Klärung gespeichert.</p>{% endif %}
-        <div class="workspace">
+        <div class="workspace mail-preview">
             <section class="panel" aria-labelledby="upload-title">
                 <h2 id="upload-title">Datei auswählen</h2>
                 <form method="post" action="{% url 'preview' %}" enctype="multipart/form-data">
@@ -23,7 +34,7 @@
                     {% if bms_production %}
                         <p class="note">Die Vorschau verarbeitet die Datei im Arbeitsspeicher.</p>
                     {% else %}
-                        <p class="note">Verwende eine synthetische oder anonymisierte Testmail. {% if workspace_edit.preview and workspace_edit.bookings %}„Testmail importieren“ speichert die Buchungsdaten. {% endif %}<a href="{% url 'sample_eml' %}">Beispiel-EML herunterladen</a></p>
+                        <p class="note">Verwende eine synthetische oder anonymisierte Testmail. {% if workspace_edit.preview and workspace_edit.bookings %}„Testmail importieren“ speichert die Buchungsdaten. {% endif %}<br><a class="button-link button-link--compact" href="{% url 'sample_eml' %}">Beispiel-EML herunterladen</a></p>
                     {% endif %}
                 </form>
             </section>

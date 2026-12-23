@@ -1,38 +1,51 @@
 :root {
     color-scheme: light;
-    --background: #edf3fa;
+    --background: #f4f6f7;
     --surface: #fff;
-    --ink: #111b33;
-    --muted: #46536a;
-    --line: #c6d3e3;
-    --rule: #d1dbe8;
-    --navy: #142441;
-    --accent: #1458b8;
-    --accent-strong: #123f89;
+    --ink: #17282f;
+    --muted: #51616a;
+    --line: #ced8da;
+    --rule: #e1e7e9;
+    --navy: #132d32;
+    --accent: #006b66;
+    --accent-strong: #004f4b;
+    --tint: #e2f2ef;
+    --surface-quiet: #f7f9fa;
+    --field-outline: #8d9ea1;
+    --panel-radius: 1rem;
+    --panel-shadow: 0 2px 4px #0e2d3506;
     --workspace-max: 80rem;
-    --workspace-gutter: clamp(1rem, 3.6vw, 2.25rem);
-    font: 100%/1.5 system-ui, sans-serif;
+    --workspace-gutter: clamp(.75rem, 3.25vw, 2.25rem);
+    font: 100%/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    accent-color: var(--accent);
 }
 
 * { box-sizing: border-box; }
 
 body {
     margin: 0;
-    min-width: 280px;
+    overflow-wrap: anywhere;
     color: var(--ink);
     background: var(--background);
 }
 
-.app-header {
-    color: white;
-    background: var(--navy);
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+:where(button, select, input, textarea, fieldset, form) { min-inline-size: 0; max-inline-size: 100%; }
+:where(button, select, label:has(input[type=checkbox], input[type=radio]), summary) { cursor: pointer; }
+:where(input[type=checkbox], input[type=radio]) { inline-size: 1.15rem; block-size: 1.15rem; vertical-align: middle; }
+:where(textarea) { resize: vertical; }
+:where(button, .button-link) { line-height: 1.35; overflow-wrap: anywhere; }
+button:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: no-preference) {
+    :where(button, a, summary) { transition: background-color .12s, color .12s, border-color .12s; }
 }
 
 main {
     max-width: var(--workspace-max);
     margin-inline: auto;
     padding-inline: var(--workspace-gutter);
-    padding-block: clamp(1.35rem, 3.35vw, 2.65rem) 3rem;
+    padding-block: clamp(.9rem, 2.25vw, 1.8rem) 3rem;
 }
 
 .version { font-variant-numeric: tabular-nums; }
@@ -40,7 +53,7 @@ main {
 h1, h2, h3, p { margin: 0; }
 
 h1 {
-    font-size: clamp(1.85rem, 4vw, 2.65rem);
+    font-size: clamp(1.65rem, 3.5vw, 2.2rem);
     line-height: 1.15;
     letter-spacing: -.035em;
 }
@@ -61,9 +74,9 @@ h1 {
     min-width: 0;
     padding: clamp(1rem, 2.4vw, 1.5rem);
     border: 1px solid var(--line);
-    border-radius: .75rem;
+    border-radius: var(--panel-radius);
     background: var(--surface);
-    box-shadow: 0 1px 6px #162b480d;
+    box-shadow: var(--panel-shadow);
 }
 
 h2 {
@@ -79,9 +92,9 @@ h2 {
     place-content: center;
     gap: .65rem;
     padding: 1rem;
-    border: 1px dashed #607ac5;
+    border: 1px dashed var(--accent);
     border-radius: .55rem;
-    background: #edf2ff;
+    background: var(--tint);
     text-align: center;
 }
 
@@ -114,7 +127,7 @@ button {
     margin-block: 1.2rem 1rem;
     padding: .65rem 1rem;
     border: 1px solid transparent;
-    border-radius: .5rem;
+    border-radius: .65rem;
     color: white;
     background: var(--accent);
     font: inherit;
@@ -122,10 +135,10 @@ button {
     cursor: pointer;
 }
 
-button:hover { background: var(--accent-strong); }
-:focus-visible { outline: 3px solid #4163cb; outline-offset: 4px; }
+button:where(:enabled):hover { background: var(--accent-strong); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 
-.empty { border-color: var(--line); background: #f5f7fc; }
+.empty { border-color: var(--line); background: var(--surface-quiet); }
 .empty h3, .warnings h3 { font-size: 1rem; }
 
 .details { margin: 0; }
@@ -168,5 +181,7 @@ dd { margin: 0; overflow-wrap: anywhere; font-weight: 530; }
     .workspace { grid-template-columns: 1fr; gap: 1rem; }
     .intro { margin-block-end: 1.25rem; }
     .upload, .empty { min-height: 7rem; }
-    .details div { grid-template-columns: minmax(0, 47fr) minmax(0, 53fr); }
+    .details div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+    .details dt { font-size: .9rem; }
+    .upload { grid-template-columns: minmax(0, 1fr); }
 }

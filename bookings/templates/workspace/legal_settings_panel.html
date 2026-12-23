@@ -29,8 +29,9 @@
             {% for field in legal_form.visible_fields %}<div>{{ field.as_field_group }}</div>{% endfor %}
         </div>
         <div class="legal-settings-actions">
+            <p class="note" id="legal-publication-hint">Beide Texte werden zusammen veröffentlicht.</p>
             <button type="submit" class="secondary-button" name="action" value="save">Entwurf speichern</button>
-            <button type="submit" name="action" value="publish">Veröffentlichen</button>
+            <button type="submit" name="action" value="publish" aria-describedby="legal-publication-hint">Veröffentlichen</button>
         </div>
     </form>
 </section>

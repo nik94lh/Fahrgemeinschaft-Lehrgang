@@ -1,5 +1,5 @@
 .account-narrow { width: min(100%, 34rem); }
-.account-layout { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 33rem); gap: 1.25rem; align-items: start; }
+.account-layout { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 38rem); gap: 1.25rem; align-items: start; }
 .account-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block-start: 1rem; }
 .account-controls button, .account-narrow button { width: auto; margin: 0; }
 .account-form-fields > p { margin-block-start: .85rem; }
@@ -15,12 +15,26 @@
 .access-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1fr); gap: .75rem; align-items: center; }
 .access-field + .access-field { margin-block-start: .45rem; }
 .access-field label { font-weight: 600; overflow-wrap: anywhere; }
-.access-field select { min-width: 0; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .45rem; background: white; color: var(--ink); font: inherit; }
+.access-field select { margin-block-start: 0; }
+.access-field + .access-field { border-block-start: 1px solid var(--rule); padding-block-start: .45rem; }
+.account-signin {
+    width: min(100%, 28rem);
+    margin: clamp(.5rem, 10vh, 7rem) auto 0;
+    padding: clamp(1.25rem, 4vw, 2rem);
+    box-shadow: 0 .45rem 2rem #17282f09;
+}
+.account-signin .page-heading { margin-block-end: 1.4rem; }
+.account-signin h1 { font-size: 1.8rem; }
+.account-signin .account-controls { margin-block-start: 1.45rem; }
+.account-signin .account-controls > * { width: 100%; }
+.account-signin > p + form { margin-block-start: 1.25rem; }
+.account-signin :is(input, button) { min-height: 3rem; }
+.account-signin .errorlist { margin-bottom: .85rem; }
 .account-list-actions { display: flex; flex-wrap: wrap; gap: .35rem .5rem; }
 .account-identity { overflow-wrap: anywhere; }
 @media (max-width: 690px) {
     .account-layout { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
 }
-@media (max-width: 340px) {
+@media (max-width: 27rem) {
     .access-field { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
 }

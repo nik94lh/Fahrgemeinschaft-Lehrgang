@@ -17,7 +17,10 @@
         {% endif %}
     </header>
     <p class="ride-party">
-        <span class="ride-party-icon" aria-hidden="true">👥</span>
+        <svg class="ride-party-icon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="9" cy="8" r="3.5"/>
+            <path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1"/>
+        </svg>
         {% if not item.currently_matches %}Zuletzt{% endif %}
         <strong class="ride-party-count">{{ item.participant_count }}</strong>
         {{ item.participant_count|pluralize:"Person,Personen" }}

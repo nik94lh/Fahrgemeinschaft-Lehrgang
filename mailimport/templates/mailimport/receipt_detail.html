@@ -2,7 +2,13 @@
 {% block title %}Mail-Eingang {{ receipt.uid }}{% endblock %}
 {% block page_styles %}
     .receipt-handoff-button { background: var(--accent); border-color: var(--accent); color: white; }
-    .receipt-handoff-button:hover { background: #123b80; color: white; }
+    .receipt-handoff-button:hover { background: var(--accent-strong); color: white; }
+    .receipt-detail-layout > div { min-inline-size: 0; }
+    .receipt-detail-layout.detail-note { border-block-start: 1px solid var(--rule); padding-block-start: 1rem; }
+    .receipt-detail-layout h3 { font-size: 1.06rem; margin-block-end: .45rem; }
+    .receipt-detail-layout button { width: auto; margin: 0; }
+    .receipt-detail-layout .details { font-size: .97rem; }
+    .receipt-detail-layout .note { max-inline-size: 62ch; }
     @media (max-width: 680px) {
         .receipt-address-details > div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
     }
@@ -68,7 +74,7 @@
                     {% endif %}
                 {% endif %}
                 {% if show_booking %}
-                    <p class="detail-note"><a href="{% url 'booking_detail' receipt.event.seat_id %}">Buchungs-ID {{ receipt.event.seat_id|stringformat:"d" }} ansehen</a></p>
+                    <p class="detail-note receipt-booking"><a href="{% url 'booking_detail' receipt.event.seat_id %}">Buchungs-ID {{ receipt.event.seat_id|stringformat:"d" }} ansehen</a></p>
                 {% endif %}
                 {% if receipt.address_checked_at %}
                     <h3 class="detail-note">Letzter Adressabgleich</h3>
@@ -120,9 +126,9 @@
         <section class="panel" aria-labelledby="receipt-source">
             <h2 id="receipt-source">Original im Postfach finden</h2>
             {% if mailbox %}
-                <p>Suche im Importordner <strong>{{ mailbox }}</strong> nach der Nachricht rund um den Abrufzeitpunkt{% if fields.participant_name %} und anhand des erkannten Namens{% endif %}. Bei einer erneuten Zustellung kann das Datum im Mailkopf älter sein.</p>
+                <p class="note">Suche im Importordner <strong>{{ mailbox }}</strong> nach der Nachricht rund um den Abrufzeitpunkt{% if fields.participant_name %} und anhand des erkannten Namens{% endif %}. Bei einer erneuten Zustellung kann das Datum im Mailkopf älter sein.</p>
             {% else %}
-                <p>Die Mail wurde über eine aktuell nicht aktive Postfachverbindung abgerufen. Suche im damals verwendeten Importordner.</p>
+                <p class="note">Die Mail wurde über eine aktuell nicht aktive Postfachverbindung abgerufen. Suche im damals verwendeten Importordner.</p>
             {% endif %}
             <dl class="details detail-note">
                 <div><dt>Eingang beim Abruf</dt><dd>{{ receipt.get_mailbox_slot_display }}</dd></div>

@@ -24,7 +24,7 @@
                                     {% if seat.participant %}<a href="{% url 'booking_participant' seat.pk %}">{{ seat.participant.name }}</a>{% else %}—{% endif %}<br>
                                     <small><a href="{% url 'booking_detail' seat.pk %}">Buchungs-ID {{ seat.pk|stringformat:'d' }}</a></small>
                                 </td>
-                                <td role="cell" data-label="Status">{{ seat.get_status_display }}</td>
+                                <td role="cell" data-label="Status"><span class="status-label status-{{ seat.status }}">{{ seat.get_status_display }}</span></td>
                                 <td role="cell" data-label="Buchungsreferenz">{{ seat.external_reference|default:"—" }}</td>
                             </tr>
                         {% endfor %}

@@ -3,22 +3,76 @@
 {% block live_region %}{% if not approval_mode %}{{ block.super }}{% endif %}{% endblock %}
 {% block title %}Mail-Eingang{% endblock %}
 {% block page_styles %}
+    .receipt-statuses {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: .75rem;
+        margin-block-end: 1rem;
+    }
+    .receipt-statuses .status-strip {
+        display: block;
+        margin: 0;
+        padding: .8rem 1rem;
+        border-radius: 1rem;
+        font-size: .88rem;
+        overflow-wrap: anywhere;
+    }
+    .receipt-statuses .status-strip:not(.status-strip-warning) {
+        background: var(--surface);
+        border-color: var(--line);
+        color: var(--muted);
+    }
+    .receipt-statuses strong { display: block; font-size: 1rem; color: var(--ink); margin-block-end: .25rem; }
+    .receipt-statuses time { font-variant-numeric: tabular-nums; }
+    .receipt-statuses span:not(.visually-hidden) { display: block; margin-block-start: .2rem; }
     .receipt-tabs { flex-wrap: wrap; }
+    .receipt-search .button-link, .receipt-approval-tools .button-link { min-block-size: 2.75rem; }
+    .receipt-search label { min-inline-size: 0; }
+    .receipt-search label:last-of-type { flex-basis: 15rem; }
     .receipt-approval-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
     .receipt-approval-tools button, .receipt-approval-form button { width: auto; margin: 0; }
     .receipt-approval-tools [hidden] { display: none; }
-    .receipt-approval-form { display: grid; justify-items: start; gap: .75rem; }
-    .receipt-approval-form label { display: flex; align-items: start; gap: .55rem; }
-    .receipt-approval-checkbox { inline-size: 1.15rem; block-size: 1.15rem; flex: none; }
+    .receipt-approval-form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .75rem;
+        margin-block-start: .65rem;
+        background: var(--surface-quiet);
+        border-radius: .75rem;
+    }
+    .receipt-approval-form label { display: flex; align-items: center; flex: 1 1 30rem; gap: .65rem; cursor: pointer; }
+    .receipt-approval-target {
+        display: inline-grid;
+        place-items: center;
+        min-inline-size: 2.75rem;
+        min-block-size: 2.75rem;
+        cursor: pointer;
+    }
+    .receipt-approval-checkbox { inline-size: 1.15rem; block-size: 1.15rem; margin: 0; flex: none; accent-color: var(--accent); }
+    .receipt-list tr:has(.receipt-approval-checkbox:checked) td { background: var(--tint); }
+    @media (max-width: 68rem) {
+        .receipt-statuses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 40rem) {
+        .receipt-search label, .receipt-search label:last-of-type, .receipt-approval-form button { flex-basis: 100%; }
+        .receipt-statuses { gap: .5rem; }
+        .receipt-statuses .status-strip { padding: .65rem; }
+        .receipt-approval-target { justify-self: start; }
+    }
+    @media (max-width: 23rem) {
+        .receipt-statuses { grid-template-columns: minmax(0, 1fr); }
+    }
 {% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Mail-Eingang</h1>
+    <section class="receipt-statuses" aria-label="Abrufstatus der Eingänge">
     {% for mailbox in mailbox_statuses %}
     {% with cursor=mailbox.cursor %}
     <div class="status-strip{% if mailbox.journal_only or cursor and not cursor.last_sync_ok %} status-strip-warning{% endif %}">
         <strong>{{ mailbox.slot.label }}</strong>
         {% if cursor %}
-            <span>Letzter Abruf</span>
+            <span class="visually-hidden">Letzter Abruf</span>
             <time datetime="{{ cursor.last_sync_at|date:'c' }}">{{ cursor.last_sync_at|date:"d.m.Y, H:i" }} Uhr</time>
             {% if not cursor.last_sync_ok %}
                 <span>Fehlgeschlagen. {{ cursor.last_sync_error|default:"Prüfe die Einstellungen unter Postfach." }}</span>
@@ -38,6 +92,7 @@
     </div>
     {% endwith %}
     {% endfor %}
+    </section>
 
     <nav class="section-tabs receipt-tabs" aria-label="Ansicht Mail-Eingang">
         <a href="{% url 'mail_receipts' %}"{% if not archive and not unverified %} aria-current="page"{% endif %}>Neu im Postfach</a>
@@ -90,9 +145,9 @@
                                     <td role="cell" data-label="Ergebnis"><span class="status-label status-{{ event.state }}">{{ event.get_state_display }}</span></td>
                                     <td role="cell" data-label="Details">
                                         {% if event.state in case_states and workspace_view.review %}
-                                            <a href="{% url 'review_detail' event.pk %}">Klärungsfall ansehen</a>
+                                            <a class="button-link button-link--compact" href="{% url 'review_detail' event.pk %}">Klärungsfall ansehen</a>
                                         {% elif event.seat_id and workspace_view.bookings %}
-                                            <a href="{% url 'booking_detail' event.seat_id %}">Buchungs-ID {{ event.seat_id|stringformat:"d" }} ansehen</a>
+                                            <a class="button-link button-link--compact" href="{% url 'booking_detail' event.seat_id %}">Buchungs-ID {{ event.seat_id|stringformat:"d" }} ansehen</a>
                                         {% else %}
                                             <span class="quiet">Keine weiteren Angaben</span>
                                         {% endif %}
@@ -105,7 +160,9 @@
                                     {% if selectable_receipt_ids %}
                                         <td role="cell" data-label="Auswahl">
                                             {% if receipt.pk in selectable_receipt_ids %}
-                                                <input class="receipt-approval-checkbox" type="checkbox" name="receipt_ids" value="{{ receipt.pk|stringformat:'d' }}" form="receipt-approval-form" aria-label="{{ receipt.get_mailbox_slot_display }}, Mail {{ receipt.uid }} auswählen">
+                                                <label class="receipt-approval-target">
+                                                    <input class="receipt-approval-checkbox" type="checkbox" name="receipt_ids" value="{{ receipt.pk|stringformat:'d' }}" form="receipt-approval-form" aria-label="{{ receipt.get_mailbox_slot_display }}, Mail {{ receipt.uid }} auswählen">
+                                                </label>
                                             {% else %}
                                                 <span class="quiet">—</span>
                                             {% endif %}
@@ -125,7 +182,7 @@
                                             {% if receipt.manual_approval.error_message %}<small>{{ receipt.manual_approval.error_message }}</small>{% endif %}
                                         {% endif %}</span>
                                     </td>
-                                    <td role="cell" data-label="Details"><a href="{% url 'mail_receipt' receipt.pk %}" aria-label="Mail {{ receipt.uid }} ansehen">Mail ansehen</a></td>
+                                    <td role="cell" data-label="Details"><a class="button-link button-link--compact" href="{% url 'mail_receipt' receipt.pk %}" aria-label="Mail {{ receipt.uid }} aus {{ receipt.get_mailbox_slot_display }} ansehen">Mail ansehen</a></td>
                                 </tr>
                             {% endfor %}
                         {% endif %}

@@ -3,60 +3,97 @@
 {% block main_layout %} class="workspace-main-wide"{% endblock %}
 {% block live_region %}{% endblock %}
 {% block page_styles %}
-    .ride-text-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-block-end: 1rem; }
-    .ride-text-tabs [aria-current="page"] { background: #eaf2ff; border-color: var(--accent); color: var(--accent); }
-    .ride-text-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
-    .ride-text-grid textarea {
-        inline-size: 100%;
-        margin-block-start: .25rem;
-        padding: .6rem;
-        border: 1px solid var(--line);
-        border-radius: .45rem;
+    .ride-text-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .3rem;
+        margin-block-end: 1rem;
+        padding: .3rem;
         background: var(--surface);
-        color: var(--ink);
-        font: inherit;
-        resize: vertical;
+        border: 1px solid var(--line);
+        border-radius: 1rem;
     }
-    .ride-text-grid .helptext { display: block; color: var(--muted); font-size: .9rem; }
-    .ride-text-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block-start: 1.15rem; }
+    .ride-text-tabs a {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        justify-content: center;
+        min-block-size: 2.75rem;
+        padding: .45rem .7rem;
+        border-radius: .7rem;
+        font-size: .94rem;
+        font-weight: 600;
+        color: var(--ink);
+        text-align: center;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+    .ride-text-tabs a:hover { background: var(--surface-quiet); color: var(--accent-strong); }
+    .ride-text-tabs [aria-current="page"] { background: var(--tint); color: var(--accent-strong); font-weight: 700; }
+    .ride-text-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .ride-text-heading, .ride-text-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+    .ride-text-heading { justify-content: space-between; margin-block-end: 1rem; }
+    .ride-text-heading h2 { margin: 0; }
+    .ride-text-grid form p + p { margin-block-start: .9rem; }
+    .ride-text-grid textarea { min-block-size: 10rem; resize: vertical; }
+    .ride-text-grid .helptext { display: block; margin-block-start: .3rem; color: var(--muted); font-size: .88rem; }
+    .ride-text-actions { justify-content: flex-end; margin-block-start: 1rem; }
     .ride-text-actions button { inline-size: auto; margin: 0; }
-    .ride-text-mail { margin-block-end: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    .ride-text-mail { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
+    .ride-text-subject { margin-block-end: 1rem; padding: 0 .85rem; background: var(--surface-quiet); border-radius: .65rem; }
     .ride-text-subject div { grid-template-columns: max-content minmax(0, 1fr); }
-    @media (max-width: 780px) {
+    .ride-text-portal div { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+    .ride-text-portal dt { font-size: .9rem; }
+    @media (max-width: 70rem) {
+        .ride-text-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 53rem) {
         .ride-text-grid { grid-template-columns: minmax(0, 1fr); }
-        .ride-text-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .ride-text-tabs a { justify-content: center; padding-inline: .5rem; text-align: center; font-size: .9rem; }
+    }
+    @media (max-width: 37rem) {
+        .ride-text-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ride-text-tabs a { padding-inline: .25rem; font-size: .9rem; }
+        .ride-text-actions button { inline-size: 100%; }
+        .ride-text-subject div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+    }
+    @media (forced-colors: active) {
+        .ride-text-tabs [aria-current="page"] { text-decoration: underline; }
     }
 {% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Teilnahmetexte</h1>
     <nav class="ride-text-tabs" aria-label="Textvorlagen">
         {% for link in template_links %}
-            <a class="button-link" href="{{ link.url }}"{% if link.kind == kind %} aria-current="page"{% endif %}>{{ link.label }}</a>
+            <a href="{{ link.url }}"{% if link.kind == kind %} aria-current="page"{% endif %}>{{ link.label }}</a>
         {% endfor %}
     </nav>
     {% if saved %}<p class="notice" role="status">Die Texte wurden gespeichert.</p>{% endif %}
     <div class="ride-text-grid">
         <section class="panel" aria-labelledby="ride-text-title">
-            <h2 id="ride-text-title">{{ label }}</h2>
+            <div class="ride-text-heading">
+                <h2 id="ride-text-title">{{ label }}</h2>
+                <a class="button-link button-link--compact" href="{{ standard_url }}">Standard laden</a>
+            </div>
             <form method="post" action="{{ editor_url }}">
                 {% csrf_token %}
                 {{ form.as_p }}
                 <div class="ride-text-actions">
                     <button type="submit" class="secondary-button" name="action" value="preview">Vorschau aktualisieren</button>
                     <button type="submit" name="action" value="save">Speichern</button>
-                    <a class="button-link" href="{{ standard_url }}">Standard laden</a>
                 </div>
             </form>
         </section>
         <section class="panel" aria-labelledby="ride-text-preview"{% if preview_requested %} tabindex="-1" autofocus{% endif %}>
-            <h2 id="ride-text-preview">Vorschau</h2>
+            <div class="ride-text-heading">
+                <h2 id="ride-text-preview">Vorschau</h2>
+                {% if mail_preview %}<span class="note">E-Mail mit Beispieldaten</span>{% endif %}
+            </div>
+            {% if preview_requested %}<p class="notice" role="status">Vorschau aktualisiert. Deine Änderungen sind noch nicht gespeichert.</p>{% endif %}
             {% if mail_preview %}
-                <p class="quiet">E-Mail mit Beispieldaten</p>
                 <dl class="details ride-text-subject"><div><dt>Betreff</dt><dd>{{ mail_preview.subject }}</dd></div></dl>
                 <pre class="ride-text-mail">{{ mail_preview.body }}</pre>
             {% else %}
-                <dl class="details">
+                <dl class="details ride-text-portal">
                     {% for label, value in portal_preview %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
                 </dl>
             {% endif %}

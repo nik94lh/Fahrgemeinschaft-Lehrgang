@@ -2,20 +2,32 @@
 {% block main_layout %} class="workspace-main-wide"{% endblock %}
 {% block title %}Vermittlung{% endblock %}
 {% block page_styles %}
-    .ride-settings-panel { max-inline-size: 32rem; }
-    .ride-settings-panel .helptext { display: block; margin-block-start: .45rem; color: var(--muted); }
-    .ride-settings-panel button { width: auto; margin-block-end: 0; }
+    .ride-settings-panel { max-inline-size: 40rem; margin-inline: auto; }
+    .ride-settings-panel form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; }
+    .ride-settings-panel form > :is(.errorlist, .helptext) { grid-column: 1 / -1; }
+    .ride-settings-panel label { font-weight: 600; }
+    .ride-settings-panel .helptext { color: var(--muted); font-size: .9rem; }
+    .ride-settings-panel .lead-days { inline-size: 7rem; font-variant-numeric: tabular-nums; }
+    .ride-settings-panel button { justify-self: end; grid-column: 1 / -1; width: auto; margin: 0; }
+    @media (max-width: 28rem) {
+        .ride-settings-panel form { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+        .ride-settings-panel button, .ride-settings-panel .lead-days { width: 100%; }
+    }
 {% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Vermittlung</h1>
-    {% if saved %}<p class="notice" role="status">Der Vermittlungsvorlauf wurde gespeichert.</p>{% endif %}
     <section class="panel ride-settings-panel" aria-labelledby="ride-settings-title">
         <h2 id="ride-settings-title">Vermittlungsvorlauf</h2>
+        {% if saved %}<p class="notice" role="status">Der Vermittlungsvorlauf wurde gespeichert.</p>{% endif %}
         {% if workspace_edit.workspace_settings %}
             <form method="post" action="{% url 'workspace_settings' %}">
                 {% csrf_token %}
-                {{ form.as_p }}
+                {{ form.non_field_errors }}
+                {{ form.lead_days.errors }}
+                {{ form.lead_days.label_tag }}
+                <div class="lead-days">{{ form.lead_days }}</div>
+                <p class="helptext" id="{{ form.lead_days.id_for_label }}_helptext">{{ form.lead_days.help_text }}</p>
                 <button type="submit">Speichern</button>
             </form>
         {% else %}

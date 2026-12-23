@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Gemeinsam zum Lehrgang · BMS</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    padding: clamp(1.25rem, 5vw, 4rem);
+    background: #f4f6f7;
+    color: #17282f;
+    font: 1rem/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+main { min-width: 0; width: min(100%, 41rem); overflow-wrap: anywhere; }
+.brand { display: flex; align-items: center; gap: .6rem; font-size: 1.5rem; letter-spacing: -.035em; }
+.brand-mark { color: #006b66; }
+h1 { margin: 1.75rem 0 0; font-size: clamp(2rem, 6vw, 3.75rem); line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
+p { margin: 1em 0 0; font-size: clamp(1.0625rem, 2vw, 1.25rem); text-wrap: pretty; }
+@media (prefers-color-scheme: dark) {
+    body { background: #132225; color: #edf5f5; }
+    .brand-mark { color: #15756e; }
+}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">
+<svg class="brand-mark" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+    <rect width="36" height="36" rx="10" fill="currentColor"/>
+    <g fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round">
+        <path d="M10 23v-1a4 4 0 0 1 4-4h8a4 4 0 0 0 4-4v-1"/>
+        <circle cx="10" cy="26" r="3"/>
+        <circle cx="26" cy="10" r="3"/>
+    </g>
+</svg>
+<strong>BMS</strong>
+</div>
+<h1>Gemeinsam zum Lehrgang</h1>
+<p>BMS hilft dir, eine Fahrgemeinschaft zur Feuerwehrschule zu finden. Wenn du eine Einladung per E-Mail erhältst, kannst du über deinen persönlichen Link zu- oder absagen.</p>
+<p>Sobald du und mindestens eine weitere Person zugesagt habt, seht ihr im Portal eure freigegebenen Kontaktdaten. Treffpunkt und Abfahrtszeit vereinbart ihr direkt miteinander.</p>
+</main>
+</body>
+</html>

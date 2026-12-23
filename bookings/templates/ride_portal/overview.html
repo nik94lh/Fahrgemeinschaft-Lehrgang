@@ -12,21 +12,41 @@
 
     {% if contacts %}
         <section class="portal-shared" aria-labelledby="portal-contacts" data-portal-contact-info>
-            <h2 id="portal-contacts">{{ portal_text.contacts_heading }}</h2>
+            <div class="portal-contacts-heading">
+                <h2 id="portal-contacts">{{ portal_text.contacts_heading }}</h2>
+                <span aria-hidden="true">{{ contacts|length }}</span>
+            </div>
             <ul class="portal-records" role="list">
                 {% for contact in contacts %}
                     <li>
+                        <span class="portal-initial" aria-hidden="true">{{ contact.name|first|upper }}</span>
                         <div>
                             <h3>{{ contact.name }}</h3>
                             {% if contact.brigade %}<p class="portal-note">{{ contact.brigade }}</p>{% endif %}
                         </div>
-                        <div>
-                            {% if contact.email %}<p class="portal-contact-email"><a href="mailto:{{ contact.email|urlencode:'@' }}">{{ contact.email }}</a></p>{% endif %}
+                        <div class="portal-methods">
+                            {% if contact.email %}
+                                <a href="mailto:{{ contact.email|urlencode:'@' }}">
+                                    <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20">
+                                        <rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 6 7 5 7-5"/>
+                                    </svg>
+                                    <span>{{ contact.email }}</span>
+                                </a>
+                            {% endif %}
                             {% if contact.phone %}
-                                <p class="portal-contact-phone">
-                                    <span>{{ contact.phone }}</span>
+                                <div class="portal-contact-phone">
+                                    {% if contact.call_number %}
+                                        <a href="tel:{{ contact.call_number }}">
+                                            <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20">
+                                                <path d="M3 2h3l2 5-2 2c1 2 3 4 5 5l2-2 5 2v3c0 1-1 1-2 1C9 18 2 11 2 4c0-1 0-2 1-2Z"/>
+                                            </svg>
+                                            <span>{{ contact.phone }}</span>
+                                        </a>
+                                    {% else %}
+                                        <strong>{{ contact.phone }}</strong>
+                                    {% endif %}
                                     <span class="portal-note">{{ contact.phone_channels|join:" · " }}</span>
-                                </p>
+                                </div>
                             {% endif %}
                         </div>
                     </li>
@@ -37,16 +57,18 @@
 
     <section class="portal-context" aria-labelledby="portal-ride">
         <h2 id="portal-ride">Fahrtübersicht</h2>
-        <p class="portal-venue">
-            {% if participation.seat %}<strong>{{ participation.seat.session.course.name }}</strong>{% endif %}
-            <span class="portal-note">{{ participation.case.get_school_display }}</span>
-        </p>
-        <dl class="portal-trip">
-            <div><dt>Hinfahrt</dt><dd><time datetime="{{ participation.case.travel_date|date:'Y-m-d' }}">{{ participation.case.travel_date|date:"d.m.Y" }}</time></dd></div>
-            {% if participation.case.return_date %}<div><dt>Rückfahrt</dt><dd><time datetime="{{ participation.case.return_date|date:'Y-m-d' }}">{{ participation.case.return_date|date:"d.m.Y" }}</time></dd></div>{% endif %}
-        </dl>
-        {% if participation.case.departure_time_unknown or participation.case.return_time_unknown %}
-            <p class="portal-note">Stimmt die Uhrzeiten für diesen Fahrabschnitt miteinander ab.</p>
-        {% endif %}
+        <div class="portal-panel">
+            <p class="portal-venue">
+                {% if participation.seat %}<strong>{{ participation.seat.session.course.name }}</strong>{% endif %}
+                <span class="portal-note">{{ participation.case.get_school_display }}</span>
+            </p>
+            <dl class="portal-trip">
+                <div><dt>Hinfahrt</dt><dd><time datetime="{{ participation.case.travel_date|date:'Y-m-d' }}">{{ participation.case.travel_date|date:"d.m.Y" }}</time></dd></div>
+                {% if participation.case.return_date %}<div><dt>Rückfahrt</dt><dd><time datetime="{{ participation.case.return_date|date:'Y-m-d' }}">{{ participation.case.return_date|date:"d.m.Y" }}</time></dd></div>{% endif %}
+            </dl>
+            {% if participation.case.departure_time_unknown or participation.case.return_time_unknown %}
+                <p class="portal-note">Stimmt die Uhrzeiten für diesen Fahrabschnitt miteinander ab.</p>
+            {% endif %}
+        </div>
     </section>
 </div>

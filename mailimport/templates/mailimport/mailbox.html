@@ -4,54 +4,71 @@
 {% block live_region %}{% endblock %}
 {% block title %}Postfach{% endblock %}
 {% block page_styles %}
-.mailbox-inputs {
+.mailbox-inputs, .mailbox-tools {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: .85rem;
-    font-size: .97rem;
+    gap: 1rem;
+    align-items: start;
 }
-.mailbox-inputs > .panel { min-inline-size: 0; padding: 1rem; }
-.mailbox-inputs h2 { font-size: 1.24rem; margin-block-end: .4rem; }
-.mailbox-inputs time { white-space: nowrap; }
-.mailbox-sync-error { margin-block: .35rem 0; color: #653907; font-size: .88rem; }
-.mailbox-config { margin-block-start: .7rem; }
-.mailbox-config > div { margin-block-end: .6rem; }
-.mailbox-inputs .panel .mailbox-config input:is([type=text], [type=number], [type=password]) { padding-block: .43rem; }
-.mailbox-config > div > label { font-weight: 650; }
-.mailbox-config button { margin-block: 0; }
-.mailbox-enabled label { display: flex; align-items: baseline; gap: .45rem; }
+.mailbox-inputs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mailbox-inputs > .panel { padding: 1rem; overflow-wrap: anywhere; }
+.mailbox-inputs h2 { font-size: 1.15rem; margin-block-end: .6rem; }
+.mailbox-inputs h3 { font-size: 1rem; margin-block-end: .3rem; }
+.mailbox-inputs .status-label { margin-block-end: .4rem; }
+.mailbox-inputs time { display: block; font-variant-numeric: tabular-nums; }
+.mailbox-destination { font-size: .95rem; margin-block-end: .45rem; }
+.mailbox-destination strong { display: block; }
+.mailbox-sync-error { color: #773117; font-size: .9rem; }
+.mailbox-inputs details { margin-block-start: .65rem; }
+.mailbox-inputs summary {
+    cursor: pointer;
+    padding: .6rem .7rem;
+    min-block-size: 2.75rem;
+    background: var(--surface-quiet);
+    border: 1px solid var(--rule);
+    border-radius: .65rem;
+    font-size: .94rem;
+    font-weight: 600;
+    color: var(--accent-strong);
+}
+.mailbox-inputs summary:hover, .mailbox-inputs details[open] > summary { background: var(--tint); }
+.mailbox-inputs details[open] > summary { margin-block-end: .65rem; }
+.mailbox-config { display: grid; gap: .65rem; margin-block-start: .7rem; }
+.mailbox-config > div { min-inline-size: 0; }
+.mailbox-config > div > label { display: block; font-size: .94rem; font-weight: 600; }
 .mailbox-config fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-.mailbox-config legend { padding: 0; font-weight: 650; }
-.mailbox-config .helptext { font-size: .83rem; color: var(--muted); }
-.panel .mailbox-config input[type="radio"][name="read_scope"] {
-    display: inline;
-    width: auto;
-    margin: 0 .35rem 0 0;
+.mailbox-config legend { padding: 0; font-size: .94rem; font-weight: 600; }
+.mailbox-config .helptext { font-size: .85rem; color: var(--muted); }
+.mailbox-config fieldset label, .mailbox-config .mailbox-enabled label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-block-size: 2.75rem;
+    font-size: .94rem;
+    cursor: pointer;
+}
+.panel .mailbox-config input[type="radio"][name="read_scope"], .mailbox-inputs input[type="checkbox"] {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0;
+    accent-color: var(--accent);
 }
 .mailbox-config:has(input[name="read_scope"][value="inbox"]:checked) .mailbox-folder-field:not(:has(.errorlist)) {
     display: none;
 }
-.mailbox-approval {
-    margin-block-start: .95rem;
-    padding-block-start: .8rem;
-    border-block-start: 1px solid var(--rule);
-}
-.mailbox-approval summary { cursor: pointer; color: var(--accent); }
-.mailbox-approval .approval-destination { overflow-wrap: anywhere; }
-.mailbox-approval .password-hint { display: block; margin-block-start: .25rem; overflow-wrap: anywhere; }
+.mailbox-inputs button { margin-block: 0; }
+.mailbox-approval { margin-block-start: .9rem; padding-block-start: .8rem; border-block-start: 1px solid var(--rule); }
+.mailbox-approval .approval-destination { margin-block-end: .75rem; }
+.mailbox-approval .password-hint { display: block; margin-block-start: .25rem; }
 .mailbox-approval .secondary-button { margin-block-start: .65rem; }
-.mailbox-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-block-start: .85rem; align-items: start; }
+.mailbox-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 1rem; }
+.mailbox-tools form { margin-block-start: 1rem; }
+.mailbox-tools button { width: auto; margin-block-end: 0; }
+.mailbox-tools textarea { resize: vertical; }
 @media (max-width: 68rem) { .mailbox-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 41rem) { .mailbox-inputs, .mailbox-tools { grid-template-columns: minmax(0, 1fr); } }
-#id_functional_addresses {
-    display: block;
-    width: 100%;
-    margin-block-start: .25rem;
-    padding: .6rem;
-    border: 1px solid var(--line);
-    border-radius: .45rem;
-    font: inherit;
-    resize: vertical;
+@media (max-width: 41rem) {
+    .mailbox-inputs, .mailbox-tools { grid-template-columns: minmax(0, 1fr); }
+    .mailbox-tools button { width: 100%; }
 }
 {% endblock %}
 
@@ -63,23 +80,26 @@
 <section class="panel" aria-labelledby="mailbox-{{ input.slot.value }}-heading">
   <h2 id="mailbox-{{ input.slot.value }}-heading">{{ input.slot.label }}</h2>
   {% if input.saved %}
-    <p role="status">Postfachkonfiguration gespeichert.</p>
+    <p class="notice" role="status">Postfachkonfiguration gespeichert.</p>
+  {% endif %}
+  {% if input.configured and workspace_edit.mailbox and workspace_edit.bookings %}
+    <p class="mailbox-destination"><strong>{{ input.form.configuration.username }}</strong>{{ input.form.configuration.mailbox }}</p>
   {% endif %}
   <div data-live-region="{{ input.live_region }}">
   {% if input.duplicate %}
-    <p class="note">Dieses Postfach ist bereits beim {{ input.duplicate.label }} eingerichtet.</p>
+    <p class="status-label status-in_review">Dieses Postfach ist bereits beim {{ input.duplicate.label }} eingerichtet.</p>
   {% elif input.configuration_error %}
-    <p class="note">Die Importkonfiguration {% if not input.configured %}des Servers {% endif %}ist unvollständig oder konnte nicht geladen werden.</p>
+    <p class="status-label status-in_review">Die Importkonfiguration {% if not input.configured %}des Servers {% endif %}ist unvollständig oder konnte nicht geladen werden.</p>
   {% elif input.configured or input.server_configured %}
     {% if input.server_configured %}
       <p class="note">Lesender Abruf über die Serverkonfiguration aktiviert.</p>
     {% else %}
-      <p class="note">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}.</p>
+      <p class="status-label{% if input.enabled and input.cursor.last_sync_at and not input.cursor.last_sync_ok %} status-in_review{% elif input.enabled %} status-confirmed{% endif %}">Abruf {% if input.enabled %}aktiviert{% else %}deaktiviert{% endif %}.</p>
     {% endif %}
     {% if input.journal_only and not workspace_admin %}<p class="note">Nur manuelle Prüfung.</p>{% endif %}
     {% if input.cursor.last_sync_at %}
       <p class="note">
-        {% if input.cursor.last_sync_ok %}Letzter Abruf erfolgreich.{% else %}Letzter Abruf fehlgeschlagen.{% endif %}
+        {% if input.cursor.last_sync_ok %}Letzter Abruf erfolgreich.{% else %}<strong class="mailbox-sync-error">Letzter Abruf fehlgeschlagen.</strong>{% endif %}
         <time datetime="{{ input.cursor.last_sync_at|date:'c' }}">{{ input.cursor.last_sync_at|date:"d.m.Y, H:i" }} Uhr</time>
       </p>
       {% if not input.cursor.last_sync_ok and input.cursor.last_sync_error %}
@@ -93,20 +113,23 @@
   {% endif %}
   </div>
   {% if workspace_edit.mailbox and workspace_edit.bookings %}
-  {% if input.server_configured or input.configuration_error and not input.configured %}<p class="note">Eine hier gespeicherte Postfachkonfiguration ersetzt die Servereinstellungen für diesen Eingang.</p>{% endif %}
-  <form class="mailbox-config" method="post" action="{% url 'mailbox' %}">
-    {% csrf_token %}
-    <input type="hidden" name="slot" value="{{ input.slot.value }}">
-    {{ input.form.non_field_errors }}
-    {% for field in input.form.visible_fields %}
-      {% if field.name == "enabled" %}
-        <div class="mailbox-enabled">{{ field.errors }}<label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label></div>
-      {% else %}
-        <div{% if field.name == "mailbox" %} class="mailbox-folder-field"{% endif %}>{{ field.as_field_group }}</div>
-      {% endif %}
-    {% endfor %}
-    <button type="submit">Postfach speichern</button>
-  </form>
+  <details{% if input.form.errors %} open{% endif %}>
+    <summary>{% if input.configured or input.server_configured %}Zugang bearbeiten{% else %}Postfach einrichten{% endif %}<span class="visually-hidden"> · {{ input.slot.label }}</span></summary>
+    {% if input.server_configured or input.configuration_error and not input.configured %}<p class="note">Eine hier gespeicherte Postfachkonfiguration ersetzt die Servereinstellungen für diesen Eingang.</p>{% endif %}
+    <form class="mailbox-config" method="post" action="{% url 'mailbox' %}">
+      {% csrf_token %}
+      <input type="hidden" name="slot" value="{{ input.slot.value }}">
+      {{ input.form.non_field_errors }}
+      {% for field in input.form.visible_fields %}
+        {% if field.name == "enabled" %}
+          <div class="mailbox-enabled">{{ field.errors }}<label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label></div>
+        {% else %}
+          <div{% if field.name == "mailbox" %} class="mailbox-folder-field"{% endif %}>{{ field.as_field_group }}</div>
+        {% endif %}
+      {% endfor %}
+      <button type="submit" aria-describedby="mailbox-{{ input.slot.value }}-heading">Postfach speichern</button>
+    </form>
+  </details>
   {% elif input.configured %}
     <dl class="details">
       <div><dt>IMAP-Server</dt><dd>{{ input.form.host.value }} · Port {{ input.form.port.value }}</dd></div>
@@ -161,7 +184,7 @@
   {% endif %}
   {% if workspace_edit.mailbox %}
   <p class="note">Trage Sammel- und Verteileradressen ein, damit BMS sie bei der Adresszuordnung auslässt.</p>
-  <form method="post" action="{% url 'mailbox' %}" style="margin-block-start: 1rem;">
+  <form method="post" action="{% url 'mailbox' %}">
     {% csrf_token %}
     <input type="hidden" name="action" value="save-functional-addresses">
     {{ addresses_form.as_p }}
