@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.38.4
+
+- Unter **Vergangene Fahrgemeinschaften** kannst du die Frage **Fahrt zustande gekommen?** direkt auf der Kachel mit **Ja** oder **Nein** beantworten. Auch das Zurücksetzen geht dort. Die Auswertung wird aktualisiert, Filter und Seiten bleiben erhalten.
+
 ## 0.38.3
 
 - Unter **Fahrgemeinschaften → Vergangene Fahrgemeinschaften → Details** kannst du eine Fahrt als **Nicht zustande gekommen** markieren und das Ergebnis bei Bedarf zurücksetzen.

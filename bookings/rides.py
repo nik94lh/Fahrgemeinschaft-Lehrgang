@@ -61,7 +61,7 @@ class RideCaseStatusForm(forms.Form):
     expected_status = forms.ChoiceField(choices=RideCase.Status.choices, widget=forms.HiddenInput)
 
 
-def _list_filters(params, *, archived=False, include_page=False):
+def ride_list_filters(params, *, archived=False, include_page=False):
     filters = {"archiv": "1"} if archived else {}
     status = params.get("status", "")
     phase = params.get("phase", "")
@@ -197,7 +197,7 @@ def _outstanding_ride_replies(cases, *, now, functional_addresses):
 @require_safe
 def rides(request):
     archived = request.GET.get("archiv") == "1"
-    params = _list_filters(request.GET, archived=archived)
+    params = ride_list_filters(request.GET, archived=archived)
     selected_status = params.get("status", "")
     selected_phase = params.get("phase", "")
     metric_period = params.get("zeitraum", "gesamt")
@@ -306,6 +306,8 @@ def rides(request):
         "outbound_settings_url": outbound_settings_url,
         "active_count": active_count,
         "history_page": history_page,
+        "card_filters": detail_params,
+        "card_conflict": request.GET.get("ergebnis") == "konflikt",
         "history_metrics": history_metrics,
         "metric_period": metric_period,
         "metric_period_links": metric_period_links,
@@ -329,7 +331,7 @@ def rides(request):
 @csrf_protect
 def rides_sync(request):
     sync_ride_cases()
-    params = {"abgleich": "1"} | _list_filters(request.POST, include_page=True)
+    params = {"abgleich": "1"} | ride_list_filters(request.POST, include_page=True)
     return redirect(f"{reverse('rides')}?{urlencode(params)}")
 
 
@@ -372,7 +374,7 @@ def _inquiry_rows(participations, active_ids, *, is_test, now):
 def ride_detail(request, case_id):
     case = get_object_or_404(RideCase, ride_scope(), pk=case_id)
     round_trip = case.direction == RideCase.ROUND_TRIP
-    list_filters = _list_filters(request.GET, archived=not round_trip, include_page=True)
+    list_filters = ride_list_filters(request.GET, archived=not round_trip, include_page=True)
     history_mode = request.GET.get("verlauf", "")
     if round_trip and case.removed_at is not None:
         history_mode = "entfernt"

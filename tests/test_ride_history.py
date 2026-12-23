@@ -91,6 +91,37 @@ class RideHistoryTests(WorkspaceTestCase):
         self.assertEqual(list(second.context["history_page"]), past[4:])
         self.assertContains(second, '?phase=ready&amp;zeitraum=jahr&amp;verlauf_seite=2">Jahr</a>')
 
+    def test_card_actions_preserve_both_pages_and_filters_and_recalculate_the_summary(self):
+        past = [self.case(f"previous-{i}", days=-i) for i in range(1, 6)]
+        for i in range(26):
+            self.case(f"next-{i}", days=100 + i)
+        target = past[-1]
+        person = Participant.objects.create(name="Testperson", email="card@example.invalid")
+        self.notice(target, person, RideNotice.Kind.CONTACTS, answer=RideParticipation.Answer.YES)
+        filters = {"status": "open", "phase": "standby", "zeitraum": "gesamt", "page": "2", "verlauf_seite": "2"}
+        listing = self.client.get(reverse("rides"), filters)
+        self.assertContains(listing, f'id="fahrt-{target.pk}"')
+        self.assertEqual(listing.context["history_metrics"]["awaiting_confirmation"], 1)
+        for key, value in filters.items():
+            self.assertContains(listing, f'name="{key}" value="{value}"')
+        action = reverse("ride_confirm", args=[target.pk])
+        for previous, result, confirmed, not_taken in (
+            ("0", "not_taken", 0, 1), ("not_taken", "0", 0, 0), ("0", "1", 1, 0), ("1", "0", 0, 0),
+        ):
+            with self.subTest(previous=previous, result=result):
+                response = self.client.post(action, filters | {
+                    "quelle": "kachel", "expected_outcome": previous, "confirmed": result,
+                }, follow=True)
+                self.assertRedirects(response, reverse("rides", query=filters, fragment=f"fahrt-{target.pk}"))
+                self.assertEqual(response.context["page_obj"].number, 2)
+                self.assertEqual(list(response.context["history_page"]), [target])
+                self.assertContains(response, f'name="expected_outcome" value="{result}"')
+                metrics = response.context["history_metrics"]
+                self.assertEqual(metrics["confirmed"], confirmed)
+                self.assertEqual(metrics["not_taken"], not_taken)
+                self.assertEqual(metrics["awaiting_confirmation"], 1 - confirmed - not_taken)
+                self.assertEqual(metrics["yes"], 1)
+
     def test_metric_periods_use_berlin_departure_day_for_past_rides_and_open_replies(self):
         self.now = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
         prior_year = self.case("prior-year", days=-400, ride_not_taken_at=self.now)
