@@ -58,6 +58,19 @@
     .ride-card-workflow dt { font-size: .8rem; color: var(--muted); }
     .ride-card-workflow dd { margin: .15rem 0 0; }
     .ride-card-footer .button-link { margin-inline-start: auto; }
+    .ride-history-section .ride-card { scroll-margin-block-start: 1rem; }
+    .ride-history-section .ride-party { font-size: .95rem; }
+    .ride-contacts { color: var(--muted); font-size: .85rem; }
+    @media (min-width: 24rem) {
+        .ride-contacts { margin-inline-start: auto; }
+    }
+    .ride-card-result { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; }
+    .ride-card-result button { width: auto; min-width: 4.25rem; padding: .4rem .7rem; margin: 0; font-size: .95rem; }
+    .ride-card-result .ride-yes { background: #e6f4eb; border-color: #80b899; color: #155333; }
+    .ride-card-result .ride-yes:hover { background: #ccebd8; }
+    .ride-card-result .ride-no { background: #fcebec; border-color: #d79a9f; color: #812736; }
+    .ride-card-result .ride-no:hover { background: #f7d9dc; }
+    .ride-card-question { flex-basis: 100%; font-size: .95rem; font-weight: 650; }
     .ride-card-inquiries { color: var(--muted); font-size: .87rem; }
     .ride-card-inquiries strong { color: var(--ink); }
     .ride-card-inquiry-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; margin: .5rem 0 0; }
@@ -244,10 +257,11 @@
     {% if not archived %}
         <section id="vergangene-fahrgemeinschaften" class="ride-history-section" aria-labelledby="ride-history-title">
             <h2 id="ride-history-title">Vergangene Fahrgemeinschaften</h2>
+            {% if card_conflict %}<p class="errorlist" role="alert">Das Fahrtergebnis konnte nicht gespeichert werden. Prüfe den aktuellen Stand der Fahrt.</p>{% endif %}
             {% if history_page %}
                 <ul class="ride-grid" role="list">
                     {% for item in history_page %}
-                        <li>{% include "workspace/ride_card.html" with item=item historical=True only %}</li>
+                        <li>{% include "workspace/ride_card.html" with item=item historical=True can_edit=workspace_edit.rides card_filters=card_filters csrf_token=csrf_token only %}</li>
                     {% endfor %}
                 </ul>
                 {% include "workspace/pagination.html" with page_obj=history_page querystring=history_querystring page_parameter="verlauf_seite" page_fragment="#vergangene-fahrgemeinschaften" pagination_label="Seiten im Fahrtenverlauf" only %}

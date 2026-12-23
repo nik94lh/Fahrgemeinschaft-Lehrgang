@@ -11,6 +11,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from .booking_search import positive_integer
 from .models import RideCase
 from .ride_history import ride_history_modes
+from .rides import ride_list_filters
 from .rides_matching import remove_ride_case, restore_ride_case, ride_scope, set_ride_outcome
 
 
@@ -91,9 +92,15 @@ def ride_confirm(request, case_id):
     expected = request.POST.get("expected_outcome", previous)
     if state not in RideCase.Outcome.values or expected not in RideCase.Outcome.values:
         return HttpResponseBadRequest("Wähle aus, ob die Fahrt stattgefunden hat.")
-    origin = _origin(request.POST)
+    card_filters = ride_list_filters(request.POST, include_page=True) if request.POST.get("quelle") == "kachel" else None
     try:
         set_ride_outcome(case_id, state, expected_outcome=expected)
     except ValueError:
-        return redirect(_detail_url(case_id, origin, aktion="nicht-moeglich"))
-    return redirect(_detail_url(case_id, origin, fahrt=state))
+        if card_filters is not None:
+            return redirect(reverse(
+                "rides", query=card_filters | {"ergebnis": "konflikt"}, fragment="vergangene-fahrgemeinschaften",
+            ))
+        return redirect(_detail_url(case_id, _origin(request.POST), aktion="nicht-moeglich"))
+    if card_filters is not None:
+        return redirect(reverse("rides", query=card_filters, fragment=f"fahrt-{case_id}"))
+    return redirect(_detail_url(case_id, _origin(request.POST), fahrt=state))

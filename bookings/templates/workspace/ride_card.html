@@ -1,4 +1,4 @@
-<article class="ride-card{% if inquiry %} ride-card--{{ inquiry.state }}{% endif %}" aria-labelledby="ride-card-{{ item.pk }}">
+<article class="ride-card{% if inquiry %} ride-card--{{ inquiry.state }}{% endif %}" aria-labelledby="ride-card-{{ item.pk }}"{% if historical %} id="fahrt-{{ item.pk }}"{% endif %}>
     <header>
         <h2 class="ride-card-title" id="ride-card-{{ item.pk }}">{{ item.get_school_display }}</h2>
         {% if historical %}
@@ -7,7 +7,7 @@
             {% elif item.ride_not_taken_at %}
                 <span class="status-label status-cancelled">{{ item.ride_outcome.label }}</span>
             {% elif item.contacts_were_released %}
-                <span class="status-label">Kontakte wurden freigegeben</span>
+                <span class="status-label status-review">Fahrtergebnis offen</span>
             {% else %}
                 <span class="status-label">Zeitraum beendet</span>
             {% endif %}
@@ -21,6 +21,9 @@
         {% if not item.currently_matches %}Zuletzt{% endif %}
         <strong class="ride-party-count">{{ item.participant_count }}</strong>
         {{ item.participant_count|pluralize:"Person,Personen" }}
+        {% if historical and item.contacts_were_released %}
+            <span class="ride-contacts">Kontakte geteilt</span>
+        {% endif %}
     </p>
     <dl class="ride-trips">
         <div>
@@ -75,8 +78,25 @@
     {% endif %}
     <footer class="ride-card-footer">
         {% if historical %}
-            {% if item.contacts_were_released and not item.ride_outcome_at %}
-                <span class="status-label status-review">Fahrtergebnis offen</span>
+            {% if can_edit %}
+                {% if not item.ride_outcome_at %}
+                    <span class="ride-card-question" id="fahrt-frage-{{ item.pk }}">Fahrt zustande gekommen?</span>
+                {% endif %}
+                <form class="ride-card-result" method="post" action="{% url 'ride_confirm' item.pk %}"
+                      {% if not item.ride_outcome_at %}aria-labelledby="fahrt-frage-{{ item.pk }}"{% else %}aria-label="Fahrtergebnis"{% endif %}>
+                    {% csrf_token %}
+                    <input type="hidden" name="quelle" value="kachel">
+                    <input type="hidden" name="expected_outcome" value="{{ item.ride_outcome }}">
+                    {% for key, value in card_filters.items %}
+                        <input type="hidden" name="{{ key }}" value="{{ value }}">
+                    {% endfor %}
+                    {% if item.ride_outcome_at %}
+                        <button class="secondary-button" type="submit" name="confirmed" value="0" aria-label="Fahrtergebnis zurücksetzen">Zurücksetzen</button>
+                    {% else %}
+                        <button class="ride-yes" type="submit" name="confirmed" value="1">Ja</button>
+                        <button class="ride-no" type="submit" name="confirmed" value="not_taken">Nein</button>
+                    {% endif %}
+                </form>
             {% endif %}
         {% elif mediation.state == "closed" %}
             <dl class="ride-card-workflow">

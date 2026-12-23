@@ -127,6 +127,46 @@ class RideManagementTests(TestCase):
         self.assertEqual(self.past.ride_outcome, RideCase.Outcome.NOT_TAKEN)
         self.assertIsNone(self.past.ride_confirmed_at)
 
+    def test_only_editors_can_record_an_outcome_directly_on_past_cards(self):
+        action = self.action(self.past, "fahrt-bestaetigen")
+        data = {"quelle": "kachel", "confirmed": "1", "expected_outcome": "0"}
+        self.client.force_login(self.viewer)
+        self.assertNotContains(self.client.get(RIDES), action)
+        self.assertEqual(self.client.post(action, data).status_code, 403)
+
+        editor = Client(enforce_csrf_checks=True)
+        editor.force_login(self.editor)
+        listing = editor.get(RIDES)
+        self.assertContains(listing, f'action="{action}"', count=1)
+        self.assertContains(listing, 'name="quelle" value="kachel"')
+        self.assertContains(listing, "Fahrt zustande gekommen?", count=1)
+        self.assertContains(listing, 'name="confirmed" value="1">Ja</button>')
+        self.assertContains(listing, 'name="confirmed" value="not_taken">Nein</button>')
+        self.assertNotContains(listing, self.action(self.future, "fahrt-bestaetigen"))
+        self.assertEqual(editor.post(action, data).status_code, 403)
+        data["csrfmiddlewaretoken"] = editor.cookies["csrftoken"].value
+        saved = editor.post(action, data)
+        self.assertRedirects(saved, f"{RIDES}#fahrt-{self.past.pk}", fetch_redirect_response=False)
+        refreshed = editor.get(RIDES, headers={"X-BMS-Live": "1"})
+        self.assertContains(refreshed, "Fahrt bestätigt")
+        self.assertContains(refreshed, 'name="expected_outcome" value="1"')
+        self.assertContains(refreshed, 'name="confirmed" value="0"')
+        self.assertNotContains(refreshed, "Fahrt zustande gekommen?")
+        self.assertNotContains(self.client.get(RIDES), action)
+
+    def test_stale_card_cannot_replace_a_result_and_returns_to_history_with_an_error(self):
+        self.client.force_login(self.editor)
+        action = self.action(self.past, "fahrt-bestaetigen")
+        self.client.post(action, {"confirmed": "1"})
+        stale = self.client.post(action, {
+            "quelle": "kachel", "confirmed": "not_taken", "expected_outcome": "0",
+            "phase": "standby", "status": "invalid", "page": "-2", "next": "https://example.invalid/",
+        }, follow=True)
+        self.assertRedirects(stale, f"{RIDES}?phase=standby&ergebnis=konflikt#vergangene-fahrgemeinschaften")
+        self.assertContains(stale, "Das Fahrtergebnis konnte nicht gespeichert werden.")
+        self.past.refresh_from_db()
+        self.assertEqual(self.past.ride_outcome, RideCase.Outcome.CONFIRMED)
+
     def test_past_test_proposal_returns_to_the_matching_history_mode(self):
         self.client.force_login(self.editor)
         RideCase.objects.filter(pk=self.past.pk).update(is_test=True)
