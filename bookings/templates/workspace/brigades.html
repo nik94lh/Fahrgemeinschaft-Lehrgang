@@ -3,7 +3,7 @@
 {% block title %}Feuerwehren{% endblock %}
 {% block page_styles %}
     {% include "workspace/listing.css" %}
-    .brigade-filters { grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) auto; }
+    .brigade-filters { grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) minmax(0, auto); }
     .brigade-list th[scope="row"] { background: transparent; color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
     @media (max-width: 700px) {
         .brigade-filters { grid-template-columns: minmax(0, 1fr); }
@@ -16,9 +16,6 @@
 {% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Feuerwehren</h1>
-    {% if workspace_edit.brigades %}
-        <div class="page-heading page-heading--actions"><a class="button-link" href="{% url 'brigade_create' %}{% if edit_query %}?{{ edit_query }}{% endif %}">Feuerwehr anlegen</a></div>
-    {% endif %}
     {% if saved %}<p class="notice" role="status">Die Feuerwehr wurde gespeichert.</p>{% endif %}
     <form class="panel filters listing-filters brigade-filters" method="get" role="search" aria-label="Feuerwehren filtern">
         <label>Name, Gemeinde, Ortsteil oder Adresse<input type="search" name="q" maxlength="100" value="{{ query }}"></label>
@@ -30,6 +27,7 @@
         </label>
         <div class="list-actions">
             <button type="submit">Filtern</button>
+            {% if workspace_edit.brigades %}<a class="button-link list-create" href="{% url 'brigade_create' %}{% if edit_query %}?{{ edit_query }}{% endif %}">Feuerwehr anlegen</a>{% endif %}
             {% if querystring %}<a class="button-link list-clear" href="{% url 'brigades' %}">Filter zurücksetzen</a>{% endif %}
         </div>
     </form>

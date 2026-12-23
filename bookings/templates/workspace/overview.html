@@ -3,30 +3,34 @@
 {% block page_styles %}{% include "workspace/overview.css" %}{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Übersicht</h1>
-    <dl class="stats dashboard-stats">
-        {% for metric in dashboard_metrics %}
-            {% include "workspace/dashboard_metric.html" with metric=metric only %}
-        {% endfor %}
-    </dl>
-    {% if ride_overview %}
-        {% url 'rides' as rides_url %}
-        <section class="panel overview-courses dashboard-rides-panel" aria-labelledby="dashboard-rides-title">
-            <h2 id="dashboard-rides-title">Fahrgemeinschafts<wbr>vorschläge</h2>
-            <dl class="stats dashboard-ride-stats">
-                <div class="dashboard-metric dashboard-ready">
-                    <dt><a class="dashboard-metric-link" href="{{ rides_url }}?phase=ready" aria-label="Bereit zur Vermittlung">Bereit<span class="dashboard-ready-suffix"> zur Vermittlung</span></a></dt>
-                    <dd>{{ ride_overview.ready }}</dd>
-                </div>
-                <div class="dashboard-metric dashboard-standby">
-                    <dt><a class="dashboard-metric-link" href="{{ rides_url }}?phase=standby">Standby</a></dt>
-                    <dd>{{ ride_overview.standby }}</dd>
-                </div>
+    <div class="dashboard-summary">
+        <section class="panel" aria-labelledby="dashboard-bookings-title">
+            <h2 id="dashboard-bookings-title">Buchungsstand</h2>
+            <dl class="dashboard-stats">
+                {% for metric in dashboard_metrics %}
+                    {% include "workspace/dashboard_metric.html" with label=metric.label value=metric.value url=metric.url key=forloop.counter only %}
+                {% endfor %}
             </dl>
-            <a class="button-link dashboard-ride-action" href="{{ rides_url }}">Vorschläge ansehen</a>
         </section>
-    {% endif %}
+        {% if ride_overview %}
+            {% url 'rides' as rides_url %}
+            <section class="panel dashboard-rides-panel" aria-labelledby="dashboard-rides-title">
+                <div class="dashboard-heading">
+                    <h2 id="dashboard-rides-title">Fahrgemeinschaften</h2>
+                    <a class="button-link button-link--compact" href="{{ rides_url }}" aria-label="Alle Vorschläge ansehen">Alle</a>
+                </div>
+                <dl class="dashboard-stats">
+                    {% include "workspace/dashboard_metric.html" with label="Bereit zur Vermittlung" value=ride_overview.ready url=rides_url|add:"?phase=ready" key="ready" only %}
+                    {% include "workspace/dashboard_metric.html" with label="Standby" value=ride_overview.standby url=rides_url|add:"?phase=standby" key="standby" only %}
+                </dl>
+            </section>
+        {% endif %}
+    </div>
     <section class="panel overview-courses" aria-labelledby="upcoming-title">
-        <h2 id="upcoming-title">Anstehende Lehrgänge</h2>
+        <div class="dashboard-heading">
+            <h2 id="upcoming-title">Anstehende Lehrgänge</h2>
+            {% if workspace_view.calendar %}<a class="button-link button-link--compact" href="{% url 'calendar' %}">Kalender</a>{% endif %}
+        </div>
         {% if upcoming_sessions %}
             <div class="table-scroll" tabindex="0" role="region" aria-labelledby="upcoming-title">
                 <table role="table" class="mobile-table dashboard-course-table" aria-labelledby="upcoming-title">
@@ -34,7 +38,10 @@
                     <tbody role="rowgroup">
                         {% for session in upcoming_sessions %}
                             <tr role="row">
-                                <td role="cell" data-label="Lehrgang">{% if workspace_view.calendar %}<a href="{% url 'calendar_detail' session.pk %}">{{ session.course.name }}</a>{% else %}{{ session.course.name }}{% endif %}</td>
+                                <td role="cell" data-label="Lehrgang">
+                                    <span class="dashboard-date" aria-hidden="true"><strong>{{ session.starts_at|date:"d" }}</strong>{{ session.starts_at|date:"M" }}</span>
+                                    {% if workspace_view.calendar %}<a href="{% url 'calendar_detail' session.pk %}">{{ session.course.name }}</a>{% else %}{{ session.course.name }}{% endif %}
+                                </td>
                                 <td role="cell" data-label="Schulungsort">{{ session.get_venue_display }}</td>
                                 <td role="cell" data-label="Zeitraum">{% include "workspace/session_period.html" with session=session only %}</td>
                             </tr>

@@ -7,10 +7,9 @@
     .booking-create-mode .note { margin-block-start: .25rem; }
     .booking-create-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem 1.2rem; }
     .booking-create-grid label { display: block; font-weight: 650; }
-    .booking-create-grid select { width: 100%; margin-block-start: .25rem; padding: .6rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--surface); color: var(--ink); font: inherit; }
     .booking-create-check { display: inline-flex; align-items: center; gap: .45rem; min-height: 2rem; }
     .booking-create button { width: auto; margin-block-end: 0; }
-    @media (max-width: 520px) { .booking-create-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 40rem) { .booking-create-grid { grid-template-columns: minmax(0, 1fr); } }
 {% endblock %}
 {% block content %}
     <p class="back-link">

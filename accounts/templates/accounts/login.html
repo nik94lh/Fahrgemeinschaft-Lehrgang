@@ -3,9 +3,9 @@
 {% block page_styles %}{% include "accounts/styles.css" %}{% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
-    <div class="page-heading"><h1>Anmelden</h1></div>
-    {% if retry_after %}<p class="status-strip status-strip-warning account-narrow" role="status">Zu viele Anmeldeversuche. Versuche es in {{ retry_after }} Sekunde{{ retry_after|pluralize:"n" }} erneut.</p>{% endif %}
-    <section class="panel account-narrow" aria-label="Anmeldung">
+    <section class="panel account-narrow account-signin" aria-label="Anmeldung">
+        <div class="page-heading"><h1>Anmelden</h1></div>
+        {% if retry_after %}<p class="status-strip status-strip-warning account-narrow" role="status">Zu viele Anmeldeversuche. Versuche es in {{ retry_after }} Sekunde{{ retry_after|pluralize:"n" }} erneut.</p>{% endif %}
         <form method="post" class="account-form-fields">
             {% csrf_token %}
             {{ form.as_p }}

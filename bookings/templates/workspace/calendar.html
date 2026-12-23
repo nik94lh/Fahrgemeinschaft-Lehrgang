@@ -4,7 +4,7 @@
 {% block page_styles %}{% include "workspace/calendar.css" %}{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Lehrgangskalender</h1>
-    <form class="panel filters calendar-filters calendar-filters--{{ view }}" method="get">
+    <form class="panel filters calendar-filters calendar-filters--{{ view }}" method="get" aria-label="Kalender filtern">
         {% if view == 'week' or view == 'day' %}
             <input type="hidden" name="view" value="{{ view }}">
             <div>
@@ -55,6 +55,13 @@
                     {{ month|date:"F Y" }}
                 {% endif %}
             </h2>
+            <nav class="calendar-dates" aria-label="Zeitraum wechseln">
+                <a class="button-link calendar-previous" href="?{{ previous_query }}" rel="prev"
+                   aria-label="{% if view == 'day' %}Vortag{% elif view == 'week' %}Vorherige Woche{% elif view == 'year' %}Vorheriges Jahr{% else %}Vorheriger Monat{% endif %}"></a>
+                <a class="button-link" href="?{{ today_query }}">{% if view == 'day' %}Heute{% elif view == 'week' %}Diese Woche{% elif view == 'year' %}Dieses Jahr{% else %}Dieser Monat{% endif %}</a>
+                <a class="button-link calendar-next" href="?{{ next_query }}" rel="next"
+                   aria-label="{% if view == 'day' %}Nächster Tag{% elif view == 'week' %}Nächste Woche{% elif view == 'year' %}Nächstes Jahr{% else %}Nächster Monat{% endif %}"></a>
+            </nav>
             <nav class="calendar-modes" aria-label="Kalenderansicht">
                 <a class="button-link" href="?{{ day_query }}"{% if view == 'day' %} aria-current="true"{% endif %}>Tag</a>
                 <a class="button-link" href="?{{ week_query }}"{% if view == 'week' %} aria-current="true"{% endif %}>Woche</a>
@@ -62,25 +69,6 @@
                 <a class="button-link" href="?{{ year_query }}"{% if view == 'year' %} aria-current="true"{% endif %}>Jahr</a>
             </nav>
         </div>
-        <nav class="calendar-dates" aria-label="Zeitraum wechseln">
-            {% if view == 'day' %}
-                <a class="button-link" href="?{{ previous_query }}">‹ Vortag</a>
-                <a class="button-link" href="?{{ today_query }}">Heute</a>
-                <a class="button-link" href="?{{ next_query }}">Nächster Tag ›</a>
-            {% elif view == 'week' %}
-                <a class="button-link" href="?{{ previous_query }}">‹ Vorherige Woche</a>
-                <a class="button-link" href="?{{ today_query }}">Diese Woche</a>
-                <a class="button-link" href="?{{ next_query }}">Nächste Woche ›</a>
-            {% elif view == 'year' %}
-                <a class="button-link" href="?{{ previous_query }}">‹ Vorheriges Jahr</a>
-                <a class="button-link" href="?{{ today_query }}">Dieses Jahr</a>
-                <a class="button-link" href="?{{ next_query }}">Nächstes Jahr ›</a>
-            {% else %}
-                <a class="button-link" href="?{{ previous_query }}">‹ Vorheriger Monat</a>
-                <a class="button-link" href="?{{ today_query }}">Dieser Monat</a>
-                <a class="button-link" href="?{{ next_query }}">Nächster Monat ›</a>
-            {% endif %}
-        </nav>
 
         {% if view == 'day' %}
             {% include "workspace/calendar_day.html" %}
@@ -89,8 +77,8 @@
         {% elif view == 'month' %}
             {% include "workspace/calendar_month.html" %}
         {% else %}
-            <p class="calendar-hint quiet" id="calendar-hint">Wähle einen Wochentag für die Tagesansicht.{% if school_groups %} Ein Balken öffnet den Lehrgang.{% endif %}</p>
-            <div id="calendar-timeline" data-live-preserve class="calendar-scroll" tabindex="0" role="region" aria-labelledby="calendar-period" aria-describedby="calendar-hint">
+            <p class="visually-hidden" id="calendar-hint">Wähle einen Wochentag für die Tagesansicht.{% if school_groups %} Ein Balken öffnet den Lehrgang.{% endif %}</p>
+            <div id="calendar-timeline" data-live-preserve class="calendar-week" role="region" aria-labelledby="calendar-period" aria-describedby="calendar-hint">
                 <div class="calendar-grid calendar-grid--{{ view }}" style="--days: {{ day_count }};">
                     <div class="calendar-line calendar-axis">
                         <div class="calendar-label">Lehrgang</div>
@@ -141,7 +129,7 @@
 
         {% if sessions %}
             <details id="calendar-course-list" data-live-preserve class="calendar-list">
-                <summary>Terminliste mit Uhrzeiten</summary>
+                <summary>Terminliste mit Uhrzeiten <span>({{ sessions|length }})</span></summary>
                 <div id="calendar-course-list-scroll" data-live-preserve class="table-scroll" tabindex="0" role="region" aria-label="Lehrgänge mit Uhrzeiten">
                     <table role="table" class="mobile-table" aria-label="Lehrgänge mit Uhrzeiten">
                         <thead role="rowgroup"><tr role="row"><th scope="col">Lehrgang</th><th scope="col">Schulungsort</th><th scope="col">Beginn</th><th scope="col">Ende</th><th scope="col">Plätze</th></tr></thead>

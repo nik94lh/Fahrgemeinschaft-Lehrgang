@@ -362,6 +362,13 @@ def expire_booking_participation(seat_id):
             ])
 
 
+def _call_number(entry):
+    """Offer a dial action only for real numbers explicitly shared for calls."""
+    if entry.case.is_test or "call" not in entry.channels or not _PHONE.fullmatch(entry.phone):
+        return ""
+    return re.sub(r"[ ()/.-]", "", entry.phone)
+
+
 def portal_overview(participation):
     now = timezone.now()
     entries = _entries().filter(case_id=participation.case_id, expires_at__gt=now).order_by("participant__name", "pk")
@@ -379,6 +386,7 @@ def portal_overview(participation):
             "brigade": entry.brigade,
             "email": entry.email if "email" in entry.channels else "",
             "phone": entry.phone if _PHONE_CHANNELS.intersection(entry.channels) else "",
+            "call_number": _call_number(entry),
             "phone_channels": [_CHANNEL_LABELS[channel] for channel in entry.channels if channel in _PHONE_CHANNELS],
         }
         for entry in available if entry.answer == RideParticipation.Answer.YES and entry.consented_at

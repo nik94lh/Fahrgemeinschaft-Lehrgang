@@ -1,7 +1,14 @@
 {% extends "workspace/base.html" %}
 {% block title %}Buchungs-ID {{ seat.pk|stringformat:'d' }}{% endblock %}
 {% block page_styles %}
+    .booking-detail-heading { justify-content: start; align-items: center; gap: .6rem; }
+    .booking-detail-heading h1 { margin-inline-end: auto; }
     .booking-detail-summary { margin-block-end: 1rem; }
+    .booking-detail-summary .details { display: grid; gap: .25rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+    .booking-detail-summary .details div { grid-template-columns: minmax(0, 1fr); align-content: start; gap: .25rem; border: 0; }
+    .booking-detail-summary dt { font-size: .875rem; }
+    .booking-detail-summary time { display: inline-block; font-variant-numeric: tabular-nums; }
+    .booking-detail-timeline > li:first-child::before { background: var(--accent); }
     .booking-detail-timeline { margin: 0; padding: 0; list-style: none; }
     .booking-detail-timeline > li { position: relative; margin-inline-start: .35rem; padding: 0 0 .95rem 1rem; border-inline-start: 2px solid var(--line); }
     .booking-detail-timeline > li:last-child { padding-block-end: 0; border-color: transparent; }
@@ -17,7 +24,7 @@
 {% endblock %}
 {% block content %}
     <p class="back-link"><a href="{{ bookings_url }}">‹ Zurück zu den Buchungen</a></p>
-    <div class="page-heading">
+    <div class="page-heading booking-detail-heading">
         <h1>Buchungs-ID {{ seat.pk|stringformat:'d' }}</h1>
         {% if seat.participant_id %}
             <a class="button-link" href="{{ participant_url }}">Teilnehmerprofil ansehen</a>

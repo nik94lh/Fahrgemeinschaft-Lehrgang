@@ -1,10 +1,10 @@
 <div class="dashboard-metric">
     <dt>
-        {% if metric.url %}
-            <a class="dashboard-metric-link" href="{{ metric.url }}">{{ metric.label }}</a>
+        {% if url %}
+            <a class="dashboard-metric-link" href="{{ url }}" aria-describedby="dashboard-count-{{ key }}">{{ label }}</a>
         {% else %}
-            {{ metric.label }}
+            {{ label }}
         {% endif %}
     </dt>
-    <dd>{{ metric.value }}</dd>
+    <dd id="dashboard-count-{{ key }}">{{ value }}</dd>
 </div>

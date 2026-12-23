@@ -4,26 +4,26 @@
 {% block page_styles %}{% include "workspace/listing.css" %}{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Buchungen</h1>
-    {% if workspace_edit.bookings %}<p class="booking-list-actions"><a class="button-link" href="{% url 'booking_create' %}">Buchung anlegen</a></p>{% endif %}
     {% if deleted_booking_id %}<p class="notice" role="status">Buchung {{ deleted_booking_id|stringformat:"d" }} wurde endgültig gelöscht.</p>{% endif %}
     {% if imported %}<p class="notice" role="status">Die E-Mail wurde ausgewertet.{% if workspace_view.review %} Nicht eindeutige Ereignisse findest du unter <a href="{% url 'review' %}">Klärung</a>.{% endif %}</p>{% endif %}
     <form class="panel filters listing-filters booking-filters" method="get" role="search" aria-label="Buchungen filtern">
         {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
-        <label class="booking-query">Lehrgang, Person, Referenz oder Buchungs-ID<input name="q" type="search" maxlength="100" value="{{ query }}"></label>
+        <label class="booking-query">Lehrgang, Name, Referenz oder ID<input name="q" type="search" maxlength="100" value="{{ query }}"></label>
         <label>Schulungsort
             <select name="school">
-                <option value="">Alle Schulungsorte</option>
+                <option value="">Alle</option>
                 {% for key, label in school_choices %}<option value="{{ key }}"{% if key == selected_school %} selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
         </label>
         <label>Status
             <select name="status">
-                <option value="">Alle Status</option>
+                <option value="">Alle</option>
                 {% for key, label in status_choices %}<option value="{{ key }}"{% if key == selected_status %} selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
         </label>
         <div class="list-actions">
             <button type="submit">Filtern</button>
+            {% if workspace_edit.bookings %}<a class="button-link list-create" href="{% url 'booking_create' %}">Buchung anlegen</a>{% endif %}
             {% if query or selected_school or selected_status %}<a class="button-link list-clear" href="{{ clear_filters_url }}">Filter zurücksetzen</a>{% endif %}
         </div>
     </form>

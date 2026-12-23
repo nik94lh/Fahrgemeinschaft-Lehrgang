@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.39.0
+
+- Übersicht, Buchungen, Kalender, Fahrgemeinschaften, Statistik und Verwaltung haben eine gemeinsame Navigation und größere Bedienelemente. Neue Buchungen und Feuerwehren lassen sich direkt neben den Filtern anlegen.
+- Die Statistik bietet Monatszahlen auch als Tabelle. Monat, Jahr und Gesamt lassen sich bei den Fahrgemeinschaften direkt umschalten.
+- Die vier Postfächer zeigen den Abrufstatus auf einen Blick. Beim Bearbeiten öffnet sich die Karte mit einem Eingabefehler automatisch.
+- Auf dem Handy stehen freigegebene Kontakte oben. Am Rechner steht die Fahrtübersicht daneben. Wer Anrufe erlaubt hat, ist über die angezeigte Nummer direkt erreichbar.
+- Die öffentliche Infoseite „Gemeinsam zum Lehrgang“ wird getrennt vom Portal mit dem dokumentierten Caddy-Befehl aktualisiert.
+
 ## 0.38.4
 
 - Unter **Vergangene Fahrgemeinschaften** kannst du die Frage **Fahrt zustande gekommen?** direkt auf der Kachel mit **Ja** oder **Nein** beantworten. Auch das Zurücksetzen geht dort. Die Auswertung wird aktualisiert, Filter und Seiten bleiben erhalten.

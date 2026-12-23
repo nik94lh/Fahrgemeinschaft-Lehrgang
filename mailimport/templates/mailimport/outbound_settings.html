@@ -3,20 +3,46 @@
 {% block title %}SMTP-Versand{% endblock %}
 {% block live_region %}{% endblock %}
 {% block page_styles %}
-    .outbound-settings { max-width: 38rem; }
+    .outbound-settings { max-inline-size: 76rem; margin-inline: auto; }
     .outbound-settings + .outbound-settings { margin-block-start: 1rem; }
-    .outbound-settings select, .outbound-settings textarea { display: block; width: 100%; padding: .6rem; margin-block-start: .25rem; border: 1px solid var(--line); border-radius: .45rem; color: var(--ink); background: white; font: inherit; }
+    .outbound-heading, .outbound-mode {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .4rem .8rem;
+    }
+    .outbound-heading { justify-content: space-between; padding-block-end: 1rem; border-block-end: 1px solid var(--rule); }
+    .outbound-heading h2 { margin: 0; }
+    .outbound-mode { font-size: .94rem; }
+    .outbound-groups {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.5rem;
+        margin-block-start: 1rem;
+    }
+    .outbound-groups fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+    .outbound-groups legend { padding: 0; font-size: 1.12rem; font-weight: 650; }
+    .outbound-fields { display: grid; gap: .85rem; margin-block-start: .85rem; }
+    .outbound-fields > div { display: flex; flex-direction: column; min-inline-size: 0; }
+    .outbound-fields .outbound-connection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; align-items: end; }
+    .outbound-fields label { display: block; font-size: .94rem; font-weight: 600; }
+    .outbound-fields :is(.helptext, .note) { order: 1; margin-block-start: .25rem; color: var(--muted); font-size: .88rem; }
     .outbound-settings textarea { resize: vertical; }
-    .outbound-settings .helptext { color: var(--muted); font-size: .9rem; }
-    .outbound-fields { display: grid; gap: .75rem; margin-block-start: .85rem; }
-    .outbound-fields label { display: block; font-weight: 650; }
-    .outbound-connection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
-    .outbound-release { min-width: 0; margin: 1rem 0 0; padding: .75rem 0 0; border: 0; border-top: 1px solid var(--line); }
-    .outbound-release legend { padding: 0 .5rem 0 0; font-weight: 700; }
-    .outbound-fields .outbound-auto { display: flex; gap: .45rem; align-items: baseline; }
-    .outbound-mode { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem; margin-block: .55rem .75rem; }
+    .outbound-fields .outbound-permission { padding: .75rem; border-radius: .75rem; background: var(--surface-quiet); }
+    .outbound-fields .outbound-auto { display: flex; gap: .6rem; align-items: center; min-block-size: 2.75rem; cursor: pointer; }
+    .outbound-settings .outbound-auto input { flex: none; inline-size: 1.15rem; block-size: 1.15rem; margin: 0; accent-color: var(--accent); }
     .outbound-settings button { width: auto; margin-block-end: 0; }
-    @media (max-width: 420px) { .outbound-connection { grid-template-columns: 1fr; } }
+    .outbound-settings .outbound-save { margin-inline-start: auto; }
+    #versandstatus { scroll-margin-block-start: 1rem; }
+    #versandstatus h2 { margin-block-end: .4rem; }
+    #versandstatus .details { margin-block-start: .6rem; }
+    @media (max-width: 53rem) {
+        .outbound-groups { grid-template-columns: minmax(0, 1fr); }
+        .outbound-settings button { width: 100%; }
+    }
+    @media (max-width: 26rem) {
+        .outbound-fields .outbound-connection { grid-template-columns: minmax(0, 1fr); }
+    }
 {% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Versandkonto</h1>
@@ -27,49 +53,56 @@
         <p class="errorlist" role="status">{{ probe_error }}</p>
     {% endif %}
     <section class="panel outbound-settings" aria-labelledby="outbound-heading">
-        <h2 id="outbound-heading">Versandkonto</h2>
-        <p class="outbound-mode">
-            <span class="status-label{% if smtp_enabled %} status-confirmed{% elif smtp_release_mode != 'off' %} status-in_review{% endif %}">{{ smtp_release_label }}</span>
-            {% if smtp_release_mode == 'off' %}<span class="quiet">E-Mail-Versand ist ausgeschaltet.</span>
-            {% elif not smtp_enabled %}<span class="quiet">Prüfe Zugangsdaten und Versandfreigabe.</span>{% endif %}
-            <a class="button-link button-link--compact" href="#versandstatus">Warteschlange ({{ pending_ride_mail_count }})</a>
-        </p>
+        <div class="outbound-heading">
+            <h2 id="outbound-heading">Versandkonto</h2>
+            <p class="outbound-mode">
+                <span class="status-label{% if smtp_enabled %} status-confirmed{% elif smtp_release_mode != 'off' %} status-in_review{% endif %}">{{ smtp_release_label }}</span>
+                {% if smtp_release_mode == 'off' %}<span class="quiet">E-Mail-Versand ist ausgeschaltet.</span>
+                {% elif not smtp_enabled %}<span class="quiet">Prüfe Zugangsdaten und Versandfreigabe.</span>{% endif %}
+                <a class="button-link button-link--compact" href="#versandstatus">Warteschlange ({{ pending_ride_mail_count }})</a>
+            </p>
+        </div>
         <form method="post" action="{% url 'outbound_settings' %}">
             {% csrf_token %}
             {% include "workspace/form_errors.html" with form=form only %}
-            <div class="outbound-fields">
-                <div>{{ form.sender_source.as_field_group }}</div>
-                <div>{{ form.host.as_field_group }}</div>
-                <div class="outbound-connection">
-                    <div>{{ form.port.as_field_group }}</div>
-                    <div>{{ form.security.as_field_group }}</div>
-                </div>
-                <div>{{ form.sender_address.as_field_group }}</div>
-                <div>{{ form.username.as_field_group }}</div>
-                <div>{{ form.password.as_field_group }}</div>
+            <div class="outbound-groups">
+                <fieldset>
+                    <legend>Zugangsdaten</legend>
+                    <div class="outbound-fields">
+                        <div>{{ form.sender_source.as_field_group }}</div>
+                        <div>{{ form.host.as_field_group }}</div>
+                        <div class="outbound-connection">
+                            <div>{{ form.port.as_field_group }}</div>
+                            <div>{{ form.security.as_field_group }}</div>
+                        </div>
+                        <div>{{ form.sender_address.as_field_group }}</div>
+                        <div>{{ form.username.as_field_group }}</div>
+                        <div>{{ form.password.as_field_group }}</div>
+                    </div>
+                </fieldset>
+                <fieldset class="outbound-release">
+                    <legend>Empfänger und Automatik</legend>
+                    <div class="outbound-fields">
+                        <div>
+                            {{ form.release_mode.as_field_group }}
+                            <p class="note">Für manuelle Pilotabfragen schalte die Automatik in der Kopfzeile aus.</p>
+                        </div>
+                        <div>
+                            {{ form.pilot_recipient_addresses.as_field_group }}
+                            {% if legacy_pilot_addresses %}<p class="note">Die bisherige Pilotliste ist hier nicht hinterlegt. Trage die Adressen ein, um die Pilotfreigabe zu übernehmen.</p>{% endif %}
+                        </div>
+                        <div class="outbound-permission">
+                            {{ form.allow_automatic_inquiries.errors }}
+                            <label class="outbound-auto" for="{{ form.allow_automatic_inquiries.id_for_label }}">{{ form.allow_automatic_inquiries }} <span>{{ form.allow_automatic_inquiries.label }}</span></label>
+                            <div class="helptext" id="{{ form.allow_automatic_inquiries.id_for_label }}_helptext">{{ form.allow_automatic_inquiries.help_text }}</div>
+                        </div>
+                    </div>
+                </fieldset>
             </div>
-            <fieldset class="outbound-release">
-                <legend>Empfänger und Automatik</legend>
-                <div class="outbound-fields">
-                    <div>
-                        {{ form.release_mode.as_field_group }}
-                        <p class="note">Für manuelle Pilotabfragen schalte die Automatik in der Kopfzeile aus.</p>
-                    </div>
-                    <div>
-                        {{ form.pilot_recipient_addresses.as_field_group }}
-                        {% if legacy_pilot_addresses %}<p class="note">Die bisherige Pilotliste ist hier nicht hinterlegt. Trage die Adressen ein, um die Pilotfreigabe zu übernehmen.</p>{% endif %}
-                    </div>
-                    <div>
-                        {{ form.allow_automatic_inquiries.errors }}
-                        <label class="outbound-auto" for="{{ form.allow_automatic_inquiries.id_for_label }}">{{ form.allow_automatic_inquiries }} <span>{{ form.allow_automatic_inquiries.label }}</span></label>
-                        <div class="helptext" id="{{ form.allow_automatic_inquiries.id_for_label }}_helptext">{{ form.allow_automatic_inquiries.help_text }}</div>
-                    </div>
-                </div>
-            </fieldset>
-            <button type="submit">Versandkonto speichern</button>
+            <button class="outbound-save" type="submit">Versandkonto speichern</button>
         </form>
     </section>
-    <section class="panel outbound-settings" id="versandstatus" aria-labelledby="outbound-probe-heading">
+    <section class="panel outbound-settings" id="versandstatus" tabindex="-1" aria-labelledby="outbound-probe-heading">
         <h2 id="outbound-probe-heading">SMTP-Verbindung</h2>
         <p class="note">Die Prüfung verwendet das gespeicherte Konto und endet nach der SMTP-Anmeldung.</p>
         <dl class="details">

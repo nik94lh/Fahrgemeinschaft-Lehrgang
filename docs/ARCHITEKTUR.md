@@ -84,6 +84,14 @@ Caddy beschafft das Zertifikat, wenn DNS und öffentliche Erreichbarkeit für di
 
 Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Begrenze den direkten Zugang zu Gunicorn auf Caddy. Setze `BMS_TRUSTED_PROXY_NETWORKS` auf Caddys tatsächliche Quell-IP am Webcontainer oder auf das ausschließlich für die Proxy-Verbindung reservierte private Netz. Die Variable akzeptiert IPv4- oder IPv6-Adressen und CIDR-Netze als kommaseparierte Liste. Plane bei einer festen Adresse auch die Wiederherstellung des Containers mit dieser Adresse ein. Prüfe nach einer Änderung Anmeldung und Healthcheck und passe die Freigabe bei einem Netzwechsel zusammen mit Caddy an. Bei einem vorgeschalteten CDN muss Caddy dessen Quellen ausdrücklich vertrauen und nur die daraus ermittelte Client-IP weitergeben.
 
+### Öffentliche Infoseite aktualisieren
+
+Caddy liefert `bms-ab.de` direkt aus. Der Portal-Deploy ändert diese Seite nicht. Die statische Vorlage in `ops/info_page.html` enthält keine Anmeldung, Formulare oder externen Ressourcen.
+
+Führe in einem geprüften Checkout auf dem Server `sudo python3 -I ops/install_info_page.py` aus. Alternativ gibt `python3 ops/install_info_page.py --print-command` lokal einen vollständigen Befehl für die SSH-Sitzung aus. Er enthält das Installationsprogramm und die Vorlage.
+
+Voraussetzung ist der vorhandene Block `bms-ab.de` mit `respond @info <<HTML` und dem bekannten Textstand. Das Skript prüft die geänderte Konfiguration im Caddy-Container und legt vor dem Austausch eine Sicherung unter `/root/Caddyfile-*.bak` an. Bei unbekannten Inhalten bricht es ab. Schlägt das Neuladen fehl, stellt es die vorige Datei wieder her und lädt sie erneut. Anschließend die Ausgabe von `https://bms-ab.de/` und die getrennten Zugänge für Verwaltung und Teilnahme kontrollieren.
+
 ### PostgreSQL-Rollen getrennt betreiben
 
 Das optionale Overlay [compose.db-roles.yaml](../compose.db-roles.yaml) trennt die Datenbankkonten. `DB_USER` und `DB_PASSWORD` bleiben beim Bootstrap-Administrator des PostgreSQL-Containers. `web` und `mailbox-worker` nutzen `bms_runtime` mit Leserechten und DML im BMS-Schema. Nur der einmalige Dienst `migrate` verwendet `bms_migrator` mit DDL-Rechten im BMS-Schema. Beide Anwendungsrollen kommen ohne Superuser-, Rollenverwaltungs- und Datenbankerstellungsrechte aus. Die Rollennamen und Skripte setzen eine eigene BMS-Datenbank auf einem BMS-PostgreSQL-Container voraus.

@@ -1,8 +1,18 @@
 .legal-footer {
+    inline-size: 100%;
     max-inline-size: var(--workspace-max, 42rem);
     margin-inline: auto;
+    margin-block-start: auto;
     padding: .65rem var(--workspace-gutter, 1rem) 1.25rem;
+    font-size: .9375rem;
 }
-.legal-footer nav { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
-.legal-footer a { color: var(--accent, var(--portal-accent)); }
+.legal-footer nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.legal-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: max(44px, 2.75rem);
+    color: var(--accent, var(--portal-accent));
+}
+.legal-footer a[aria-current] { font-weight: 650; }
+.legal-text { margin-block-start: 1.25rem; line-height: 1.65; }
 .legal-text p + p { margin-block-start: 1rem; }

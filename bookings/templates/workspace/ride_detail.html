@@ -2,8 +2,9 @@
 {% block title %}{% if round_trip %}Fahrgemeinschaftsvorschlag {{ case.pk }}{% else %}Frühere Einzelstrecke {{ case.pk }}{% endif %}{% endblock %}
 {% block page_styles %}
     .ride-case-panel { margin-block-end: 1rem; }
-    .ride-case-status { max-width: 24rem; margin-block: 1rem; }
-    .ride-case-status select { display: block; width: 100%; margin-block-start: .25rem; padding: .6rem; font: inherit; border: 1px solid var(--line); border-radius: .45rem; background: white; color: var(--ink); }
+    .ride-case-status { max-width: 24rem; margin-block: 1rem; display: grid; gap: .55rem; justify-items: start; }
+    .ride-case-status label { font-weight: 600; }
+    .ride-case-status button { margin: 0; width: auto; }
     .ride-case-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block-start: .9rem; }
     .ride-case-actions form { margin: 0; }
     .ride-case-actions button { width: auto; }
@@ -25,14 +26,14 @@
     .ride-mail-status form { margin: 0; }
     .ride-mail-status button { width: auto; margin: 0; padding: .35rem .65rem; }
     .ride-notice-preview { margin-block-start: .55rem; }
-    .ride-notice-preview summary { width: fit-content; color: var(--accent); cursor: pointer; }
+    .ride-notice-preview summary { width: fit-content; padding-block: .6rem; color: var(--accent); font-weight: 600; }
     .ride-notice-preview .details { margin-block: .5rem; }
     .ride-notice-preview label { display: block; margin-block: .55rem .25rem; }
     .ride-notice-preview textarea, .ride-notice-preview input { display: block; width: min(100%, 40rem); padding: .55rem; border: 1px solid var(--line); border-radius: .35rem; color: var(--ink); background: var(--surface); font: inherit; }
     .ride-notice-preview .button-link { margin-block-start: .55rem; }
     .ride-booking-period { display: flex; flex-wrap: wrap; gap: .15rem .35rem; }
     .ride-booking-period > * { white-space: nowrap; }
-    @container data-table (inline-size <= 33rem) {
+    @container data-table (inline-size <= 39rem) {
         .ride-booking-table thead:has(.ride-booking-sort:enabled) {
             position: static;
             width: auto;
