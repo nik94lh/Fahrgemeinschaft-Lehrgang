@@ -64,7 +64,7 @@ class RideSuggestionTests(WorkspaceTestCase):
         self.assertEqual(list(response.context["page_obj"]), [])
 
     def test_manual_sync_lists_long_range_matches_and_excludes_past_trips(self):
-        today = timezone.localtime()
+        today = timezone.localtime().replace(hour=9, minute=0, second=0, microsecond=0)
         midweek = today + timedelta(days=2 - today.weekday())
         future = midweek + timedelta(days=395)
         past = midweek - timedelta(days=2)
@@ -85,6 +85,19 @@ class RideSuggestionTests(WorkspaceTestCase):
             [(case.travel_date, case.return_date) for case in response.context["page_obj"]],
             [(future.date(), future.date())],
         )
+
+    def test_manual_sync_keeps_the_next_local_day_for_an_overnight_course(self):
+        evening = timezone.localtime(self.date).replace(hour=22)
+        # Always use a Wednesday to avoid a weekend or clock change.
+        start = evening + timedelta(days=(2 - evening.weekday()) % 7)
+        for participant in (self.first, self.second):
+            self.seat(participant, start, start + timedelta(hours=4))
+
+        response = self.client.post(reverse("rides_sync"), follow=True)
+
+        suggestion, = response.context["page_obj"]
+        self.assertEqual(suggestion.travel_date, start.date())
+        self.assertEqual(suggestion.return_date, start.date() + timedelta(days=1))
 
     def test_both_directions_group_same_day_without_hour_limit(self):
         beginning = timezone.localtime(self.date).replace(hour=8)
