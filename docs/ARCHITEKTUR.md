@@ -88,6 +88,8 @@ Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Begrenze den dire
 
 Caddy liefert `bms-ab.de` direkt aus. Der Portal-Deploy ändert diese Seite nicht. Die statische Vorlage in `ops/info_page.html` enthält keine Anmeldung, Formulare oder externen Ressourcen.
 
+Für das eingebettete PNG-Favicon ergänzt das Skript ausschließlich die bekannte Content Security Policy von `bms-ab.de` um `img-src data:`. Andere Hosts bleiben unverändert. Fehlt diese Kopfzeile, aktualisiert das Skript nur die Seite. Bei einer eigenen oder mehrdeutigen Richtlinie bricht es ohne Änderung ab.
+
 Führe in einem geprüften Checkout auf dem Server `sudo python3 -I ops/install_info_page.py` aus. Alternativ gibt `python3 ops/install_info_page.py --print-command` lokal einen vollständigen Befehl für die SSH-Sitzung aus. Er enthält das Installationsprogramm und die Vorlage.
 
 Voraussetzung ist der vorhandene Block `bms-ab.de` mit `respond @info <<HTML` und dem bekannten Textstand. Das Skript prüft die geänderte Konfiguration im Caddy-Container und legt vor dem Austausch eine Sicherung unter `/root/Caddyfile-*.bak` an. Bei unbekannten Inhalten bricht es ab. Schlägt das Neuladen fehl, stellt es die vorige Datei wieder her und lädt sie erneut. Anschließend die Ausgabe von `https://bms-ab.de/` und die getrennten Zugänge für Verwaltung und Teilnahme kontrollieren.

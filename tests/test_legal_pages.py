@@ -1,3 +1,4 @@
+from base64 import b64encode
 import json
 
 from django.contrib.auth import get_user_model
@@ -26,6 +27,25 @@ PUBLISHED_TEXT = {
 
 @override_settings(HTTPS=True, RIDE_PORTAL_HOST=PORTAL_HOST, ALLOWED_HOSTS=[WORKSPACE_HOST, PORTAL_HOST])
 class LegalPagesTests(TestCase):
+    @override_settings(BMS_LEGAL_NOTICE_JSON=LEGAL_JSON)
+    def test_participant_and_legal_pages_embed_the_workspace_icon(self):
+        icon = self.client.get("/favicon.png", **WORKSPACE_REQUEST)
+        encoded = b64encode(b"".join(icon.streaming_content)).decode("ascii")
+        self.assertEqual(self.client.get("/favicon.png", HTTP_HOST=PORTAL_HOST, secure=True).status_code, 404)
+        for host, paths in (
+            (PORTAL_HOST, ("/teilnahme/", "/teilnahme/?zugang=anfordern", "/impressum/", "/datenschutz/")),
+            (WORKSPACE_HOST, ("/impressum/", "/datenschutz/")),
+        ):
+            for path in paths:
+                with self.subTest(host=host, path=path):
+                    page = self.client.get(path, secure=True, HTTP_HOST=host)
+                    self.assertContains(page, f'href="data:image/png;base64,{encoded}"', count=1)
+                    self.assertNotContains(page, 'href="/favicon.png')
+                    policy = page.headers["Content-Security-Policy"]
+                    self.assertIn("img-src data:;", policy)
+                    self.assertNotIn("data:", policy.replace("img-src data:;", ""))
+                    self.assertIn("default-src 'none'", policy)
+
     @override_settings(BMS_LEGAL_NOTICE_JSON=LEGAL_JSON)
     def test_legal_pages_are_public_on_both_hosts_and_render_plain_text(self):
         for host in (WORKSPACE_HOST, PORTAL_HOST):

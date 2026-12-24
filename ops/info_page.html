@@ -6,6 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Mit BMS findest du eine Fahrgemeinschaft zur Feuerwehrschule. Über die Einladung per E-Mail entscheidest du, ob du dabei bist.">
 <title>Gemeinsam zum Lehrgang · BMS</title>
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAA0fAAANHwG8sFrnAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAA4tJREFUWIW1l01MnEUYx3/PvPuuC6sVqlYXjEiMpNpAFSOCrUljGk/lIxXYgzWmxjQSmqCU4sEe7MVEoIk0YTXGNjFN1H5Y0ZbGaJQDBGKpSgFTQ7TlIJCih1Z2gezHOx7WxV0+CizT/20mM/P7ZzLP88wjWmuSJYcPK6avV4BUgy4FcoAM0tMsMIHQD+oMbR1f6wVASR5L8/5iHOdj4Mk0gSvpJ5S8pls6BhcZkIP15Tj6c4TM2wRPKITg162BrnkD0ry/mJjTYxpuWxZaa6KOs9iEku26pWNQAKHx9UuIFJsCF/lyaa+qoTQvH4D+sWs0fHWK4cmJ5GWD3HX/U8KBuirgS5PwHxua8bhsQuEwAF63m7lohJL291JNaCoVmhpTcID2qho8Lpv2nm6yDjWSdaiRo73d8bnK2tTFQrVCeMYU3LYsSvPyCYXDHDx/lqjjEHUcms6dJRQOU/ZwPrZlJW8pU2h8pgysWZocZfLlR2Ix+seu4XW7aSvfjW1Z2JZFW/luvG43fWNXicRi/28QMoUDdXr5I9euQl8OFxvewuOymY1EcLRe/hECyiQcYHhygn2nPwXA43JhKaH799El4QAu0wYAarfGU8o733bx7vffLJWI5mX8Bpp27GTX44VMBad5v+eHW8LBwA1k2m7yNm5kq+9B9paU8ULBY0Qdh70nT/DP3NyK+9dkYIPHw0vFJex8dDMF920i9+4ssjNSg2gqOM2rJ09w4crIqs5ctYHKLUUc87/MPZnelPm/Q0H+vHmD0b+u893ob3z2y8B8CjZmoGJLEV+8sg9LKbqujHD8Yh9Dk+OM37zBbCSyalhaBrIyMjhWuwdLKRo6T3O0t3tdwIW6ZRTYlsUbzz3Pvd476Ry5bBwOy9xAcj2/w4ovOXX5Z+NwWOIGEvV8xyMFxBzNXDQKwHH/Hgp9ObffwMJ6vuHtN5ev50YMaGYSgzTq+fqkmVEIk+ZOXKOEcRVvGuJacz1fv/qEpvpKtNOZmEmu5yt+KtcrkQqLvoFRnn16F/EWjKngNOd+HWbzpgd4KDsbJULP1T948ZOPzMJhgCMfNP/XmNQ/gaN7gZRE71LxIFmppKahIMI23RoYUgC6pWMQwQ+EklclosA4XDt+3RoYgqQ8oFsDXSjZjsgl08QkDSBs00c+vJCYkEXtuYjQWFeOUA2UoslN++esmUEYj0eanKEtcH5he/4vbCN+yx2zHPYAAAAASUVORK5CYII=">
 <style>
 :root {
     --paper: #fbf9f4;
@@ -81,23 +82,57 @@ p + p { margin-top: 1em; }
 @media (min-width: 53.01rem) and (max-width: 71rem) {
     .journey { width: 101%; }
 }
-@media (max-width: 53rem) {
+@media (min-width: 53.01rem) and (max-height: 45rem) {
+    /* Auf flachen Bildschirmen die Orte vollständig rechts vom Text halten. */
+    main { padding-block: 1rem; }
+    h1 { margin-block: .62em .4em; }
+    .copy { padding-bottom: 0; }
+    .journey { width: min(100%, 99svh); align-self: center; }
+}
+@media (max-width: 39.99rem), (max-width: 53rem) and (min-height: 32.01rem) {
     main {
+        display: flex;
+        flex-direction: column;
         width: min(88vw, 34rem);
-        padding-block: 1.5rem 2rem;
-        grid-template-columns: 100%;
-        grid-template-areas: "brand" "title" "art" "copy";
-        grid-template-rows: auto;
+        max-height: 100svh;
+        padding-block: clamp(.875rem, 2.5svh, 2rem);
     }
+    .brand, h1, .copy { flex-shrink: 0; }
     .brand { font-size: 1.65rem; }
-    h1 { font-size: clamp(2.5rem, 12.5vw, 5rem); margin: .55em 0 0; }
+    h1 { font-size: clamp(2.5rem, 12.5vw, 5rem); margin: .5em 0 0; }
+    /* Die Grafik gibt bei knapper Höhe nach. Der Text bleibt vollständig lesbar. */
     .journey {
-        width: 90%;
-        width: min(96%, max(15rem, 37svh), 22rem);
-        justify-self: center;
-        margin: 1rem auto 1.25rem;
+        width: auto;
+        height: min(78vw, 37svh, 21rem);
+        min-height: 7rem;
+        max-width: 96%;
+        margin: clamp(.625rem, 1.8svh, 1.25rem) auto;
     }
-    .copy { max-width: none; font-size: clamp(1.0625rem, 3.5vw, 1.25rem); }
+    .copy { order: 1; max-width: none; font-size: clamp(1.0625rem, 3.5vw, 1.25rem); }
+}
+@media (max-width: 53rem) and (max-height: 45rem) {
+    .copy { font-size: 1rem; line-height: 1.4; }
+    p + p { margin-top: .75em; }
+}
+@media (min-width: 40rem) and (max-height: 32rem) {
+    main { width: min(94vw, 65rem); padding-block: .5rem; grid-template-columns: 58% 42%; }
+    .brand { font-size: 1.25rem; }
+    h1 { font-size: clamp(2rem, 5.5cqw, 3rem); margin-block: .3em .35em; }
+    .copy { max-width: 96%; font-size: 1rem; line-height: 1.375; }
+    .journey { width: min(100%, 99svh); }
+}
+@media (max-width: 39.99rem) and (max-height: 32rem) {
+    main {
+        display: grid;
+        width: 93vw;
+        padding-block: .75rem;
+        grid-template-columns: 63% 37%;
+        grid-template-areas: "brand art" "title art" "copy copy";
+    }
+    .brand { font-size: 1.25rem; }
+    h1 { font-size: min(8.5vw, 2.5rem); margin-block: .25em; }
+    .journey { min-height: 0; max-height: 6.5rem; margin: 0; }
+    .copy { margin-top: .5rem; }
 }
 @media (prefers-color-scheme: dark) {
     :root { --paper: #102620; --ink: #fffdf6; --text: #eff5f1; --teal: #78dfc7; }

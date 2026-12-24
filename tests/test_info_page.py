@@ -1,4 +1,5 @@
 from ast import literal_eval
+from base64 import b64encode
 from contextlib import redirect_stdout
 from hashlib import sha256
 from io import StringIO
@@ -25,6 +26,8 @@ PREVIOUS_TEXT_ONLY = """<h1>Gemeinsam zum Lehrgang</h1>
 <p>Sobald du und mindestens eine weitere Person zugesagt habt, seht ihr im Portal eure freigegebenen Kontaktdaten. Treffpunkt und Abfahrtszeit vereinbart ihr direkt miteinander.</p>
 """
 OTHER = "example.invalid {\n\trespond @info <<HTML\nUnverändert\nHTML\n}\n"
+OLD_POLICY = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+NEW_POLICY = OLD_POLICY.replace("base-uri", "img-src data:; base-uri")
 
 
 def config(html, indent="\t\t"):
@@ -44,7 +47,7 @@ class InfoPageTests(TestCase):
     def test_only_exact_previous_page_with_logo_is_upgraded(self):
         previous = '<svg>\n    <circle r="4"/>\n</svg>\n<strong>BMS</strong>\n' + PREVIOUS_TEXT_ONLY
         digest = sha256(previous.encode("utf-8")).hexdigest()
-        with patch.object(installer, "PREVIOUS_PAGE_SHA256", digest):
+        with patch.object(installer, "PREVIOUS_PAGE_HASHES", {digest}):
             for indent in ("", "    ", "\t\t"):
                 for newline in ("\n", "\r\n"):
                     original = config(previous, indent).replace("\n", newline)
@@ -56,6 +59,35 @@ class InfoPageTests(TestCase):
                                     original.replace("<circle", " <circle")):
                         with self.assertRaises(SystemExit):
                             installer.updated_config(changed, PAGE)
+
+    def test_public_page_embeds_the_same_favicon_as_portal_and_participants(self):
+        project = SCRIPT.parent.parent
+        icon = (project / "bookings/templates/ride_portal/favicon.html").read_text(encoding="utf-8").strip()
+        data = b64encode((project / "config/favicon.png").read_bytes()).decode("ascii")
+        self.assertIn(f'href="data:image/png;base64,{data}"', icon)
+        self.assertEqual(PAGE.count('rel="icon"'), 1)
+        self.assertIn(icon, PAGE.split("</head>")[0])
+
+    def test_only_the_known_info_policy_is_extended(self):
+        def site(html, policy):
+            headers = f'\theader {{\n\t\tContent-Security-Policy "{policy}"\n\t}}\n'
+            return config(html).replace("bms-ab.de {\n", "bms-ab.de {\n" + headers)
+
+        other = f'portal.example {{\n\theader Content-Security-Policy "{OLD_POLICY}"\n}}\n'
+        for nl in ("\n", "\r\n"):
+            expected = (other + site(PAGE, NEW_POLICY) + other).replace("\n", nl)
+            for html in (PREVIOUS, PAGE):
+                for policy in (OLD_POLICY, NEW_POLICY):
+                    source = (other + site(html, policy) + other).replace("\n", nl)
+                    self.assertEqual(installer.updated_config(source, PAGE), expected)
+        for custom in (
+            site(PREVIOUS, OLD_POLICY + "; img-src 'self'"),
+            site(PAGE, "default-src 'none'"),
+            site(PREVIOUS, OLD_POLICY).replace("header {", "header @other {"),
+            site(PREVIOUS, OLD_POLICY).replace("route {", 'route {\n\t\theader content-security-policy "custom"'),
+        ):
+            with self.assertRaisesRegex(SystemExit, "Content-Security-Policy"):
+                installer.updated_config(custom, PAGE)
 
     def test_refuses_missing_ambiguous_or_custom_pages(self):
         original = config(PREVIOUS)

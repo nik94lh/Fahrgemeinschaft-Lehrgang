@@ -23,6 +23,12 @@ INFO = re.compile(
     r"(?P<page>.*?)^(?P<indent>[ \t]*)HTML[ \t]*\r?$(?P<after>.*?)^\}[ \t]*\r?$",
     re.MULTILINE | re.DOTALL,
 )
+DEFAULT_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+ICON_CSP = DEFAULT_CSP.replace("base-uri", "img-src data:; base-uri")
+CSP_HEADER = re.compile(
+    r'(?m)^[ \t]*header[ \t]+\{[ \t]*\r?\n'
+    r'[ \t]*Content-Security-Policy[ \t]+"(?P<value>[^"\r\n]+)"[ \t]*\r?$'
+)
 OLD_COPY = (
     "Lehrgänge und Fahrgemeinschaften Das Buchungsmanagement unterstützt die Organisation von "
     "Lehrgangsbuchungen und die Vermittlung von Fahrgemeinschaften. Wenn für deinen Lehrgang eine "
@@ -34,8 +40,11 @@ PREVIOUS_COPY = (
     "Sobald du und mindestens eine weitere Person zugesagt habt, seht ihr im Portal eure freigegebenen "
     "Kontaktdaten. Treffpunkt und Abfahrtszeit vereinbart ihr direkt miteinander."
 )
-# SHA-256 von ops/info_page.html aus BMS 0.39.0, einschließlich SVG und abschließendem LF.
-PREVIOUS_PAGE_SHA256 = "a7fac6b1f36ea86b11dcb54ae0bf70f9e001eb9bbe5426aa3458ab5a6fed2f8a"
+# SHA-256 der ausgelieferten Vorlagen einschließlich SVG und abschließendem LF.
+PREVIOUS_PAGE_HASHES = {
+    "a7fac6b1f36ea86b11dcb54ae0bf70f9e001eb9bbe5426aa3458ab5a6fed2f8a",  # BMS 0.39.0
+    "d69f096c139e4b99d7a66388c75edb865a930a72ffa3fcc828c14a0fc9baeb0e",  # Drei Orte
+}
 
 
 def known_page(block, indent):
@@ -43,7 +52,7 @@ def known_page(block, indent):
     lines = block.replace("\r\n", "\n").splitlines(keepends=True)
     if all(line.startswith(indent) for line in lines):
         source = "".join(line[len(indent):] for line in lines)
-        if sha256(source.encode("utf-8")).hexdigest() == PREVIOUS_PAGE_SHA256:
+        if sha256(source.encode("utf-8")).hexdigest() in PREVIOUS_PAGE_HASHES:
             return True
 
     # Die beiden früheren Textfassungen ohne Logo, Links oder zusätzliche Inhalte.
@@ -51,6 +60,17 @@ def known_page(block, indent):
     old = re.sub(r"(?i)<!doctype html>|</?(?:html|head|meta|body|main|div|h1|p)\b[^>]*>", " ", old)
     return (" ".join(unescape(old).split()) in (OLD_COPY, PREVIOUS_COPY)
             and not re.search(r"(?i)impressum|datenschutz", block))
+
+
+def updated_headers(before, after):
+    # Alte Installationen ohne CSP beibehalten. Nur die bekannte Standardregel erweitern.
+    policies = re.findall(r"(?i)\bContent-Security-Policy\b", before + after)
+    if not policies:
+        return before
+    header = CSP_HEADER.search(before)
+    if len(policies) != 1 or not header or header["value"] not in (DEFAULT_CSP, ICON_CSP):
+        raise SystemExit("Eigene oder mehrdeutige Content-Security-Policy. Nichts geändert.")
+    return before[:header.start("value")] + ICON_CSP + before[header.end("value"):]
 
 
 def updated_config(config, page):
@@ -63,12 +83,11 @@ def updated_config(config, page):
         raise SystemExit("Ungültige HTML-Vorlage. Nichts geändert.")
 
     replacement = "".join(match["indent"] + line + match["nl"] for line in page.splitlines())
-    if match["page"] == replacement:
-        return config
-
-    if not known_page(match["page"], match["indent"]):
+    if match["page"] != replacement and not known_page(match["page"], match["indent"]):
         raise SystemExit("Unbekannte Inhalte auf der Infoseite. Nichts geändert.")
-    return config[:match.start("page")] + replacement + config[match.end("page"):]
+    headers = updated_headers(match["before"], match["after"])
+    return (config[:match.start("before")] + headers + config[match.end("before"):match.start("page")]
+            + replacement + config[match.end("page"):])
 
 
 def caddy(action, path):

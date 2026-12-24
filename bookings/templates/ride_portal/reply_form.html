@@ -10,8 +10,10 @@
             <div><dt>Dein Name</dt><dd>{{ participation.participant.name }}</dd></div>
             <div class="portal-own-email"><dt>Deine E-Mail-Adresse</dt><dd>{{ participation.email }}</dd></div>
         </dl>
-        <div class="portal-field portal-phone">{{ reply_form.phone.as_field_group }}</div>
-        <div class="portal-field">{{ reply_form.brigade.as_field_group }}</div>
+        <div class="portal-extra-fields">
+            <div class="portal-field portal-phone">{{ reply_form.phone.as_field_group }}</div>
+            <div class="portal-field">{{ reply_form.brigade.as_field_group }}</div>
+        </div>
         <div class="portal-consent">
             <label for="{{ reply_form.consent.id_for_label }}">
                 {{ reply_form.consent }} <span>{{ reply_form.consent.label }}</span>
