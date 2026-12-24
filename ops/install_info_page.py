@@ -7,6 +7,7 @@ ist das als /etc/caddy eingehängte Konfigurationsverzeichnis in proxy-caddy-1.
 """
 import argparse
 from contextlib import contextmanager
+from hashlib import sha256
 from html import unescape
 import os
 from pathlib import Path
@@ -27,6 +28,29 @@ OLD_COPY = (
     "Lehrgangsbuchungen und die Vermittlung von Fahrgemeinschaften. Wenn für deinen Lehrgang eine "
     "Teilnahmeabfrage vorgesehen ist, erhältst du deinen persönlichen Link mit der Einladung."
 )
+PREVIOUS_COPY = (
+    "Gemeinsam zum Lehrgang BMS hilft dir, eine Fahrgemeinschaft zur Feuerwehrschule zu finden. "
+    "Wenn du eine Einladung per E-Mail erhältst, kannst du über deinen persönlichen Link zu- oder absagen. "
+    "Sobald du und mindestens eine weitere Person zugesagt habt, seht ihr im Portal eure freigegebenen "
+    "Kontaktdaten. Treffpunkt und Abfahrtszeit vereinbart ihr direkt miteinander."
+)
+# SHA-256 von ops/info_page.html aus BMS 0.39.0, einschließlich SVG und abschließendem LF.
+PREVIOUS_PAGE_SHA256 = "a7fac6b1f36ea86b11dcb54ae0bf70f9e001eb9bbe5426aa3458ab5a6fed2f8a"
+
+
+def known_page(block, indent):
+    # Nur die vom Installer ergänzte Caddy-Einrückung und die Zeilenenden normalisieren.
+    lines = block.replace("\r\n", "\n").splitlines(keepends=True)
+    if all(line.startswith(indent) for line in lines):
+        source = "".join(line[len(indent):] for line in lines)
+        if sha256(source.encode("utf-8")).hexdigest() == PREVIOUS_PAGE_SHA256:
+            return True
+
+    # Die beiden früheren Textfassungen ohne Logo, Links oder zusätzliche Inhalte.
+    old = re.sub(r"(?is)<(style|title)\b[^>]*>.*?</\1>", "", block)
+    old = re.sub(r"(?i)<!doctype html>|</?(?:html|head|meta|body|main|div|h1|p)\b[^>]*>", " ", old)
+    return (" ".join(unescape(old).split()) in (OLD_COPY, PREVIOUS_COPY)
+            and not re.search(r"(?i)impressum|datenschutz", block))
 
 
 def updated_config(config, page):
@@ -34,19 +58,15 @@ def updated_config(config, page):
     if (len(re.findall(HOST, config, re.MULTILINE)) != 1 or not match
             or re.search(r"(?m)^[ \t]*respond[ \t]+@info\b|<<", match["before"] + match["after"])):
         raise SystemExit("Infoseite nicht eindeutig gefunden. Nichts geändert.")
-    current = re.findall(r"<(?:h1|p)>([^<]+)</(?:h1|p)>", page)
-    if len(current) != 3 or re.search(r"(?m)^[ \t]*HTML\b", page):
+    sections = re.findall(r"<(h1|p)\b[^>]*>.+?</\1>", page, re.DOTALL)
+    if sections != ["h1", "p", "p"] or re.search(r"(?m)^[ \t]*HTML\b", page):
         raise SystemExit("Ungültige HTML-Vorlage. Nichts geändert.")
 
     replacement = "".join(match["indent"] + line + match["nl"] for line in page.splitlines())
     if match["page"] == replacement:
         return config
 
-    # Nur die beiden bekannten Fassungen ohne zusätzliche Inhalte, Links oder Rechtstexte ersetzen.
-    old = re.sub(r"(?is)<(style|title)\b[^>]*>.*?</\1>", "", match["page"])
-    old = re.sub(r"(?i)<!doctype html>|</?(?:html|head|meta|body|main|div|h1|p)\b[^>]*>", " ", old)
-    if (" ".join(unescape(old).split()) not in (OLD_COPY, " ".join(current))
-            or re.search(r"(?i)impressum|datenschutz", match["page"])):
+    if not known_page(match["page"], match["indent"]):
         raise SystemExit("Unbekannte Inhalte auf der Infoseite. Nichts geändert.")
     return config[:match.start("page")] + replacement + config[match.end("page"):]
 

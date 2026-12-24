@@ -1,5 +1,6 @@
 from ast import literal_eval
 from contextlib import redirect_stdout
+from hashlib import sha256
 from io import StringIO
 from pathlib import Path
 import subprocess
@@ -19,6 +20,10 @@ PREVIOUS = """<html><head><title>BMS</title><style>body { margin: 0; }</style></
 <p>Das Buchungsmanagement unterstützt die Organisation von Lehrgangsbuchungen und die Vermittlung von Fahrgemeinschaften.</p>
 <p>Wenn für deinen Lehrgang eine Teilnahmeabfrage vorgesehen ist, erhältst du deinen persönlichen Link mit der Einladung.</p>
 </main></body></html>"""
+PREVIOUS_TEXT_ONLY = """<h1>Gemeinsam zum Lehrgang</h1>
+<p>BMS hilft dir, eine Fahrgemeinschaft zur Feuerwehrschule zu finden. Wenn du eine Einladung per E-Mail erhältst, kannst du über deinen persönlichen Link zu- oder absagen.</p>
+<p>Sobald du und mindestens eine weitere Person zugesagt habt, seht ihr im Portal eure freigegebenen Kontaktdaten. Treffpunkt und Abfahrtszeit vereinbart ihr direkt miteinander.</p>
+"""
 OTHER = "example.invalid {\n\trespond @info <<HTML\nUnverändert\nHTML\n}\n"
 
 
@@ -29,13 +34,28 @@ def config(html, indent="\t\t"):
 
 class InfoPageTests(TestCase):
     def test_only_info_page_changes_with_both_known_texts(self):
-        recent = PAGE[PAGE.index("<h1>"):PAGE.index("</main>")]
-        for old in (PREVIOUS, recent):
+        for old in (PREVIOUS, PREVIOUS_TEXT_ONLY):
             for indent in ("", "    ", "\t\t"):
                 expected = config(PAGE, indent).replace("\n", "\r\n")
                 current = config(old, indent).replace("\n", "\r\n")
                 self.assertEqual(installer.updated_config(current, PAGE), expected)
                 self.assertEqual(installer.updated_config(expected, PAGE), expected)
+
+    def test_only_exact_previous_page_with_logo_is_upgraded(self):
+        previous = '<svg>\n    <circle r="4"/>\n</svg>\n<strong>BMS</strong>\n' + PREVIOUS_TEXT_ONLY
+        digest = sha256(previous.encode("utf-8")).hexdigest()
+        with patch.object(installer, "PREVIOUS_PAGE_SHA256", digest):
+            for indent in ("", "    ", "\t\t"):
+                for newline in ("\n", "\r\n"):
+                    original = config(previous, indent).replace("\n", newline)
+                    expected = config(PAGE, indent).replace("\n", newline)
+                    self.assertEqual(installer.updated_config(original, PAGE), expected)
+                    self.assertEqual(installer.updated_config(expected, PAGE), expected)
+                    for changed in (original.replace('r="4"', 'r="5"'),
+                                    original.replace("BMS", "Datenschutz"),
+                                    original.replace("<circle", " <circle")):
+                        with self.assertRaises(SystemExit):
+                            installer.updated_config(changed, PAGE)
 
     def test_refuses_missing_ambiguous_or_custom_pages(self):
         original = config(PREVIOUS)
