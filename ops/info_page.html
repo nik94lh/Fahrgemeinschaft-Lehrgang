@@ -4,47 +4,359 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="description" content="Mit BMS findest du eine Fahrgemeinschaft zur Feuerwehrschule. Über die Einladung per E-Mail entscheidest du, ob du dabei bist.">
 <title>Gemeinsam zum Lehrgang · BMS</title>
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAA0fAAANHwG8sFrnAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAA4tJREFUWIW1l01MnEUYx3/PvPuuC6sVqlYXjEiMpNpAFSOCrUljGk/lIxXYgzWmxjQSmqCU4sEe7MVEoIk0YTXGNjFN1H5Y0ZbGaJQDBGKpSgFTQ7TlIJCih1Z2gezHOx7WxV0+CizT/20mM/P7ZzLP88wjWmuSJYcPK6avV4BUgy4FcoAM0tMsMIHQD+oMbR1f6wVASR5L8/5iHOdj4Mk0gSvpJ5S8pls6BhcZkIP15Tj6c4TM2wRPKITg162BrnkD0ry/mJjTYxpuWxZaa6KOs9iEku26pWNQAKHx9UuIFJsCF/lyaa+qoTQvH4D+sWs0fHWK4cmJ5GWD3HX/U8KBuirgS5PwHxua8bhsQuEwAF63m7lohJL291JNaCoVmhpTcID2qho8Lpv2nm6yDjWSdaiRo73d8bnK2tTFQrVCeMYU3LYsSvPyCYXDHDx/lqjjEHUcms6dJRQOU/ZwPrZlJW8pU2h8pgysWZocZfLlR2Ix+seu4XW7aSvfjW1Z2JZFW/luvG43fWNXicRi/28QMoUDdXr5I9euQl8OFxvewuOymY1EcLRe/hECyiQcYHhygn2nPwXA43JhKaH799El4QAu0wYAarfGU8o733bx7vffLJWI5mX8Bpp27GTX44VMBad5v+eHW8LBwA1k2m7yNm5kq+9B9paU8ULBY0Qdh70nT/DP3NyK+9dkYIPHw0vFJex8dDMF920i9+4ssjNSg2gqOM2rJ09w4crIqs5ctYHKLUUc87/MPZnelPm/Q0H+vHmD0b+u893ob3z2y8B8CjZmoGJLEV+8sg9LKbqujHD8Yh9Dk+OM37zBbCSyalhaBrIyMjhWuwdLKRo6T3O0t3tdwIW6ZRTYlsUbzz3Pvd476Ry5bBwOy9xAcj2/w4ovOXX5Z+NwWOIGEvV8xyMFxBzNXDQKwHH/Hgp9ObffwMJ6vuHtN5ev50YMaGYSgzTq+fqkmVEIk+ZOXKOEcRVvGuJacz1fv/qEpvpKtNOZmEmu5yt+KtcrkQqLvoFRnn16F/EWjKngNOd+HWbzpgd4KDsbJULP1T948ZOPzMJhgCMfNP/XmNQ/gaN7gZRE71LxIFmppKahIMI23RoYUgC6pWMQwQ+EklclosA4XDt+3RoYgqQ8oFsDXSjZjsgl08QkDSBs00c+vJCYkEXtuYjQWFeOUA2UoslN++esmUEYj0eanKEtcH5he/4vbCN+yx2zHPYAAAAASUVORK5CYII=">
 <style>
+:root {
+    --paper: #fbf9f4;
+    --ink: #051e16;
+    --text: #1b2421;
+    --teal: #006659;
+}
 * { box-sizing: border-box; }
 body {
     display: grid;
-    place-items: center;
     min-height: 100vh;
     min-height: 100svh;
     margin: 0;
-    padding: clamp(1.25rem, 5vw, 4rem);
-    background: #f4f6f7;
-    color: #17282f;
-    font: 1rem/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--paper);
+    color: var(--text);
+    font: 1rem/1.48 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
-main { min-width: 0; width: min(100%, 41rem); overflow-wrap: anywhere; }
-.brand { display: flex; align-items: center; gap: .6rem; font-size: 1.5rem; letter-spacing: -.035em; }
-.brand-mark { color: #006b66; }
-h1 { margin: 1.75rem 0 0; font-size: clamp(2rem, 6vw, 3.75rem); line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
-p { margin: 1em 0 0; font-size: clamp(1.0625rem, 2vw, 1.25rem); text-wrap: pretty; }
+main {
+    display: grid;
+    width: min(93vw, 94rem);
+    width: min(93vw, max(67rem, 149svh), 94rem);
+    container-type: inline-size;
+    margin: auto;
+    padding-block: clamp(1.25rem, 3.2svh, 4rem);
+    grid-template-columns: 44% 56%;
+    grid-template-areas: "brand art" "title art" "copy art";
+    grid-template-rows: auto auto 1fr;
+    overflow-wrap: anywhere;
+}
+.brand {
+    grid-area: brand;
+    display: flex;
+    align-items: center;
+    gap: .22em;
+    color: var(--ink);
+    font-size: 2rem;
+    font-size: clamp(1.75rem, 2.74cqw, 2.7rem);
+    letter-spacing: -.055em;
+    line-height: 1;
+}
+.brand strong { font-weight: 900; }
+.brand svg { color: #007369; width: 1.18em; height: 1.18em; }
+h1 {
+    grid-area: title;
+    margin: 1.04em 0 .52em;
+    color: var(--ink);
+    font-size: 5.85vw;
+    font-size: clamp(3rem, 6.42cqw, 6.1rem);
+    line-height: .99;
+    font-weight: 900;
+    font-size-adjust: ch-width .56;
+    letter-spacing: -.052em;
+    -webkit-text-stroke: .018em;
+}
+h1 span { display: block; color: var(--teal); }
+.copy { grid-area: copy; max-width: 94%; font-size: clamp(1.125rem, 1.75cqw, 1.65rem); letter-spacing: -.019em; }
+p { margin: 0; text-wrap: pretty; }
+p + p { margin-top: 1em; }
+.journey {
+    grid-area: art;
+    align-self: center;
+    justify-self: end;
+    display: block;
+    width: 100%;
+    width: clamp(101%, 99svh, 119%);
+    height: auto;
+}
+@media (min-width: 71.01rem) {
+    /* Das linke Dorf ragt unter den Text. Auch bei breiteren Schriften Platz dafür lassen. */
+    .copy { padding-bottom: 12.5cqw; }
+    .journey { align-self: end; }
+}
+@media (min-width: 53.01rem) and (max-width: 71rem) {
+    .journey { width: 101%; }
+}
+@media (min-width: 53.01rem) and (max-height: 45rem) {
+    /* Auf flachen Bildschirmen die Orte vollständig rechts vom Text halten. */
+    main { padding-block: 1rem; }
+    h1 { margin-block: .62em .4em; }
+    .copy { padding-bottom: 0; }
+    .journey { width: min(100%, 99svh); align-self: center; }
+}
+@media (max-width: 39.99rem), (max-width: 53rem) and (min-height: 32.01rem) {
+    main {
+        display: flex;
+        flex-direction: column;
+        width: min(88vw, 34rem);
+        max-height: 100svh;
+        padding-block: clamp(.875rem, 2.5svh, 2rem);
+    }
+    .brand, h1, .copy { flex-shrink: 0; }
+    .brand { font-size: 1.65rem; }
+    h1 { font-size: clamp(2.5rem, 12.5vw, 5rem); margin: .5em 0 0; }
+    /* Die Grafik gibt bei knapper Höhe nach. Der Text bleibt vollständig lesbar. */
+    .journey {
+        width: auto;
+        height: min(78vw, 37svh, 21rem);
+        min-height: 7rem;
+        max-width: 96%;
+        margin: clamp(.625rem, 1.8svh, 1.25rem) auto;
+    }
+    .copy { order: 1; max-width: none; font-size: clamp(1.0625rem, 3.5vw, 1.25rem); }
+}
+@media (max-width: 53rem) and (max-height: 45rem) {
+    .copy { font-size: 1rem; line-height: 1.4; }
+    p + p { margin-top: .75em; }
+}
+@media (min-width: 40rem) and (max-height: 32rem) {
+    main { width: min(94vw, 65rem); padding-block: .5rem; grid-template-columns: 58% 42%; }
+    .brand { font-size: 1.25rem; }
+    h1 { font-size: clamp(2rem, 5.5cqw, 3rem); margin-block: .3em .35em; }
+    .copy { max-width: 96%; font-size: 1rem; line-height: 1.375; }
+    .journey { width: min(100%, 99svh); }
+}
+@media (max-width: 39.99rem) and (max-height: 32rem) {
+    main {
+        display: grid;
+        width: 93vw;
+        padding-block: .75rem;
+        grid-template-columns: 63% 37%;
+        grid-template-areas: "brand art" "title art" "copy copy";
+    }
+    .brand { font-size: 1.25rem; }
+    h1 { font-size: min(8.5vw, 2.5rem); margin-block: .25em; }
+    .journey { min-height: 0; max-height: 6.5rem; margin: 0; }
+    .copy { margin-top: .5rem; }
+}
 @media (prefers-color-scheme: dark) {
-    body { background: #132225; color: #edf5f5; }
-    .brand-mark { color: #15756e; }
+    :root { --paper: #102620; --ink: #fffdf6; --text: #eff5f1; --teal: #78dfc7; }
+    .birds { fill: var(--text); }
+    .route { stroke: var(--teal); }
+    .arrows, .destination { fill: var(--teal); }
 }
 </style>
 </head>
 <body>
 <main>
 <div class="brand">
-<svg class="brand-mark" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
-    <rect width="36" height="36" rx="10" fill="currentColor"/>
-    <g fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round">
-        <path d="M10 23v-1a4 4 0 0 1 4-4h8a4 4 0 0 0 4-4v-1"/>
-        <circle cx="10" cy="26" r="3"/>
-        <circle cx="26" cy="10" r="3"/>
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+        <rect width="36" height="36" rx="10" fill="currentColor"/>
+        <g fill="none" stroke="white" stroke-width="2.2">
+            <path d="M10 24C13 13 23 23 26 12"/>
+            <circle cx="9" cy="27" r="3.5"/>
+            <circle cx="27" cy="9" r="3.5"/>
+        </g>
+    </svg>
+    <strong>BMS</strong>
+</div>
+<h1>Gemeinsam <span>zum Lehrgang.</span></h1>
+<div class="copy">
+    <p>Du startest zu Hause, im Nachbarort steigt jemand zu und schon geht’s gemeinsam zur Feuerwehrschule. BMS vermittelt solche Fahrgemeinschaften im ganzen Landkreis.</p>
+    <p>Die Einladung kommt per E-Mail. Über deinen persönlichen Link entscheidest du, ob du dabei bist. Ab zwei Zusagen seht ihr eure freigegebenen Kontaktdaten und könnt euch direkt verabreden.</p>
+</div>
+<svg class="journey" viewBox="520 60 1000 936" width="1000" height="936" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <path id="pine" d="M0 0Q-10 33-35 65L-17 61Q-28 83-50 104L-26 99L-72 158L-46 156L-92 211L84 206L51 160L72 164L29 98L50 104L19 60L34 64Q11 36 0 0Z"/>
+    </defs>
+    <!-- Landschaft und Feuerwehrschule -->
+    <circle cx="998" cy="154" r="76" fill="#ffc85b"/>
+    <g fill="#a5e2bd">
+        <path d="M777 201C744 199 753 175 784 171Q797 155 816 158C842 122 888 133 898 166Q925 157 941 177C972 177 985 200 947 201Z"/>
+        <path d="M1285 131C1240 128 1279 103 1313 105Q1340 68 1376 101Q1395 93 1410 108C1452 108 1448 132 1421 131Z"/>
+        <path d="M715 331Q762 281 853 247C905 225 962 268 1025 280C1119 252 1137 215 1207 240C1305 276 1298 219 1440 250Q1482 268 1507 290V454L1093 464Z"/>
+    </g>
+    <path class="birds" fill="#004436" d="M1122 173Q1132 169 1141 176Q1148 168 1160 170Q1148 174 1142 184Q1135 177 1122 173M1160 144Q1171 141 1180 147Q1188 139 1199 141Q1188 145 1181 155Q1171 147 1160 144"/>
+    <path fill="#79c48d" d="M792 367C946 201 1075 430 1255 327L1116 453L844 432Z"/>
+    <g fill="#004632">
+        <use href="#pine" transform="translate(1127 276) scale(.32)"/>
+        <use href="#pine" transform="translate(1151 288) scale(.24)"/>
+        <use href="#pine" transform="translate(1171 267) scale(.31)"/>
+        <use href="#pine" transform="translate(1411 270) scale(.29)"/>
+        <use href="#pine" transform="translate(1437 268) scale(.32)"/>
+    </g>
+    <path fill="#fff9ee" d="M1204 325V282H1227V260H1318V277H1339V211H1380V328Z"/>
+    <path fill="#e1d9cf" d="M1227 259H1319V276H1339V279H1316V262H1227ZM1370 212H1380V319H1370Z"/>
+    <path fill="none" stroke="#003d39" stroke-width="3" d="M1363 184V202M1340 212V203Q1361 201 1381 203V212ZM1350 202V212M1363 202V212M1373 202V212"/>
+    <path fill="#e82217" d="M1215 291H1247V321H1215ZM1255 291H1287V321H1255ZM1296 291H1329V321H1296Z"/>
+    <path fill="#00403c" d="M1349 221h11v11h-11ZM1349 243h11v11h-11ZM1349 265h11v11h-11ZM1349 287h11v11h-11ZM1238 270h11v9h-11ZM1252 270h11v9h-11ZM1266 270h11v9h-11ZM1280 270h11v9h-11ZM1294 270h11v9h-11Z"/>
+    <path stroke="#203b33" stroke-width="5" stroke-dasharray="8 2" d="M1218 302h28m11 0h28m13 0h28"/>
+    <path class="destination" fill="#007461" fill-rule="evenodd" d="M1270 244C1261 231 1242 208 1242 193A28 28 0 0 1 1298 193C1298 208 1278 231 1270 244ZM1270 182a12 12 0 1 0 0 24a12 12 0 1 0 0-24Z"/>
+    <path fill="#99d39b" d="M802 421C1090 401 1094 310 1240 317H1338L1304 420L953 498L803 544Q670 523 687 478Q730 428 802 421Z"/>
+    <path fill="#71c085" d="M1295 318Q1430 307 1507 341V487L1221 518L1304 396Q1223 333 1295 318Z"/>
+    <g fill="#01442e">
+        <use href="#pine" transform="translate(813 282) scale(.8)"/>
+        <use href="#pine" transform="translate(857 308) scale(.64)"/>
+        <use href="#pine" transform="translate(901 329) scale(.46)"/>
+        <use href="#pine" transform="translate(1388 369) scale(.52)"/>
+        <use href="#pine" transform="translate(1424 344) scale(.64)"/>
+        <use href="#pine" transform="translate(1461 371) scale(.43)"/>
+    </g>
+    <path fill="#95cf98" d="M1211 518C1319 495 1410 429 1507 457V514C1394 506 1393 565 1281 532Q1230 517 1211 518Z"/>
+    <path fill="#62b477" d="M686 482C698 429 805 377 945 412C1071 379 1187 328 1270 383L1215 443L973 476Q824 440 686 482Z"/>
+    <!-- Gemeinsame Strecke -->
+    <path fill="#fffaf0" d="M1300 317C1116 340 1449 388 1088 425L954 492Q855 520 802 545L1125 542L1224 518C1422 401 1328 375 1298 353C1270 337 1273 325 1300 317Z"/>
+    <path fill="#999ca0" d="M1297 317C1138 341 1439 394 1091 431L966 501C826 543 854 565 934 570L968 555C1065 563 1130 566 1173 539C1245 488 1403 406 1293 357C1251 338 1269 325 1297 317Z"/>
+    <path fill="#fffcf5" d="M1300 382Q1306 388 1302 401H1297Q1302 390 1298 382ZM1280 416L1287 417L1266 433L1258 430ZM1233 442L1244 445L1210 461L1199 458Z"/>
+    <!-- Auto -->
+    <g transform="translate(550 137) scale(.5 .48)">
+        <path fill="#0b302a" d="M781 784L880 784Q875 842 840 845C797 851 780 847 781 784ZM1216 752Q1220 790 1232 794Q1256 797 1269 793C1298 780 1299 651 1270 658L1237 661ZM1054 804C1055 842 1068 864 1085 864H1113C1168 864 1169 675 1120 688L1073 716Z"/>
+        <path fill="#f3e7d8" d="M1128 746C1150 746 1142 841 1122 842C1099 842 1104 746 1128 746ZM1272 705C1288 705 1283 775 1269 775C1255 775 1258 705 1272 705Z"/>
+        <path fill="#ff3425" d="M789 806C763 801 774 750 786 704L794 670Q797 657 816 642L854 581C882 531 1010 533 1100 540L1149 545C1187 549 1212 583 1237 622C1286 641 1299 660 1292 734L1289 741C1290 705 1289 671 1274 675C1258 677 1250 747 1246 760L1151 800C1161 745 1144 704 1126 707C1107 709 1096 740 1086 794C1083 811 1079 815 1057 817L1027 806Z"/>
+        <path fill="#dc2519" d="M1123 666Q1194 653 1251 653Q1292 651 1290 695C1274 639 1254 699 1249 748Q1247 737 1242 739L1170 754Q1161 756 1160 747Q1153 702 1126 685Q1113 676 1123 666ZM1153 778L1248 747L1246 760L1151 800Z"/>
+        <path fill="#b91b13" d="M1184 662L1203 660Q1210 662 1205 669L1190 671Q1182 671 1184 662Z"/>
+        <path fill="#0a302c" d="M965 526Q963 518 970 523L988 549Q991 554 971 553ZM829 634L860 580Q864 570 888 570C946 566 1016 569 1046 573Q1065 575 1061 591L1050 639Q1048 651 1031 651Q946 656 839 648Q824 646 829 634ZM1086 632L1090 591Q1091 573 1108 568Q1143 554 1165 561Q1199 570 1231 631L1097 641Q1085 642 1086 632Z"/>
+        <path fill="#195451" d="M852 636L874 597C885 583 952 580 1017 588Q1025 588 1022 595L1004 638Q1002 645 993 645Q919 647 860 642Q851 642 852 636ZM1106 582Q1110 574 1135 568L1159 636L1114 640ZM1151 566Q1191 566 1220 632L1177 635Z"/>
+        <path fill="#0a302c" d="M1226 633C1223 608 1231 607 1247 610C1276 613 1277 640 1241 642Q1224 646 1226 633Z"/>
+        <path fill="#c6d0c0" d="M1233 631Q1234 615 1239 616C1266 615 1268 636 1241 637Q1231 638 1233 631Z"/>
+        <path fill="#c51913" d="M793 670Q795 661 802 657L835 666Q846 670 840 690Q838 704 832 704L790 701ZM1002 695Q1006 673 1026 670L1075 661Q1089 659 1084 677L1074 700L1006 709Q998 709 1002 695ZM828 714C843 721 966 720 1009 722Q997 736 967 735L863 732Q840 732 828 714Z"/>
+        <path fill="#fffae9" d="M793 671L829 677Q836 679 830 699Q829 705 822 704L794 703Q786 702 788 695ZM1006 705Q1012 684 1021 683L1084 676Q1078 705 1069 706Q1042 710 1010 709Q1004 709 1006 705Z"/>
+        <rect x="857" y="748" width="114" height="31" rx="7" transform="rotate(1.7 857 748)" fill="#fffae9"/>
+        <path fill="#0a302c" d="M789 806Q790 783 807 784L1021 791Q1042 791 1058 817C995 823 822 817 789 806Z"/>
+    </g>
+    <defs>
+        <path id="village-tree" d="M-3 0L-2-26H2L3 0Z" fill="#453e24"/>
+        <path id="village-crown" d="M-8 1C-27 1-32-31-20-41Q-23-56-10-60C-6-73 14-73 16-52C27-53 28-29 20-23Q20 5-8 1Z"/>
+        <path id="village-arch" d="M0 0V-12a2.5 2.5 0 0 1 5 0V0Z"/>
+    </defs>
+    <!-- Kirche und Dorfplatz -->
+    <g>
+        <path fill="#92ce96" d="M586 907Q635 833 694 857C749 851 773 807 811 825Q865 841 888 933C725 992 672 972 588 942Z"/>
+        <path fill="#1e803f" d="M573 902C558 885 570 855 588 862C588 842 606 832 620 846Q623 838 629 842C634 824 654 818 668 836C686 829 712 857 693 892L662 920Z"/>
+        <path fill="#19783f" d="M746 900Q784 840 796 873L818 873C803 858 804 837 819 831C821 805 845 801 850 824C863 820 873 835 867 849C881 863 869 885 856 885L860 896Q883 894 888 933L787 929Z"/>
+        <path fill="#fff5df" d="M677 802H709V837H756L773 859V919H677Z"/>
+        <path fill="#f3d9ac" d="M677 802H684V877H677Z"/>
+        <path fill="#f36a1e" d="M709 836H757L776 861H709Z"/>
+        <path fill="#113736" d="M676 803Q680 800 677 799C668 792 673 781 682 777Q693 772 692 757H694Q694 772 704 777C715 783 715 794 708 800L710 803Z"/>
+        <path stroke="#ffb400" stroke-width="2.4" d="M693 744V761M688 751H698"/>
+        <g fill="#283934">
+            <path d="M693 829V817a3.5 3.5 0 0 1 7 0V829Z"/>
+            <use href="#village-arch" x="720" y="884"/>
+            <use href="#village-arch" x="733" y="884"/>
+            <use href="#village-arch" x="745" y="884"/>
+            <use href="#village-arch" x="757" y="884"/>
+        </g>
+        <path fill="#fff3db" d="M617 925V882L642 859H684L699 881V926ZM783 929V892L799 873H838L852 893V929Z"/>
+        <path fill="#f7e5c4" d="M617 882H667V920H617ZM783 892H813V919H783Z"/>
+        <path fill="#f05a1b" d="M614 883L640 852H677L701 881L699 884L683 865L667 883ZM781 893L798 872H837L854 893Z"/>
+        <path fill="#c94b18" d="M781 893L798 872L814 893Z"/>
+        <path fill="#254642" d="M631 892h5v11h-5ZM644 892h3v11h-3ZM651 892h5v11h-5ZM680 909v-15q0-5 7-2v17ZM822 899h6v7h-6ZM836 899h6v7h-6Z"/>
+        <path fill="#ffefcd" d="M727 932V911L742 891H787L805 911V932Z"/>
+        <path fill="#f0c687" d="M727 911H760V932H727Z"/>
+        <path fill="#ed5d18" d="M725 912L742 891H788L807 912Z"/>
+        <path fill="#c44916" d="M725 912L742 891L760 912L742 895Z"/>
+        <path fill="#305552" d="M771 919h5v7h-5ZM786 919h6v7h-6Z"/>
+        <path fill="#006e43" d="M653 932Q655 913 672 915C674 893 701 892 708 916C721 903 744 910 749 932Z"/>
+        <path fill="#338e4d" d="M804 932Q809 901 836 918Q863 902 878 932Z"/>
+        <path fill="#62b26d" d="M534 934C544 881 586 873 597 913C620 896 652 916 646 949C596 950 581 935 534 934Z"/>
+    </g>
+    <!-- Häuser am Hang -->
+    <g>
+        <path fill="#b4dbac" d="M900 930Q958 802 1054 853Q1133 812 1200 942Z"/>
+        <g fill="#2e904d">
+            <use href="#village-crown" transform="translate(916 927) scale(1.02)"/>
+            <use href="#village-tree" x="916" y="949"/>
+            <use href="#village-crown" transform="translate(960 877) rotate(-5)"/>
+            <use href="#village-tree" x="959" y="896"/>
+        </g>
+        <path fill="#167941" d="M966 910Q973 856 998 866L1019 916ZM1071 918Q1080 849 1099 868Q1094 843 1105 840C1108 814 1126 812 1130 836Q1139 824 1147 837C1165 827 1176 846 1169 860C1187 870 1177 900 1154 893L1162 920Z"/>
+        <path fill="#56ad68" d="M1141 929Q1151 891 1167 905Q1190 889 1197 919Q1229 916 1219 956Z"/>
+        <path fill="#fff6e3" d="M987 942V883L1011 856L1036 883V942ZM1098 932V886L1120 863L1149 890V933Z"/>
+        <path fill="#ffefd7" d="M1034 884H1086V933H1034ZM1139 889H1150V933H1139Z"/>
+        <path fill="#f3d399" d="M1140 890H1150V926H1140Z"/>
+        <path fill="#e9551d" d="M984 883L1009 855V852H1014V855H1064L1091 884H1034L1011 858L989 883ZM1092 890L1120 859L1151 890H1140L1120 865L1098 890Z"/>
+        <path fill="#17605a" d="M1049 892h7v10h-7ZM1063 892h4v10h-4ZM1069 892h6v10h-6ZM1116 883h8v7h-8ZM1119 901h4v8h-4ZM1125 901h4v8h-4Z"/>
+        <path fill="#08683f" d="M927 953Q925 924 938 924Q930 894 978 878L996 954Z"/>
+        <path fill="#ffefca" d="M946 955V911L968 885H1016L1035 912V955Z"/>
+        <path fill="#ffca41" d="M946 955V911L968 885L990 911V955Z"/>
+        <path fill="#902d18" d="M942 913L968 883H1017L1040 912H990L968 886L946 913Z"/>
+        <path fill="#165458" d="M962 907h4v8h-4ZM969 907h4v8h-4ZM955 926h7v9h-7ZM971 926h8v9h-8ZM1000 923h7v11h-7ZM1019 923h6v11h-6Z"/>
+        <path fill="#00673d" d="M1010 948Q1009 932 1020 935Q1022 922 1041 928Q1047 906 1064 923Q1067 906 1086 916C1094 897 1118 905 1121 931L1133 932Q1135 914 1145 919Q1164 905 1165 942Z"/>
+        <path fill="#91cd8c" d="M860 964Q884 936 917 949C1038 967 1082 886 1235 965C1086 946 1056 999 946 979Q881 965 860 964Z"/>
+    </g>
+    <!-- Felder am Ortsrand -->
+    <g>
+        <path fill="#97d098" d="M1190 854C1252 822 1279 781 1353 822Q1423 782 1507 818V907L1246 946Q1234 918 1212 896Q1192 876 1190 854Z"/>
+        <path fill="#1d8244" d="M1194 853Q1194 830 1201 828Q1205 809 1219 812Q1223 790 1240 797Q1253 779 1264 804Q1277 799 1277 820ZM1413 813Q1414 785 1431 793Q1438 773 1450 789Q1459 762 1475 791Q1490 774 1497 801Q1504 804 1507 818Q1460 793 1413 813Z"/>
+        <path fill="#00613c" d="M1225 882Q1224 867 1236 866C1240 842 1265 848 1262 865Q1274 864 1275 891L1236 900ZM1341 883Q1345 855 1359 864C1358 822 1385 815 1397 862ZM1444 878Q1439 851 1450 853Q1447 838 1457 838C1460 814 1475 819 1478 838Q1496 832 1491 862Q1506 866 1507 895Z"/>
+        <path fill="#fff4dd" d="M1262 883V871L1276 853H1292L1306 830H1350L1364 850V881ZM1374 882V855L1390 835H1429L1442 858V884Z"/>
+        <path fill="#f2dfbc" d="M1374 882V855L1390 835L1405 858V884Z"/>
+        <path fill="#f0641d" d="M1262 871L1275 853H1290L1307 871ZM1290 853L1306 828H1350L1365 850L1363 852L1350 832L1335 853ZM1370 858L1389 834H1429L1447 858H1405L1389 837L1374 858Z"/>
+        <path fill="#18504a" d="M1309 860h5v7h-5ZM1321 860h6v7h-6ZM1347 847h4v7h-4ZM1387 850h4v5h-4ZM1386 863h6v7h-6ZM1413 864h5v6h-5ZM1424 864h5v14h-5Z"/>
+        <path fill="#afd273" d="M1211 897Q1341 858 1507 887V936C1365 961 1349 924 1245 947Q1234 921 1211 897Z"/>
+        <path fill="#63af60" d="M1242 939Q1317 862 1424 887Q1330 867 1266 942L1245 947ZM1289 939Q1344 877 1424 887Q1362 882 1312 938ZM1330 939Q1377 884 1429 888Q1384 889 1351 942ZM1369 946Q1406 891 1441 891Q1417 895 1384 948Z"/>
+        <path fill="#127941" d="M1402 949Q1397 933 1415 925Q1416 902 1439 905Q1456 877 1472 905Q1495 898 1500 919Q1510 920 1511 938C1468 936 1436 950 1402 949Z"/>
+    </g>
+    <!-- Die einzelnen Wege zum gemeinsamen Treffpunkt -->
+    <g class="route" fill="none" stroke="#00785e" stroke-width="6.5" stroke-dasharray="3 13" stroke-linecap="round">
+        <path d="M822 644C854 602 944 639 967 571"/>
+        <path d="M1030 654C1032 634 1049 616 1041 575"/>
+        <path d="M1283 658C1240 595 1131 656 1108 574"/>
+    </g>
+    <path class="arrows" fill="#00785e" d="M952 572L975 555L978 582ZM1028 581L1042 556L1056 581ZM1097 583L1101 557L1123 575Z"/>
+    <defs>
+        <g id="traveller">
+            <path fill="#00765f" d="M0 112C-18 91-66 40-66 0A66 66 0 0 1 66 0C66 39 18 91 0 112Z"/>
+            <circle r="55" fill="#fffaf1"/>
+        </g>
+        <clipPath id="portrait"><circle r="55"/></clipPath>
+        <g id="smile" fill="#281d15">
+            <ellipse cx="-9" cy="-2" rx="1.85" ry="2.65"/>
+            <ellipse cx="9" cy="-2" rx="1.85" ry="2.65"/>
+            <path d="M-14-10q4-3 8-1m11 0q4-2 8 1" stroke="#36251b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M-6 10q6 4 14 0q-6 9-14 0"/>
+        </g>
+    </defs>
+    <!-- Drei Startorte -->
+    <g transform="translate(762 702)">
+        <use href="#traveller"/>
+        <g clip-path="url(#portrait)">
+            <path fill="#048573" d="M-60 58C-51 26-18 39-16 27H16C19 38 51 24 59 59Z"/>
+            <path fill="#ffb571" d="M-13 12H15L14 38L7 48L-14 34Z"/>
+            <path fill="#e78346" d="M-13 16L15 25V35Q-5 34-13 24Z"/>
+            <path fill="#034338" d="M-15 26Q-19 39-11 52L-5 46L7 51L-5 43L-11 50Q-17 42-15 26M7 52Q13 42 13 43L21 48Q24 38 16 28Q23 43 20 46L13 40Z"/>
+            <path fill="#ffb571" d="M-25-16Q-24-36 4-36Q23-34 26-10C31 15 22 29 5 30Q-13 29-20 11C-31 13-34-4-25-6Z"/>
+            <path fill="#40291e" d="M-29-4Q-34-13-29-19Q-37-29-22-32Q-21-46-5-42Q3-53 16-43Q23-45 25-36Q33-33 27-25L28-9Q23-30 17-27Q8-23-14-26Q-10-19-16-11L-15 5Q-10 15-6 10Q-3 4 8 7Q15 6 20 9Q27 14 28-2C34 20 20 33 4 30Q-13 28-18 10Q-20-10-29-4Z"/>
+            <use href="#smile" transform="translate(10 -2) rotate(-7)"/>
+            <path d="M12-6Q12-2 16 4L12 5" fill="none" stroke="#7b3921" stroke-width="1.7" stroke-linecap="round"/>
+            <path fill="white" d="M1 12Q8 14 19 11Q12 21 1 12Z"/>
+        </g>
+    </g>
+    <g transform="translate(1051 731) scale(1.05)">
+        <use href="#traveller"/>
+        <g clip-path="url(#portrait)">
+            <path fill="#572e1d" d="M-25-17C-36-41-12-58 3-44Q7-36 2-29C29-25 16 9 2 21C-17 37-54 21-40 1Q-33-10-25-17Z"/>
+            <path fill="#ec9f12" d="M-48 61C-44 34-15 35-6 28L17 29Q45 33 48 60Z"/>
+            <path d="M-16 34Q4 54 24 35L18 31L-8 29Z" fill="#ce7810"/>
+            <path fill="#ffba7d" d="M-5 16L17 22L17 30L23 34Q8 49-13 33L-7 29ZM-19-10Q-16-37 14-30C38-26 40 14 25 24Q7 38-9 13Q-21 12-19-10Z"/>
+            <path fill="#e47b38" d="M-6 15Q4 28 17 26V32Q1 28-6 15Z"/>
+            <path fill="#542d1a" d="M-19 12Q-36-2-26-23C-17-42 12-43 27-32Q39-24 36-4Q33-19 20-26Q10-13-9-5L-9 3Q-23-8-16 8Z"/>
+            <path stroke="#f8b50b" stroke-width="2.6" d="M-10 9C-19 11-11 25-7 12" fill="none"/>
+            <use href="#smile" transform="translate(17 1)"/>
+            <path d="M18 0L21 6L18 7" fill="none" stroke="#b65c30" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+    </g>
+    <g transform="translate(1353 704) scale(1.03)">
+        <use href="#traveller"/>
+        <g clip-path="url(#portrait)">
+            <path fill="#00534e" d="M-59 60Q-51 37-16 29L15 25Q48 35 58 57Z"/>
+            <path fill="#00312e" d="M-14 28Q-27 31-25 48L-17 45L-11 54L-15 42L-22 45Q-22 37-14 28M15 25Q26 39 14 52L3 46L-9 56L3 42L14 48Q21 39 15 25"/>
+            <path fill="#ffb476" d="M-13 14H16L14 32L-8 50L-15 35ZM-27-15C-24-41 22-48 26-16L24-1Q33-12 34 1Q33 12 23 12Q14 31-8 31Q-33 28-27-15Z"/>
+            <path fill="#d87943" d="M-14 30Q6 29 17 15Q10 35-14 35Z"/>
+            <path fill="#b1a08f" d="M-25-13Q-27-27-21-28Q-10-26 16-28Q12-18 20-11L21 0Q24-9 32-5Q41-29 25-33Q16-51-13-42C-24-46-31-34-25-13Z"/>
+            <g transform="translate(-8 -3) rotate(6)">
+                <use href="#smile"/>
+                <path d="M0-2L-3 5L0 6" fill="none" stroke="#9e492d" stroke-width="1.5" stroke-linecap="round"/>
+                <path fill="none" stroke="#15272b" stroke-width="2.5" d="M-18-8Q-21 5-12 5H-9Q-3 5-3-7Q-12-10-18-8ZM3-7Q3 6 9 6H14Q19 6 19-7Q13-10 3-7ZM-3-4H3M19-5L31-3"/>
+            </g>
+        </g>
     </g>
 </svg>
-<strong>BMS</strong>
-</div>
-<h1>Gemeinsam zum Lehrgang</h1>
-<p>BMS hilft dir, eine Fahrgemeinschaft zur Feuerwehrschule zu finden. Wenn du eine Einladung per E-Mail erhältst, kannst du über deinen persönlichen Link zu- oder absagen.</p>
-<p>Sobald du und mindestens eine weitere Person zugesagt habt, seht ihr im Portal eure freigegebenen Kontaktdaten. Treffpunkt und Abfahrtszeit vereinbart ihr direkt miteinander.</p>
 </main>
 </body>
 </html>

@@ -7,25 +7,31 @@
     {# Same-origin form requests need an Origin or Referer for Django's HTTPS CSRF check. #}
     <meta name="referrer" content="same-origin">
     <title>Teilnahme an einer Fahrgemeinschaft · BMS</title>
+    {% include "ride_portal/favicon.html" %}
     <style>{% include "ride_portal/style.css" %}{% if legal_links_available %}{% include "legal/style.css" %}{% endif %}</style>
     <script src="{% url 'ride_portal_script' %}" defer></script>
 </head>
-<body class="portal-page">
+<body class="portal-page {% if participation %}portal-signed{% else %}portal-start{% endif %}">
     <header class="portal-header">
         <div class="portal-width">
             <div class="portal-brand">
                 <strong>{% include "workspace/brand_mark.html" %}BMS</strong>
-                <span>Fahrgemeinschaften</span>
             </div>
+            {% if participation %}
+                <form class="portal-logout" method="post" action="{% url 'ride_portal' %}">
+                    {% csrf_token %}
+                    <button type="submit" name="action" value="logout">Abmelden</button>
+                </form>
+            {% endif %}
             {% if participation.case.is_test %}<span class="portal-test">Testbetrieb</span>{% endif %}
         </div>
     </header>
     <main class="portal-width{% if not participation %} portal-entry{% endif %}">
         <h1 id="portal-title">
-            {% if participation %}Deine Fahrgemeinschaft
-            {% elif access_step == 'angefordert' %}Code angefordert
-            {% elif access_step == 'anfordern' %}Neuen Code anfordern
-            {% else %}Teilnahme öffnen
+            {% if participation %}Deine <span>Fahrgemeinschaft</span>
+            {% elif access_step == 'angefordert' %}Code <span>angefordert</span>
+            {% elif access_step == 'anfordern' %}Neuen Code <span>anfordern</span>
+            {% else %}Gemeinsam <span>zum Lehrgang.</span>
             {% endif %}
         </h1>
         {% if access_error %}<p class="portal-alert" role="alert">{{ access_error }}</p>{% endif %}
@@ -56,11 +62,6 @@
                         {% include "ride_portal/reply_form.html" %}
                     </details>
                 {% endif %}
-
-                <form class="portal-logout" method="post" action="{% url 'ride_portal' %}">
-                    {% csrf_token %}
-                    <button type="submit" name="action" value="logout">Abmelden</button>
-                </form>
             </div>
         {% else %}
             <div class="portal-access-step">
@@ -79,14 +80,29 @@
                     <form class="portal-access-form" id="ride-portal-code" method="post" action="{% url 'ride_portal' %}" aria-labelledby="portal-title">
                         {% csrf_token %}
                         <p id="portal-code-instructions" class="portal-note" role="status">{% if session_ended %}Deine bisherige Sitzung ist beendet. {% endif %}{{ portal_text.access_hint }}</p>
-                        <div class="portal-field">{{ code_form.code.as_field_group }}</div>
-                        <button type="submit">Öffnen</button>
+                        <div class="portal-field">
+                            {{ code_form.code.label_tag }}
+                            {{ code_form.code.errors }}
+                            <div class="portal-key">
+                                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                                    <circle cx="16" cy="8" r="5.75"/><path d="M12 12 3 21m2-2 2 2m1-5 2 2"/>
+                                </svg>
+                                {{ code_form.code }}
+                            </div>
+                        </div>
+                        <button type="submit">
+                            Teilnahme öffnen
+                            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                                <path d="M4 12h16m-7-7 7 7-7 7"/>
+                            </svg>
+                        </button>
                     </form>
                     <a class="portal-access-link" href="{% url 'ride_portal' %}?zugang=anfordern">Neuen Code anfordern</a>
                 {% endif %}
             </div>
         {% endif %}
     </main>
+    <div class="portal-scene">{% include "ride_portal/corner.svg" %}</div>
     {% include "legal/footer.html" %}
 </body>
 </html>

@@ -42,10 +42,10 @@ PHONE_CHANNELS = {"whatsapp", "call"}
 
 class AccessCodeForm(forms.Form):
     code = forms.CharField(
-        label="Zugangscode", max_length=43,
+        label="Zugangscode", label_suffix="", max_length=43,
         widget=forms.TextInput(attrs={
             "autocomplete": "one-time-code", "autocapitalize": "none", "spellcheck": "false",
-            "aria-describedby": "portal-code-instructions",
+            "aria-describedby": "portal-code-instructions", "placeholder": "XXXX-XXXX-XXXX-XXXX",
         }),
     )
 
@@ -74,7 +74,7 @@ class RideReplyForm(forms.Form):
         widget=forms.CheckboxSelectMultiple, required=False,
     )
     phone = forms.CharField(
-        label="Telefonnummer", max_length=25, required=False, help_text="Mit Vorwahl angeben.",
+        label="Telefonnummer mit Vorwahl", max_length=25, required=False,
         widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "off"}),
     )
     consent = forms.BooleanField(
@@ -118,7 +118,7 @@ def _private_response(view):
         response.headers["Referrer-Policy"] = "no-referrer"
         if response.headers.get("Content-Type", "").startswith("text/html"):
             response.headers["Content-Security-Policy"] = (
-                "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; "
+                "default-src 'none'; img-src data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; "
                 "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
             )
         return response

@@ -116,7 +116,12 @@ def _legal_page(request, key):
         text = _configured_notices().get(key)
     if text is None:
         raise Http404
-    return render(request, "legal/page.html", {"title": PAGE_TITLES[key], "notice_text": text})
+    response = render(request, "legal/page.html", {"title": PAGE_TITLES[key], "notice_text": text})
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
+        "form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+    )
+    return response
 
 
 def legal_notice(request):

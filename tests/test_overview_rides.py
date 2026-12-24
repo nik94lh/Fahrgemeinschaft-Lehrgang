@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from bookings.models import BookingStatus, Course, CourseSeat, CourseSession, RideCase, School
+from config.version import BMS_VERSION
 from tests.workspace_client import WorkspaceTestCase
 
 
@@ -84,4 +85,6 @@ class DashboardTests(WorkspaceTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["Content-Type"], "image/png")
         self.assertTrue(b"".join(response.streaming_content).startswith(b"\x89PNG\r\n\x1a\n"))
-        self.assertContains(client.get(reverse("login")), f'href="{icon_path}"')
+        login = client.get(reverse("login"))
+        self.assertContains(login, f'href="{icon_path}?v={BMS_VERSION}"')
+        self.assertNotIn("data:", login.headers["Content-Security-Policy"])

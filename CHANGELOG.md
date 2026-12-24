@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.40.0
+
+- Die Teilnehmerseite übernimmt das Design der Infoseite. Eine kleine Landschaft mit Dorf, Auto und Feuerwehrschule nutzt den freien Platz unten rechts.
+- Beim Einstieg passen sich Codefeld, Schaltfläche und Illustration der Bildschirmhöhe an. Nach der Anmeldung stehen Kontakte und Rückmeldung im Vordergrund. Auf dem Handy stehen Hin- und Rückfahrt nebeneinander.
+- Das neue BMS-Zeichen erscheint als Favicon im Portal, bei der Teilnahme, im Impressum und in den Datenschutzhinweisen. Die öffentliche Infoseite erhält es beim separaten Caddy-Update.
+
 ## 0.39.0
 
 - Übersicht, Buchungen, Kalender, Fahrgemeinschaften, Statistik und Verwaltung haben eine gemeinsame Navigation und größere Bedienelemente. Neue Buchungen und Feuerwehren lassen sich direkt neben den Filtern anlegen.
