@@ -131,7 +131,7 @@ def _grant(request):
     return (grant["participation_id"], grant["token_digest"]) if grant else (None, None)
 
 
-def _latest_contact_note(participation):
+def latest_contact_note(participation):
     if participation.answer != RideParticipation.Answer.YES or not participation.consented_at:
         return ""
     # A later release or consent supersedes an older withdrawal.
@@ -155,7 +155,7 @@ def _overview_context(participation):
         "participation": participation,
         "possible_peer_count": possible_peer_count,
         "contacts": contacts,
-        "contact_note": _latest_contact_note(participation),
+        "contact_note": latest_contact_note(participation),
     }
 
 

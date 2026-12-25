@@ -1,0 +1,53 @@
+.portal-header { border-bottom: 1px solid var(--portal-line); }
+.inspection-back { display: inline-flex; align-items: center; min-height: var(--portal-target); font-weight: 600; }
+.inspection-title, .inspection-mode { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.inspection-title { margin-top: 1rem; }
+.inspection-title h1 { margin: 0; }
+.inspection-mode {
+    padding: .35rem .7rem;
+    border-radius: 2rem;
+    gap: .4rem;
+    font-size: .9375rem;
+    font-weight: 650;
+    color: var(--portal-accent);
+    background: var(--portal-selection);
+}
+.inspection-info { margin-block: .4rem 1.5rem; color: var(--portal-muted); }
+.inspection-layout { display: grid; gap: clamp(1.25rem, 3.5vw, 3rem); margin-block-end: 2rem; }
+.inspection-layout ul { margin: 0; padding: 0; list-style: none; }
+.inspection-layout nav ul { display: grid; gap: .375rem; }
+.inspection-layout nav a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .35rem .65rem;
+    padding: .75rem .875rem;
+    text-decoration: none;
+    color: var(--portal-ink);
+    background: var(--portal-surface);
+    border: 1px solid var(--portal-line);
+    border-radius: .875rem;
+}
+.inspection-layout nav a:hover { border-color: var(--portal-accent); }
+.inspection-layout nav a[aria-current] {
+    background: var(--portal-selection);
+    border-color: var(--portal-accent);
+    box-shadow: inset 0 0 0 1px var(--portal-accent);
+}
+.inspection-layout small, .inspection-status { display: block; font-size: .875rem; color: var(--portal-muted); }
+.inspection-status { font-weight: 600; }
+.inspection-status[data-answer="yes"] { color: var(--portal-accent); }
+.inspection-status[data-answer="no"] { color: var(--portal-error); }
+#ansicht { scroll-margin-block: .75rem; }
+#selected-person { margin-bottom: 1rem; font-size: 1.375rem; }
+#ansicht > .portal-panel, .inspection-privacy { margin-block-start: 1rem; }
+@media (min-width: 52rem) {
+    .inspection-layout { grid-template-columns: minmax(19rem, .95fr) minmax(0, 1.8fr); }
+    .inspection-layout nav h2 { margin-bottom: 1rem; font-size: 1.375rem; }
+}
+@media (max-width: 51.99rem) {
+    .inspection-layout nav ul { grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
+    .inspection-layout nav a { height: 100%; padding: .5rem .75rem; }
+    .inspection-info { margin-bottom: 1rem; }
+}

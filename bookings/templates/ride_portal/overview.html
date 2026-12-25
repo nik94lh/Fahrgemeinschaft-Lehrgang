@@ -1,5 +1,7 @@
 <div data-portal-overview data-contact-count="{{ contacts|length }}">
-    {% if contact_note or not contacts %}
+    {% if inspection_message %}
+        <p class="portal-summary portal-note">{{ inspection_message }}</p>
+    {% elif contact_note or not contacts %}
         <p class="portal-summary portal-note">
             {% if contact_note %}{{ contact_note }}
             {% elif participation.answer == 'no' %}Du hast abgesagt.
@@ -25,6 +27,7 @@
                             {% if contact.brigade %}<p class="portal-note">{{ contact.brigade }}</p>{% endif %}
                         </div>
                         <div class="portal-methods">
+                            {% if contact.channel_labels %}<span class="portal-note">{{ contact.channel_labels|join:" · " }}</span>{% endif %}
                             {% if contact.email %}
                                 <a href="mailto:{{ contact.email|urlencode:'@' }}">
                                     <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20">

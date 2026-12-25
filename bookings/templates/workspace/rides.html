@@ -133,7 +133,7 @@
         {% elif ride_cards %}
             <ul class="ride-grid" role="list">
                 {% for row in ride_cards %}
-                    <li>{% include "workspace/ride_card.html" with item=row.case mediation=row.mediation detail_query=detail_query inquiry=row.inquiry show_start_inquiry=row.show_start_inquiry inquiry_blocker=row.inquiry_blocker outbound_settings_url=outbound_settings_url csrf_token=csrf_token only %}</li>
+                    <li>{% include "workspace/ride_card.html" with item=row.case can_inspect=workspace_actions.inspect_rides secure=workspace_secure mediation=row.mediation detail_query=detail_query inquiry=row.inquiry show_start_inquiry=row.show_start_inquiry inquiry_blocker=row.inquiry_blocker outbound_settings_url=outbound_settings_url csrf_token=csrf_token only %}</li>
                 {% endfor %}
             </ul>
             {% include "workspace/pagination.html" %}

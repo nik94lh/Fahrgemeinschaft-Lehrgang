@@ -54,6 +54,7 @@ VIEW_ROUTES = {
 ACTION_ROUTES = {
     "booking_delete": ("delete_bookings",),
     "ride_remove": ("delete_rides",),
+    "ride_inspection": ("inspect_rides",),
     "ride_inquiry_start": ("start_ride_inquiry",),
     "ride_live_inquiry_start": ("start_ride_inquiry", "send_ride_mail"),
     "ride_notice_resend": ("send_ride_mail",),

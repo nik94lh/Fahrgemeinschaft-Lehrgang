@@ -5,6 +5,7 @@
     const stateSelector = "[id][data-live-preserve]";
     const controlSelector = "input:not([type=hidden]), select, textarea, [contenteditable]";
     const interval = 15_000;
+    const inspection = document.querySelector("main[data-inspection-seat]");
     const status = document.getElementById("live-update-status");
     const originalControlValues = new WeakMap();
     let timer;
@@ -158,7 +159,10 @@
             return;
         }
         refreshImmediately = false;
-        const path = window.location.pathname + window.location.search;
+        const url = new URL(window.location.href);
+        // Keep the initial perspective even if another person replies while the page is open.
+        if (inspection) url.searchParams.set("buchung", inspection.dataset.inspectionSeat);
+        const path = url.pathname + url.search;
         const page = window.location.href;
         const request = new AbortController();
         activeRequest = request;
@@ -176,6 +180,12 @@
                 signal: request.signal,
             });
             if (!isCurrent()) {
+                return;
+            }
+            if (inspection && [401, 403, 404].includes(response.status)) {
+                suspended = true;
+                inspection.replaceChildren();
+                showStatus("Diese Teilnehmeransicht ist nicht mehr verfügbar.");
                 return;
             }
             if (response.status === 401 || response.status === 403) {

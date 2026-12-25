@@ -78,6 +78,7 @@
 .ride-card-workflow dt { font-size: .8rem; color: var(--muted); }
 .ride-card-workflow dd { margin: .15rem 0 0; }
 .ride-card-footer .button-link { margin-inline-start: auto; }
+.ride-card-footer .ride-inspect + .button-link { margin-inline-start: 0; }
 .ride-history-section .ride-card { scroll-margin-block-start: 1rem; }
 .ride-history-section .ride-party { font-size: .95rem; }
 .ride-contacts { color: var(--muted); font-size: .85rem; }

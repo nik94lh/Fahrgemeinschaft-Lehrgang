@@ -22,6 +22,7 @@ from bookings.review_actions import review_detail
 from bookings.ride_history import ride_history
 from bookings.ride_inquiry_views import ride_automation, ride_inquiry_start, ride_notice_resend
 from bookings.ride_management import ride_confirm, ride_remove, ride_restore
+from bookings.ride_inspection import ride_inspection
 from bookings.ride_portal import ride_portal, ride_portal_reply, ride_portal_script
 from bookings.ride_settings import rides_settings, workspace_settings
 from bookings.ride_text_views import ride_text_editor
@@ -128,6 +129,7 @@ urlpatterns = [
         name="ride_simulation_response",
     ),
     path("fahrgemeinschaften/<int:case_id>/", ride_detail, name="ride_detail"),
+    path("fahrgemeinschaften/<int:case_id>/einsicht/", ride_inspection, name="ride_inspection"),
     path("fahrgemeinschaften/<int:case_id>/entfernen/", ride_remove, name="ride_remove"),
     path("fahrgemeinschaften/<int:case_id>/wiederherstellen/", ride_restore, name="ride_restore"),
     path("fahrgemeinschaften/<int:case_id>/fahrt-bestaetigen/", ride_confirm, name="ride_confirm"),

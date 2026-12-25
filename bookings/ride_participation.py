@@ -369,17 +369,37 @@ def _call_number(entry):
     return re.sub(r"[ ()/.-]", "", entry.phone)
 
 
-def portal_overview(participation):
-    now = timezone.now()
-    entries = _entries().filter(case_id=participation.case_id, expires_at__gt=now).order_by("participant__name", "pk")
-    excluded = () if participation.case.is_test else get_functional_addresses()
-    current = {entry.pk: entry for entry in entries if _has_access(entry, now, functional_addresses=excluded)}
-    own = current.pop(participation.pk, None)
-    if own is None or not _open_ride_case(own.case):
+def current_portal_entries(case, *, now, masked=False):
+    """Use the same booking, date and membership checks for both read-only views."""
+    entries = _entries().filter(case_id=case.pk, expires_at__gt=now).order_by("participant__name", "pk")
+    if masked:
+        entries = entries.defer("phone", "brigade", "token_seed", "token_digest", "short_token_digest")
+    excluded = () if case.is_test else get_functional_addresses()
+    return {
+        entry.pk: entry for entry in entries
+        if _open_ride_case(entry.case) and _has_access(entry, now, functional_addresses=excluded)
+    }
+
+
+def portal_peers(current, participation_id):
+    """Only participants with mutual consent can see each other."""
+    own = current.get(participation_id)
+    if own is None:
         return 0, []
-    available = [entry for entry in current.values() if entry.answer != RideParticipation.Answer.NO]
+    available = [
+        entry for entry in current.values()
+        if entry.pk != own.pk and entry.answer != RideParticipation.Answer.NO
+    ]
     if own.answer != RideParticipation.Answer.YES or not own.consented_at:
         return len(available), []
+    return len(available), [
+        entry for entry in available if entry.answer == RideParticipation.Answer.YES and entry.consented_at
+    ]
+
+
+def portal_overview(participation):
+    current = current_portal_entries(participation.case, now=timezone.now())
+    possible_peer_count, peers = portal_peers(current, participation.pk)
     contacts = [
         {
             "name": entry.participant.name,
@@ -389,9 +409,9 @@ def portal_overview(participation):
             "call_number": _call_number(entry),
             "phone_channels": [_CHANNEL_LABELS[channel] for channel in entry.channels if channel in _PHONE_CHANNELS],
         }
-        for entry in available if entry.answer == RideParticipation.Answer.YES and entry.consented_at
+        for entry in peers
     ]
-    return len(available), contacts
+    return possible_peer_count, contacts
 
 
 def validate_ride_phone(phone, *, is_test):
