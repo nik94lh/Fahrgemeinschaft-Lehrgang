@@ -1,0 +1,15 @@
+<section class="system-status" data-system-status="{{ status_state }}" data-status-label="{{ status_label }}">
+    <h2>Systemstatus</h2>
+    <ul class="system-status-list">
+        {% for line in status_rows %}
+            <li data-state="{{ line.state }}">
+                <div>
+                    <strong>{% if line.target %}<a href="{% url line.target %}">{{ line.title }}</a>{% else %}{{ line.title }}{% endif %}</strong>
+                    <p>{{ line.detail }}</p>
+                </div>
+                <span>{{ line.badge }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+    <footer>Version {{ bms_version }}</footer>
+</section>

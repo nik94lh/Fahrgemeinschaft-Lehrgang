@@ -9,6 +9,7 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from mailimport.models import WorkerStatus
 from mailimport.participant_settings import get_functional_addresses
 
 from .booking_state import booking_missing_fields
@@ -243,6 +244,8 @@ def sync_ride_cases(*, now: datetime | None = None, match_keys: set[str] | None 
     if match_keys is not None:
         obsolete = obsolete.filter(match_key__in=match_keys)
     obsolete.update(currently_matches=False)
+    if match_keys is None:
+        WorkerStatus.objects.update_or_create(pk=1, defaults={"last_match_at": timezone.now()})
     return len(matches)
 
 

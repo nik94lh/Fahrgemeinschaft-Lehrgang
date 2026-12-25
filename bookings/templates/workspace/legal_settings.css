@@ -15,7 +15,7 @@
     margin-block-start: auto;
     resize: vertical;
 }
-.legal-settings-fields textarea::placeholder { color: #375e95; opacity: 1; }
+.legal-settings-fields textarea::placeholder { color: var(--info); opacity: 1; }
 .legal-settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-block-start: 1rem; }
 .legal-settings-actions .note { margin-inline-end: auto; align-self: center; }
 .legal-settings-actions button { width: auto; margin: 0; }

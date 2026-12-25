@@ -158,7 +158,7 @@
 .calendar-tick span { display: block; font-size: .75rem; }
 .calendar-tick strong { display: block; font-weight: 650; }
 .calendar-tick.is-weekend, .calendar-day.is-weekend { background: var(--background); }
-.calendar-tick.is-today, .calendar-tick-link.is-today { color: white; background: var(--accent); }
+.calendar-tick.is-today, .calendar-tick-link.is-today { color: var(--accent-ink); background: var(--accent); }
 .calendar-tick-link { color: var(--accent); text-decoration: none; }
 .calendar-tick-link:hover { text-decoration: underline; }
 .calendar-tick-link:focus-visible { outline-offset: -3px; }
@@ -222,7 +222,7 @@
 .calendar-mini { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: .15rem; row-gap: .18rem; margin-block-start: .55rem; text-align: center; font-size: .77rem; font-variant-numeric: tabular-nums; }
 .calendar-mini-weekday { color: var(--muted); font-size: .67rem; font-weight: 650; }
 .calendar-mini-day { border-radius: .23rem; }
-.calendar-mini-day.is-occupied { color: #fff; background: var(--occupancy-tone); font-weight: 750; text-decoration: underline; text-underline-offset: .13em; }
+.calendar-mini-day.is-occupied { color: var(--accent-ink); background: var(--occupancy-tone); font-weight: 750; text-decoration: underline; text-underline-offset: .13em; }
 .calendar-mini-day.is-today { outline: 2px solid currentColor; outline-offset: -1px; }
 
 @media (max-width: 43rem) {
@@ -257,4 +257,16 @@
 }
 @container calendar (width < 15rem) {
     .calendar-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-color-scheme: dark) {
+    .school-timeline, .calendar-month-school { --school-ink: var(--info); --school-bg: var(--info-bg); }
+    .school-regensburg { --school-ink: var(--success); --school-bg: var(--success-bg); }
+    .school-geretsried { --school-ink: var(--warning); --school-bg: var(--warning-bg); }
+    .school-online { --school-ink: #e6c6ff; --school-bg: #422f56; }
+    .calendar-panel [data-occupancy="1"] { --occupancy-tone: #a3c6bd; --occupancy-tint: #1d312c; }
+    .calendar-panel [data-occupancy="2"] { --occupancy-tone: #90cab9; --occupancy-tint: #1c3730; }
+    .calendar-panel [data-occupancy="3"] { --occupancy-tone: #7fd9bf; --occupancy-tint: #1b3e34; }
+    .calendar-panel [data-occupancy="4"] { --occupancy-tone: #79eac8; --occupancy-tint: #1a4437; }
+    .calendar-panel [data-occupancy="5"] { --occupancy-tone: #78ffdb; --occupancy-tint: #19493c; }
 }

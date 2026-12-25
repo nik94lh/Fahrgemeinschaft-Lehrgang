@@ -2,6 +2,7 @@ from time import sleep
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
+from django.utils import timezone
 
 from bookings.ride_mail import deliver_ride_mail
 from bookings.ride_participation import run_automatic_ride_inquiries
@@ -16,7 +17,7 @@ from mailimport.imap_sync import (
     sync_mailbox,
 )
 from mailimport.mail_approval import process_mail_approvals
-from mailimport.models import MailboxConfiguration
+from mailimport.models import MailboxConfiguration, WorkerStatus
 
 
 class Command(BaseCommand):
@@ -36,35 +37,49 @@ class Command(BaseCommand):
 
         try:
             while True:
-                self._poll(limit, watch, show_source_ids=options["show_source_ids"])
+                failed_slots = self._poll(limit, watch, show_source_ids=options["show_source_ids"])
                 if not watch:
                     return
+                issues = [f"imap:{slot.value}" for slot in failed_slots]
                 try:
                     process_mail_approvals()
                 except DatabaseError:
+                    issues.append("approval")
                     self.stderr.write("Die ausgewählten Mail-Eingänge konnten gerade nicht ausgewertet werden.")
+                matched = False
                 try:
                     sync_ride_cases()
+                    matched = True
                     run_automatic_ride_inquiries()
                 except DatabaseError:
+                    issues.append("inquiries" if matched else "matching")
                     self.stderr.write("Der Abgleich der Fahrgemeinschaften ist fehlgeschlagen.")
                 try:
                     process_contact_replay()
                 except DatabaseError:
+                    issues.append("contacts")
                     self.stderr.write("Der Adressabgleich konnte nicht fortgesetzt werden.")
                 try:
                     deliver_ride_mail()
                 except DatabaseError:
+                    issues.append("smtp")
                     self.stderr.write("Die Warteschlange für Fahrgemeinschaftsmails konnte nicht verarbeitet werden.")
                 except Exception:
+                    issues.append("smtp")
                     self.stderr.write("Der Versand von Fahrgemeinschaftsmails wurde wegen eines unerwarteten Fehlers unterbrochen.")
+                try:
+                    WorkerStatus.objects.update_or_create(pk=1, defaults={
+                        "last_cycle_at": timezone.now(), "interval_seconds": interval, "issues": issues,
+                    })
+                except DatabaseError:
+                    self.stderr.write("Der Stand des Hintergrunddienstes konnte nicht gespeichert werden.")
                 sleep(interval)
         except KeyboardInterrupt:
             return
 
     def _poll(self, limit, watch, *, show_source_ids):
         sources = set()
-        errors = []
+        errors = {}
         for slot in MailboxConfiguration.Slot:
             try:
                 config = load_configuration(slot)
@@ -78,9 +93,9 @@ class Command(BaseCommand):
                     continue
                 result = sync_mailbox(config, limit=limit)
             except ImapSyncError as error:
-                errors.append(f"{slot.label}: {error}")
+                errors[slot] = f"{slot.label}: {error}"
             except Exception:
-                errors.append(f"{slot.label}: Der IMAP-Abruf wurde wegen eines unerwarteten Fehlers abgebrochen.")
+                errors[slot] = f"{slot.label}: Der IMAP-Abruf wurde wegen eines unerwarteten Fehlers abgebrochen."
             else:
                 if not watch or result.processed or result.skipped or result.unverified or result.has_more:
                     self.stdout.write(
@@ -89,9 +104,10 @@ class Command(BaseCommand):
                     )
 
         if watch:
-            for message in errors:
+            for message in errors.values():
                 self.stderr.write(message)
-        elif errors:
-            raise CommandError("\n".join(errors))
+            return list(errors)
+        if errors:
+            raise CommandError("\n".join(errors.values()))
         elif not sources:
             self.stdout.write("Der IMAP-Abruf ist deaktiviert.")

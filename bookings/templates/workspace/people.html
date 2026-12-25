@@ -8,7 +8,7 @@
         <label>Name oder E-Mail-Adresse<input name="q" type="search" maxlength="100" value="{{ query }}"></label>
         <div class="list-actions">
             <button type="submit">Suchen</button>
-            {% if query %}<a class="button-link list-clear" href="{% url 'people' %}">Suche zurücksetzen</a>{% endif %}
+            {% if query or person_selected %}<a class="button-link list-clear" href="{% url 'people' %}">Suche zurücksetzen</a>{% endif %}
         </div>
     </form>
     <section class="panel">

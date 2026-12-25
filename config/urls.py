@@ -33,6 +33,8 @@ from bookings.ride_simulation import (
 )
 from bookings.rides import ride_detail, rides, rides_sync
 from bookings.statistics import statistics
+from bookings.system_status import workspace_status
+from bookings.workspace_search import workspace_search
 from mailimport.mailbox_trust_views import mailbox_trust
 from mailimport.mailbox_views import mailbox_view
 from mailimport.outbound_views import outbound_probe, outbound_settings
@@ -97,6 +99,8 @@ urlpatterns = [
     path("buchungen/<int:seat_id>/teilnehmer/", booking_participant, name="booking_participant"),
     path("personen/", people, name="people"),
     path("statistik/", statistics, name="statistics"),
+    path("suche/", workspace_search, name="workspace_search"),
+    path("systemstatus/", workspace_status, name="workspace_status"),
     path("einstellungen/", workspace_settings, name="workspace_settings"),
     path("einstellungen/sicherheit/", admin_mfa_policy, name="admin_mfa_policy"),
     path("einstellungen/rechtliches/", legal_settings_save, name="legal_settings_save"),

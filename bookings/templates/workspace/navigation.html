@@ -3,7 +3,7 @@
     <div class="workspace-nav-inner">
         {% if workspace_primary_links %}
             <div class="workspace-nav-primary">
-                {% include "workspace/navigation_links.html" with links=workspace_primary_links %}
+                {% include "workspace/navigation_links.html" with links=workspace_primary_links primary=True %}
             </div>
         {% endif %}
         {% if workspace_navigation_groups %}

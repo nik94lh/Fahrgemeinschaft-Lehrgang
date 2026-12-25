@@ -4,6 +4,14 @@ LFM verwaltet Lehrgänge und Buchungen für die Feuerwehren eines Landkreises. D
 
 Der BMS-Arbeitsbereich verwendet persönliche Konten. Die Kopfleiste verlinkt direkt auf Übersicht, Buchungen, Kalender, Fahrgemeinschaften, Klärung, Mail-Eingang und Statistik. Weitere Seiten stehen in den Dropdowns **Stammdaten**, **Fahrten**, **E-Mail** und **Verwaltung**. Unter **Verwaltung → Benutzer** legen Administratoren Konten an und vergeben Bereichsrechte. Unter **Mein Konto** kannst du dein Passwort ändern. Impressum und Datenschutzhinweise stehen für Administratoren unter **Verwaltung → Rechtstexte**. [Erstes Administratorkonto einrichten](docs/ARCHITEKTUR.md#persönliche-konten)
 
+## Suche und Systemstatus
+
+Mit **Strg + K** oder **⌘ + K** springst du in die Portalsuche. Gib einen Namen, eine E-Mail-Adresse, einen Lehrgang, eine Schule oder eine Nummer ein. `Buchungs-ID 13` und `Fahrt 13` grenzen eine Nummer auf den gewünschten Bereich ein. Die Vorschau zeigt bis zu vier Treffer pro Bereich. Mit den Pfeiltasten wechselst du zwischen den Treffern. Drücke die Eingabetaste im Suchfeld für bis zu 20 Treffer je Bereich. Die Suche verwendet die bestehenden Rechte für Buchungen, Personen, Kalender und Fahrgemeinschaften. Der Suchtext wird per POST übertragen.
+
+Ein Klick auf den Statuspunkt öffnet die letzte Rückmeldung des Hintergrunddienstes und die BMS-Version. Mit den jeweiligen Rechten siehst du auch den letzten vollständigen Fahrgemeinschaftsabgleich und über HTTPS den letzten erfolgreichen Abruf je eingerichtetem Postfach. Administratoren sehen über HTTPS zusätzlich den Versandmodus und die Anzahl offener, unklarer und fehlgeschlagener Zustellungen. Die Anzeige liest die Konfiguration und den Stand der Warteschlange. Für einen SMTP-Verbindungstest öffnest du das Versandkonto.
+
+BMS lädt den Status in einem sichtbaren Tab jede Minute und beim Öffnen neu. In der skriptfreien E-Mail-Vorschau öffnen sich die Suche und der Systemstatus als eigene Seiten. Fehlende Messwerte bleiben bis zum ersten Lauf offen. Nach drei Abrufintervallen, frühestens nach fünf Minuten, zeigt BMS überfällige Läufe an. Beim Update auf 0.41.0 die Migration `mailimport.0018_worker_status` ausführen und Webanwendung und `mailbox-worker` auf denselben Stand bringen.
+
 ## Lokaler Start mit Docker Compose
 
 Voraussetzungen sind Docker und Docker Compose v2. Lege beim ersten Start eine lokale Konfiguration aus der Vorlage an:
@@ -119,4 +127,4 @@ Die Meldung muss den erwarteten vollständigen Commit enthalten. Ist der Commit 
 
 Ein annotierter Tag `vMAJOR.MINOR.PATCH` bezeichnet einen geprüften Stand. GitHub Actions wiederholt die PostgreSQL-Tests und veröffentlicht bei Erfolg eine Vorabversion mit dem passenden Abschnitt aus dem [Changelog](CHANGELOG.md) des getaggten Commits. Fehlt der Abschnitt oder ist er leer, verwendet GitHub Actions die Notiz des Tags.
 
-BMS zeigt die Version aus `config/version.py` oben rechts an. Aktualisiere `BMS_VERSION` im Release-Commit und verwende dieselbe Nummer für den Changelog-Eintrag und den Git-Tag mit vorangestelltem `v`.
+BMS zeigt die Version aus `config/version.py` im Systemstatus, unter **Mein Konto** und auf der Anmeldeseite an. Aktualisiere `BMS_VERSION` im Release-Commit und verwende dieselbe Nummer für den Changelog-Eintrag und den Git-Tag mit vorangestelltem `v`.

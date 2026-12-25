@@ -16,6 +16,8 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
         navigation = html.split('aria-label="Hauptnavigation"', 1)[1].split("</nav>", 1)[0]
         self.assertIn('class="workspace-nav-categories"', navigation)
         primary, menus = navigation.split('class="workspace-nav-categories"', 1)
+        self.assertEqual(primary.count('class="portal-icon"'), 7)
+        primary = re.sub(r"<svg\b.*?</svg>\s*", "", primary, flags=re.S)
         self.assertEqual(re.findall(r"<a [^>]+>([^<]+)</a>", primary), [
             "Übersicht", "Buchungen", "Kalender", "Klärung", "Fahrgemeinschaften", "Mail-Eingang", "Statistik",
         ])
@@ -30,7 +32,7 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
             ],
         )
         self.assertNotIn("<details", primary)
-        self.assertContains(response, '>Mein Konto</summary>')
+        self.assertRegex(html, r">\s*Mein Konto</summary>")
         self.assertContains(response, 'href="/konto/passwort/"')
 
     @override_settings(HTTPS=True)
@@ -71,6 +73,17 @@ class WorkspaceNavigationTests(WorkspaceTestCase):
         response = self.client.get("/kalender/")
 
         self.assertContains(response, 'href="/kalender/" aria-current="page"', count=1)
+
+    def test_header_tools_are_distinct_from_local_search_and_available_on_scriptless_pages(self):
+        for path in ("/", "/buchungen/", "/personen/", "/konto/", "/vorschau/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, 'aria-label="Portalsuche"', count=1)
+                self.assertContains(response, 'method="post" action="/suche/" autocomplete="off"', count=1)
+                self.assertContains(response, 'href="/systemstatus/"', count=1)
+                self.assertContains(response, 'id="portal-hits" hidden', count=1)
+                self.assertContains(response, 'id="portal-status" hidden', count=1)
+                self.assertNotContains(response, 'data-system-status="')
 
     def test_account_menu_contains_a_working_csrf_logout(self):
         client = Client(enforce_csrf_checks=True)
@@ -141,6 +154,8 @@ class WorkspaceNavigationPermissionsTests(TestCase):
 
         self.assertContains(response, 'href="/statistik/" aria-current="page"', count=1)
         self.assertNotContains(response, 'href="/buchungen/"')
+        self.assertNotContains(response, 'action="/suche/"')
+        self.assertContains(response, 'href="/systemstatus/"')
 
     def test_booking_readers_need_a_separate_statistics_grant(self):
         self.sign_in_with("view_bookings")
@@ -184,4 +199,6 @@ class WorkspaceNavigationPermissionsTests(TestCase):
         self.assertNotContains(response, "Testbetrieb")
         self.assertContains(response, 'class="version"')
         self.assertNotContains(response, 'aria-label="Hauptnavigation"')
-        self.assertNotContains(response, '>Mein Konto</summary>')
+        self.assertNotContains(response, 'class="workspace-account-menu"')
+        self.assertNotContains(response, 'action="/suche/"')
+        self.assertNotContains(response, 'href="/systemstatus/"')

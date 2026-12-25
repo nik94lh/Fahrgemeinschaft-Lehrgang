@@ -331,6 +331,7 @@ def _sync_selected(client, config: ImapConfig, limit: int) -> SyncSummary:
     processed = outcomes.total() - skipped - unverified
     cursor.last_uid = uids[limit - 1] if len(uids) > limit else last_uid
     cursor.last_sync_at = timezone.now()
+    cursor.last_success_at = cursor.last_sync_at
     cursor.last_sync_ok = True
     cursor.last_sync_error = ""
     cursor.last_processed = processed
@@ -338,7 +339,7 @@ def _sync_selected(client, config: ImapConfig, limit: int) -> SyncSummary:
     cursor.last_unverified = unverified
     cursor.last_has_more = cursor.last_uid < newest_uid
     cursor.save(update_fields=(
-        "uid_validity", "last_uid", "last_sync_at", "last_sync_ok", "last_sync_error",
+        "uid_validity", "last_uid", "last_sync_at", "last_success_at", "last_sync_ok", "last_sync_error",
         "last_processed", "last_skipped", "last_unverified",
         "last_has_more",
     ))
