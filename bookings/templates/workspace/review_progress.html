@@ -1,0 +1,6 @@
+{% if queue.total %}
+    <div class="review-progress">
+        <label for="review-progress">Heute <strong>{{ queue.done }} von {{ queue.total }}</strong> erledigt{% if queue.filtered %} · gefiltert{% endif %}</label>
+        <progress id="review-progress" value="{{ queue.done }}" max="{{ queue.total }}"></progress>
+    </div>
+{% endif %}

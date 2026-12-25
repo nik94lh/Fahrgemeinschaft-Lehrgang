@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.43.0
+
+- Unter **Buchungen → Buchungs-ID** siehst du je Fahrtwoche den Vermittlungsstand, mögliche Hindernisse und den Link zum passenden Vorschlag. Bei einer offenen Klärung oder einem noch ausstehenden Abgleich erkennst du, worauf die Vermittlung wartet.
+- **Klärung** stellt die Daten der Buchung und der eingegangenen E-Mail direkt gegenüber. Unterschiede sind farblich und mit Text markiert.
+- Mit **Speichern und nächster Fall** bleibst du im gewählten Filter. Über **Für später zurückstellen** verschiebst du einen Fall in die gemeinsame Liste **Später**. Er bleibt ungeklärt und zählt weiterhin als offen.
+- Der Tagesfortschritt berücksichtigt die heute abgeschlossenen und alle noch offenen Fälle im aktuellen Filter. Beim Update ergänzt die Migration `bookings.0027_review_deferral` den Zeitpunkt der Zurückstellung.
+
 ## 0.42.0
 
 - Unter **Verwaltung → Benutzer** sind die Rechte wie im Portal sortiert. Wähle eine Vorlage oder stelle die Rechte einzeln zusammen. Die Vergabe von Admin-Rechten erfordert eine zweite Bestätigung.

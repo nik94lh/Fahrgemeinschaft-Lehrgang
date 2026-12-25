@@ -1,0 +1,35 @@
+<section class="panel booking-mediation" aria-labelledby="booking-mediation-title">
+    <div class="booking-mediation-header">
+        <h2 id="booking-mediation-title">{% include "workspace/icon.html" with icon="rides" only %} Fahrgemeinschaft</h2>
+        {% if mediation.complete != None %}
+            <ul class="booking-checks" role="list">
+                <li class="{% if mediation.complete %}check-ok{% endif %}">{% if mediation.complete %}Daten vollständig{% else %}Daten unvollständig{% endif %}</li>
+                <li class="{% if mediation.email %}check-ok{% endif %}">{% if mediation.email %}E-Mail vorhanden{% else %}Persönliche E-Mail fehlt{% endif %}</li>
+                <li class="{% if mediation.confirmed or mediation.completed %}check-ok{% endif %}">{% if mediation.completed %}Lehrgang abgeschlossen{% elif mediation.confirmed %}Buchung bestätigt{% else %}Nicht bestätigt{% endif %}</li>
+            </ul>
+        {% endif %}
+    </div>
+    {% if mediation.reason %}
+        <p class="booking-week">{{ mediation.reason }}</p>
+    {% else %}
+        <ol role="list" class="booking-weeks">
+            {% for week in mediation.weeks %}
+                <li class="booking-week">
+                    <div class="booking-week-period">
+                        {% if mediation.weeks|length > 1 %}<strong>Woche {{ forloop.counter }}</strong>{% endif %}
+                        <time datetime="{{ week.segment.departure_day|date:'Y-m-d' }}">{{ week.segment.departure_day|date:"d.m.Y" }}</time>{% if week.segment.departure_day != week.segment.return_day %} – <time datetime="{{ week.segment.return_day|date:'Y-m-d' }}">{{ week.segment.return_day|date:"d.m.Y" }}</time>{% endif %}
+                    </div>
+                    <div class="booking-week-status">
+                        <span class="status-label status-{{ week.tone }}">{{ week.label }}</span>
+                        {% if week.starts_on %}<span>Vermittlung ab <time datetime="{{ week.starts_on|date:'Y-m-d' }}">{{ week.starts_on|date:"d.m.Y" }}</time></span>{% endif %}
+                        {% if week.group %}<small>Abfrage · {{ week.group }}</small>{% endif %}
+                        {% if week.reply %}<small>Diese Buchung · {{ week.reply }}</small>{% endif %}
+                    </div>
+                    {% if week.case_id %}
+                        <a class="button-link button-link--compact" href="{% url 'ride_detail' week.case_id %}">Vorschlag {{ week.case_id|stringformat:"d" }} öffnen</a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+</section>

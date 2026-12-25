@@ -103,7 +103,8 @@ def _reconcile(
         event.kind = mail.event_type
         event.review_reason = EmailEvent.ReviewReason.UNKNOWN
         event.review_context = {}
-        event.save(update_fields=["kind", "review_reason", "review_context"])
+        event.review_deferred_at = None
+        event.save(update_fields=["kind", "review_reason", "review_context", "review_deferred_at"])
 
     evaluated = created or reclassified
     address_added = False

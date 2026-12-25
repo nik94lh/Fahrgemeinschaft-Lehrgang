@@ -1,0 +1,57 @@
+<section class="panel review-compare" aria-labelledby="review-comparison-title">
+    <div class="review-compare-heading">
+        {% if comparison_seat and workspace_view.bookings %}
+            <h2 id="review-comparison-title">{% if event.seat_id %}Verknüpfte Lehrgangsbuchung{% else %}Mögliche Lehrgangsbuchung{% endif %}</h2>
+            <a class="button-link button-link--compact" href="{% url 'booking_detail' comparison_seat.pk %}">Buchungs-ID {{ comparison_seat.pk|stringformat:"d" }}</a>
+            <span class="status-label status-{{ comparison_seat.status }}">{{ comparison_seat.get_status_display }}</span>
+        {% else %}
+            <h2 id="review-comparison-title">Erkannte Angaben</h2>
+            {% if workspace_view.bookings %}<span class="status-label">Keine Zuordnung</span>{% endif %}
+        {% endif %}
+    </div>
+
+    {% if comparison_rows %}
+        <table class="review-values{% if comparison_seat and workspace_view.bookings %} review-values-paired{% endif %}" role="table" aria-labelledby="review-comparison-title">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">Merkmal</th>
+                    {% if comparison_seat and workspace_view.bookings %}
+                        <th scope="col" role="columnheader">Buchung</th>
+                        <th scope="col" role="columnheader"><span class="visually-hidden">Erkannte Angaben aus der </span>E-Mail</th>
+                    {% else %}
+                        <th scope="col" role="columnheader">E-Mail</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                {% for row in comparison_rows %}
+                    <tr role="row"{% if row.label == "E-Mail-Adresse" %} data-address-row{% endif %}{% if workspace_view.bookings and row.changed %} class="review-changed"{% endif %}>
+                        <th scope="row" role="rowheader">{{ row.label }}{% if workspace_view.bookings and row.changed %} weicht ab{% endif %}</th>
+                        {% if comparison_seat and workspace_view.bookings %}
+                            <td role="cell">{% if row.label == "E-Mail-Adresse" %}<span class="address-source" aria-hidden="true">Buchung</span>{% endif %}{{ row.current|default:"—" }}</td>
+                        {% endif %}
+                        <td role="cell">{% if row.label == "E-Mail-Adresse" %}<span class="address-source" aria-hidden="true">E-Mail</span>{% endif %}{{ row.incoming|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+    {% if recognized.previous_participant_name %}<p>Bisheriger Teilnehmer laut Nachricht <strong>{{ recognized.previous_participant_name }}</strong></p>{% endif %}
+    {% if event.occurred_at %}<p class="quiet">Meldungszeit {{ event.occurred_at|date:"d.m.Y H:i" }} Uhr</p>{% endif %}
+    {% if not has_recognized_data %}
+        <p>Keine Angaben für diesen Import gespeichert. Suche die Originalnachricht im Postfach anhand des Abrufzeitpunkts.</p>
+    {% endif %}
+    {% if actions and event.seat_id and workspace_view.bookings and comparison_seat.status == "confirmed" %}
+        <p class="quiet">Die Vermittlung wartet, bis alle Klärungsfälle dieser Buchung abgeschlossen sind.</p>
+    {% endif %}
+    {% if receipt_id and workspace_view.mail_receipts or address_conflict and comparison_seat.participant_id and workspace_view.bookings %}
+        <div class="review-compare-links">
+            {% if address_conflict and comparison_seat.participant_id and workspace_view.bookings %}
+                <a class="button-link button-link--compact" href="{% url 'booking_participant' comparison_seat.pk %}">Teilnehmerprofil ansehen</a>
+            {% endif %}
+            {% if receipt_id and workspace_view.mail_receipts %}
+                <a class="button-link button-link--compact" href="{% url 'mail_receipt' receipt_id %}">Mail-Eingang ansehen</a>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>

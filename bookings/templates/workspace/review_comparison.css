@@ -1,0 +1,33 @@
+.review-compare { min-inline-size: 0; overflow-wrap: anywhere; }
+.review-compare-heading, .review-compare-links { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.review-compare-heading h2 { margin: 0 auto 0 0; }
+.review-compare p, .review-compare-links { margin-block-start: .7rem; font-size: .92rem; }
+.review-values { table-layout: fixed; margin-block-start: .9rem; }
+.review-values :is(th, td) { padding: .5rem .7rem; white-space: normal; vertical-align: middle; }
+.review-values th:first-child { width: 27%; }
+.review-values tbody th { color: var(--muted); font-weight: 550; }
+.review-values .review-changed > * { background: var(--warning-bg); color: var(--warning); font-weight: 650; }
+.review-values .review-changed th { box-shadow: inset .22rem 0 var(--warning-line); }
+.review-values .address-source { display: none; }
+@media (max-width: 42rem) {
+    .review-values :is(th, td) { padding: .4rem; font-size: .9rem; }
+    .review-values th:first-child { width: 38%; }
+    .review-values-paired, .review-values-paired :is(thead, tbody) { display: block; }
+    .review-values-paired tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .review-values-paired thead th:first-child { display: none; }
+    .review-values-paired thead th:nth-child(2) { border-start-start-radius: .55rem; }
+    .review-values-paired tbody th:first-child { grid-column: 1 / -1; width: auto; border: 0; padding-block-end: 0; }
+    .review-values-paired td { padding-block-start: .1rem; }
+    .review-values-paired .review-changed td:first-of-type { box-shadow: inset .22rem 0 var(--warning-line); }
+}
+@media (max-width: 36rem) {
+    .review-values-paired [data-address-row] td {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 4.1rem minmax(0, 1fr);
+        gap: .35rem;
+        align-items: baseline;
+    }
+    .review-values-paired [data-address-row] .address-source { display: inline; font-size: .79rem; font-weight: 500; }
+    .review-values-paired [data-address-row].review-changed td { box-shadow: inset .22rem 0 var(--warning-line); }
+}

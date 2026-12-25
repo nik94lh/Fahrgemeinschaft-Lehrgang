@@ -1,6 +1,7 @@
 {% extends "workspace/base.html" %}
 {% block title %}Buchungs-ID {{ seat.pk|stringformat:'d' }}{% endblock %}
 {% block page_styles %}
+    {% include "workspace/booking_mediation.css" %}
     .booking-detail-heading { justify-content: start; align-items: center; gap: .6rem; }
     .booking-detail-heading h1 { margin-inline-end: auto; }
     .booking-detail-summary { margin-block-end: 1rem; }
@@ -43,6 +44,7 @@
             <div><dt>Aktueller Buchungsstatus</dt><dd><span class="status-label status-{{ seat.status }}">{{ seat.get_status_display }}</span></dd></div>
         </dl>
     </section>
+    {% if mediation %}{% include "workspace/booking_mediation.html" with mediation=mediation only %}{% endif %}
     <section class="panel" aria-labelledby="booking-timeline">
         <h2 id="booking-timeline">Verlauf dieser Buchung</h2>
         {% if timeline %}

@@ -2,9 +2,15 @@
 {% block main_layout %} class="workspace-main-wide"{% endblock %}
 {% block title %}Klärungsfälle{% endblock %}
 {% block page_styles %}
-    .review-filters { grid-template-columns: minmax(0, 1fr) auto; max-width: 42rem; }
-    .review-queue-count { margin-block-end: .65rem; }
-    .review-queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: .9rem; margin: 0; padding: 0; list-style: none; }
+    {% include "workspace/review_queue.css" %}
+    .review-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .review-toolbar .review-bar { flex: 1 1 34rem; margin: 0; }
+    .review-filters { display: flex; flex: 1 1 31rem; gap: .65rem; align-items: center; }
+    .review-filters label { flex: none; font-weight: 600; }
+    .review-filters select { flex: 1; width: 0; }
+    .review-filters button { width: auto; }
+    .review-filters :is(button,select) { margin: 0; }
+    .review-queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: .9rem; margin: 1rem 0 0; padding: 0; list-style: none; }
     .review-case { display: flex; flex-direction: column; gap: .65rem; height: 100%; padding: 1.1rem; border-inline-start: .25rem solid var(--warning-line); }
     .review-case-meta { font-variant-numeric: tabular-nums; font-size: .875rem; color: var(--muted); }
     .review-case h2 { margin: 0; font-size: 1.15rem; line-height: 1.35; overflow-wrap: anywhere; }
@@ -12,28 +18,39 @@
     .review-case-facts dt { font-size: .8rem; color: var(--muted); }
     .review-case-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-block-start: auto; padding-block-start: .4rem; }
     @media (max-width: 560px) {
-        .review-filters { grid-template-columns: 1fr; }
-        .review-filters button { justify-self: start; width: auto; }
+        .review-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+        .review-filters label { grid-column: 1 / -1; }
+        .review-filters select { width: 100%; }
     }
 {% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Klärungsfälle</h1>
-    <form class="panel filters review-filters" method="get">
-        <label>Grund
-            <select name="grund">
+    {% if queue.notice %}<p role="status" class="notice review-notice">{{ queue.notice }}</p>{% endif %}
+    <div class="panel review-toolbar">
+        <div class="review-bar">
+            <nav class="review-tabs" aria-label="Klärungsfälle">
+                <a href="{{ queue.active_url }}"{% if not queue.deferred %} aria-current="page"{% endif %}>Eingang <span>{{ queue.active }}</span></a>
+                <a href="{{ queue.later_url }}"{% if queue.deferred %} aria-current="page"{% endif %}>Später <span>{{ queue.later }}</span></a>
+            </nav>
+            {% include "workspace/review_progress.html" %}
+        </div>
+        <form class="review-filters" method="get">
+            {% if queue.deferred %}<input type="hidden" name="liste" value="spaeter">{% endif %}
+            <label for="reason-filter">Grund</label>
+            <select id="reason-filter" name="grund">
                 <option value="">Alle Gründe</option>
                 {% for key, label in reason_choices %}<option value="{{ key }}"{% if key == reason %} selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
-        </label>
-        <button type="submit">Filtern</button>
-    </form>
+            <button type="submit">Filtern</button>
+        </form>
+    </div>
     {% if cases %}
-        <p class="quiet review-queue-count">{{ page_obj.paginator.count }} offen</p>
         <ul class="review-queue" role="list">
             {% for case in cases %}
                 <li>
                     <article class="panel review-case" aria-labelledby="review-case-{{ case.event.pk }}">
                         <p class="review-case-meta">{{ case.event.get_kind_display }} · <time datetime="{{ case.event.imported_at|date:'c' }}">{{ case.event.imported_at|date:"d.m.Y, H:i" }}</time></p>
+                        {% if queue.deferred %}<p class="review-case-meta">Zurückgestellt am {{ case.event.review_deferred_at|date:"d.m.Y, H:i" }}</p>{% endif %}
                         <h2 id="review-case-{{ case.event.pk }}">{{ case.event.get_review_reason_display }}</h2>
                         {% if case.participant or case.course or case.school %}
                             <dl class="review-case-facts">
@@ -52,6 +69,11 @@
         </ul>
         {% include "workspace/pagination.html" %}
     {% else %}
-        <p class="panel quiet">{% if reason %}Keine offenen Fälle mit diesem Grund.{% else %}Keine offenen Klärungsfälle.{% endif %}</p>
+        <div class="panel quiet detail-note">
+            {% if queue.deferred %}Keine zurückgestellten Fälle{% if reason %} mit diesem Grund{% endif %}.
+            {% elif queue.later %}Der Eingang ist leer. <a class="button-link button-link--compact" href="{{ queue.later_url }}">Zurückgestellte Fälle ansehen ({{ queue.later }})</a>
+            {% elif reason %}Keine offenen Fälle mit diesem Grund.
+            {% else %}Keine offenen Klärungsfälle.{% endif %}
+        </div>
     {% endif %}
 {% endblock %}

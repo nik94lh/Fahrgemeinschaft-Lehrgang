@@ -18,6 +18,7 @@ from .booking_state import booking_missing_fields
 from .booking_status import booking_status_cards, booking_status_prefetches
 from .models import BookingStatus, EmailEvent, RideCase, School
 from .review_actions import _recognized
+from .review_queue import REASON_LABELS, pending_reviews, queue_params, queue_summary
 from .rides import ride_phase_filters
 from .ride_settings import get_ride_lead_days
 from .visibility import production_mode, visible_events, visible_seats, visible_sessions
@@ -146,15 +147,10 @@ def bookings(request):
 @never_cache
 @require_safe
 def review(request):
-    events = visible_events().filter(state=EmailEvent.State.NEEDS_REVIEW).order_by("-imported_at", "-pk")
-    reason = request.GET.get("grund", "")
-    if reason not in EmailEvent.ReviewReason.values:
-        reason = ""
-    if reason:
-        events = events.filter(review_reason=reason)
-    page_obj = Paginator(events, 25).get_page(request.GET.get("page"))
-    queue_params = {"grund": reason} if reason else {}
-    detail_params = dict(queue_params)
+    params = queue_params(request)
+    page = params.pop("page", 1)
+    page_obj = Paginator(pending_reviews(params), 25).get_page(page)
+    detail_params = dict(params)
     if page_obj.number > 1:
         detail_params["page"] = page_obj.number
     cases = []
@@ -171,8 +167,9 @@ def review(request):
         "section": "review",
         "page_obj": page_obj,
         "cases": cases,
-        "reason": reason,
-        "reason_choices": [(key, label) for key, label in EmailEvent.ReviewReason.choices if key],
-        "querystring": urlencode(queue_params),
+        "queue": queue_summary(request, params),
+        "reason": params.get("grund", ""),
+        "reason_choices": [(key, REASON_LABELS.get(key, label)) for key, label in EmailEvent.ReviewReason.choices if key],
+        "querystring": urlencode(params),
         "detail_querystring": urlencode(detail_params),
     })
