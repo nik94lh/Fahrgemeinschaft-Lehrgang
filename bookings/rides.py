@@ -16,7 +16,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from accounts.access import can_edit, is_workspace_admin
+from accounts.access import can_action, can_edit, is_workspace_admin
 from mailimport import outbound
 from mailimport.participant_settings import get_functional_addresses
 
@@ -244,11 +244,13 @@ def rides(request):
         cases = cases.filter(status=selected_status)
     show_inquiries = not archived and inquiry_controls_available(request)
     manual_inquiries = (
-        not archived and request.is_secure() and can_edit(request.user, "rides") and not get_ride_automation()
+        not archived and request.is_secure() and can_action(request.user, "start_ride_inquiry")
+        and not get_ride_automation()
     )
-    live_manual = manual_inquiries and show_inquiries and outbound.outbound_enabled()
+    may_start_live = manual_inquiries and can_action(request.user, "send_ride_mail")
+    live_manual = may_start_live and show_inquiries and outbound.outbound_enabled()
     outbound_settings_url = ""
-    if manual_inquiries and show_inquiries and not live_manual and is_workspace_admin(request.user):
+    if may_start_live and show_inquiries and not live_manual and is_workspace_admin(request.user):
         outbound_settings_url = reverse("outbound_settings")
     if manual_inquiries:
         cases = cases.annotate(has_uninvited=uninvited_participants())
@@ -285,7 +287,8 @@ def rides(request):
                     case, case.inquiry_participations, now=now, functional_addresses=functional_addresses,
                 )
                 inquiry = _inquiry_summary(case.inquiry_participations, active_ids)
-            show_start = manual_inquiries and can_start and case.has_uninvited
+            may_start = manual_inquiries if case.is_test else may_start_live
+            show_start = may_start and can_start and case.has_uninvited
             blocker = ""
             if show_start and not show_inquiries:
                 blocker = "portal"
@@ -340,7 +343,7 @@ def _status_form(case):
 
 
 @sensitive_variables("rows", "previews")
-def _inquiry_rows(participations, active_ids, *, is_test, now):
+def _inquiry_rows(participations, active_ids, *, is_test, can_send, now):
     rows = []
     for participation in participations:
         previews, messages = [], []
@@ -352,7 +355,7 @@ def _inquiry_rows(participations, active_ids, *, is_test, now):
                 delivery = next(iter(notice.deliveries.all()), None)
                 messages.append(message | {
                     "delivery": delivery,
-                    "can_resend": participation.pk in active_ids and can_resend_ride_notice(notice, now=now),
+                    "can_resend": can_send and participation.pk in active_ids and can_resend_ride_notice(notice, now=now),
                 })
         rows.append({
             "participant_name": participation.participant.name,
@@ -406,7 +409,9 @@ def ride_detail(request, case_id):
     seats = case.seats.filter(visible_seat_condition()).select_related("participant", "session__course").order_by(
         "participant__name", "pk",
     )
-    show_inquiries = round_trip and inquiry_controls_available(request) and can_edit(request.user, "rides")
+    show_inquiries = round_trip and inquiry_controls_available(request) and (
+        can_action(request.user, "start_ride_inquiry") if case.is_test else can_edit(request.user, "rides")
+    )
     now = timezone.now()
     participations = []
     if show_inquiries:
@@ -414,7 +419,9 @@ def ride_detail(request, case_id):
         participations = list(_inquiry_participations().filter(case=case).select_related("case", "session__course")
                               .prefetch_related(related_notices).order_by("pk"))
     active_ids = _active_inquiry_ids(case, participations, now=now)
-    inquiry_rows = _inquiry_rows(participations, active_ids, is_test=case.is_test, now=now)
+    inquiry_rows = _inquiry_rows(
+        participations, active_ids, is_test=case.is_test, can_send=can_action(request.user, "send_ride_mail"), now=now,
+    )
     inquiry_result = request.GET.get("testabfrage" if case.is_test else "abfrage") if show_inquiries else None
     inquiry_messages = INQUIRY_MESSAGES if case.is_test else LIVE_INQUIRY_MESSAGES
     return render(request, "workspace/ride_detail.html", {

@@ -123,18 +123,18 @@
             <button type="submit">Bearbeitungsstand speichern</button>
         </form>
         {% endif %}
-        {% if workspace_edit.rides and round_trip %}
+        {% if round_trip and case.removed_at and workspace_edit.rides %}
             <div class="ride-case-actions">
-                {% if case.removed_at %}
-                    <form method="post" action="{% url 'ride_restore' case.pk %}">
-                        {% csrf_token %}
-                        <input type="hidden" name="verlauf" value="{{ history_mode }}">
-                        {% if history_page %}<input type="hidden" name="page" value="{{ history_page }}">{% endif %}
-                        <button type="submit">Vorschlag wiederherstellen</button>
-                    </form>
-                {% else %}
-                    <a class="button-link ride-case-remove" href="{% url 'ride_remove' case.pk %}{% if history_mode %}?{{ list_query }}{% endif %}">Vorschlag entfernen</a>
-                {% endif %}
+                <form method="post" action="{% url 'ride_restore' case.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="verlauf" value="{{ history_mode }}">
+                    {% if history_page %}<input type="hidden" name="page" value="{{ history_page }}">{% endif %}
+                    <button type="submit">Vorschlag wiederherstellen</button>
+                </form>
+            </div>
+        {% elif round_trip and workspace_actions.delete_rides %}
+            <div class="ride-case-actions">
+                <a class="button-link ride-case-remove" href="{% url 'ride_remove' case.pk %}{% if history_mode %}?{{ list_query }}{% endif %}">Vorschlag entfernen</a>
             </div>
         {% endif %}
     </section>

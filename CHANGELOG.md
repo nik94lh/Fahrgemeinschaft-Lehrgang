@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.42.0
+
+- Unter **Verwaltung → Benutzer** sind die Rechte wie im Portal sortiert. Wähle eine Vorlage oder stelle die Rechte einzeln zusammen. Die Vergabe von Admin-Rechten erfordert eine zweite Bestätigung.
+- Buchungen löschen, Fahrgemeinschaften entfernen, Abfragen starten, Teilnehmermails versenden und Systemstatus ansehen lassen sich separat freigeben. Das Formular zeigt automatisch ergänzte oder entfallende Rechte an.
+- Übersicht und Kalender bieten nur Lesezugriff. Auch für die Vorschau genügt im Livebetrieb das Leserecht.
+- Die Umstellung übernimmt die bisherigen Befugnisse. Bei neuen Konten sind die Zusatzrechte zunächst ausgeschaltet.
+
 ## 0.41.0
 
 - Mit **Strg + K** oder **⌘ + K** findest du Buchungen, Personen, Lehrgänge und Fahrgemeinschaften aus allen für dich freigegebenen Bereichen. Namen und E-Mail-Adressen aus der Portalsuche bleiben aus der URL heraus.

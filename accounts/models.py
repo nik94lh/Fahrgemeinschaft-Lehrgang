@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from .access import SECTIONS, section_actions
+from .access import SECTIONS, SPECIAL_PERMISSIONS, section_actions
 
 
 PERMISSION_LABELS = {"view": "ansehen", "edit": "bearbeiten"}
@@ -17,7 +17,7 @@ class WorkspaceAccess(models.Model):
             (f"{action}_{section}", f"{name} {PERMISSION_LABELS[action]}")
             for section, name in SECTIONS.items()
             for action in section_actions(section)
-        )
+        ) + tuple(SPECIAL_PERMISSIONS.items())
 
 
 class LoginAttemptBucket(models.Model):

@@ -40,10 +40,12 @@
                 {% if not request.user.is_authenticated %}
                     <span class="version">Version {{ bms_version }}</span>
                 {% else %}
-                    <div class="portal-health">
-                        <a class="workspace-menu-trigger" href="{% url 'workspace_status' %}" data-state="unknown" aria-label="Systemstatus"><span>Systemstatus</span></a>
-                        <div class="portal-popover" id="portal-status" hidden></div>
-                    </div>
+                    {% if workspace_actions.view_system_status %}
+                        <div class="portal-health">
+                            <a class="workspace-menu-trigger" href="{% url 'workspace_status' %}" data-state="unknown" aria-label="Systemstatus"><span>Systemstatus</span></a>
+                            <div class="portal-popover" id="portal-status" hidden></div>
+                        </div>
+                    {% endif %}
                     {% if workspace_ride_automation %}
                         <form class="workspace-automation" method="post" action="{% url 'ride_automation' %}">
                             {% csrf_token %}

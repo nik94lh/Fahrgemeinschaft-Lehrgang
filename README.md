@@ -4,11 +4,19 @@ LFM verwaltet Lehrgänge und Buchungen für die Feuerwehren eines Landkreises. D
 
 Der BMS-Arbeitsbereich verwendet persönliche Konten. Die Kopfleiste verlinkt direkt auf Übersicht, Buchungen, Kalender, Fahrgemeinschaften, Klärung, Mail-Eingang und Statistik. Weitere Seiten stehen in den Dropdowns **Stammdaten**, **Fahrten**, **E-Mail** und **Verwaltung**. Unter **Verwaltung → Benutzer** legen Administratoren Konten an und vergeben Bereichsrechte. Unter **Mein Konto** kannst du dein Passwort ändern. Impressum und Datenschutzhinweise stehen für Administratoren unter **Verwaltung → Rechtstexte**. [Erstes Administratorkonto einrichten](docs/ARCHITEKTUR.md#persönliche-konten)
 
+## Benutzer und Rechte
+
+Öffne **Verwaltung → Benutzer → Bearbeiten**. Die Vorlage **Betrachter** umfasst Übersicht, Kalender, Fahrgemeinschaften samt Verlauf und Statistik. **Sachbearbeiter** können zusätzlich Buchungen und Klärungsfälle bearbeiten, Fahrgemeinschaften verwalten sowie Personen, Feuerwehren, Mail-Eingang und Vorschau ansehen. Änderungen an einer Vorlage gelten nur für das ausgewählte Konto.
+
+Unter **Zusatzrechte** vergibst du Löschrechte für Buchungen und Fahrgemeinschaften einzeln. Wer eine echte Teilnehmerabfrage startet, braucht auch das Versandrecht. Mit dem Versandrecht allein darf die Person bei einer laufenden Abfrage Mails erneut senden, sofern sie Fahrgemeinschaften bearbeiten darf. Das Versandkonto selbst bleibt Administratoren vorbehalten.
+
+**Administrator** gewährt Vollzugriff erst nach Bestätigung auf der Folgeseite. Beim Entzug gelten die bisherigen Bereichsrechte wieder. Neu angelegte Administratoren haben bis zur Bestätigung keine Bereichsrechte.
+
 ## Suche und Systemstatus
 
 Mit **Strg + K** oder **⌘ + K** springst du in die Portalsuche. Gib einen Namen, eine E-Mail-Adresse, einen Lehrgang, eine Schule oder eine Nummer ein. `Buchungs-ID 13` und `Fahrt 13` grenzen eine Nummer auf den gewünschten Bereich ein. Die Vorschau zeigt bis zu vier Treffer pro Bereich. Mit den Pfeiltasten wechselst du zwischen den Treffern. Drücke die Eingabetaste im Suchfeld für bis zu 20 Treffer je Bereich. Die Suche verwendet die bestehenden Rechte für Buchungen, Personen, Kalender und Fahrgemeinschaften. Der Suchtext wird per POST übertragen.
 
-Ein Klick auf den Statuspunkt öffnet die letzte Rückmeldung des Hintergrunddienstes und die BMS-Version. Mit den jeweiligen Rechten siehst du auch den letzten vollständigen Fahrgemeinschaftsabgleich und über HTTPS den letzten erfolgreichen Abruf je eingerichtetem Postfach. Administratoren sehen über HTTPS zusätzlich den Versandmodus und die Anzahl offener, unklarer und fehlgeschlagener Zustellungen. Die Anzeige liest die Konfiguration und den Stand der Warteschlange. Für einen SMTP-Verbindungstest öffnest du das Versandkonto.
+Mit dem Zusatzrecht **Systemstatus ansehen** öffnest du über den Statuspunkt die letzte Rückmeldung des Hintergrunddienstes und die BMS-Version. Mit den jeweiligen Rechten siehst du auch den letzten vollständigen Fahrgemeinschaftsabgleich und über HTTPS den letzten erfolgreichen Abruf je eingerichtetem Postfach. Administratoren sehen über HTTPS zusätzlich den Versandmodus und die Anzahl offener, unklarer und fehlgeschlagener Zustellungen. Die Anzeige liest die Konfiguration und den Stand der Warteschlange. Für einen SMTP-Verbindungstest öffnest du das Versandkonto.
 
 BMS lädt den Status in einem sichtbaren Tab jede Minute und beim Öffnen neu. In der skriptfreien E-Mail-Vorschau öffnen sich die Suche und der Systemstatus als eigene Seiten. Fehlende Messwerte bleiben bis zum ersten Lauf offen. Nach drei Abrufintervallen, frühestens nach fünf Minuten, zeigt BMS überfällige Läufe an. Beim Update auf 0.41.0 die Migration `mailimport.0018_worker_status` ausführen und Webanwendung und `mailbox-worker` auf denselben Stand bringen.
 

@@ -122,7 +122,7 @@ class WorkspaceAccessTests(TestCase):
         self.assertFalse(response.context["workspace_edit"]["bookings"])
 
     def test_workspace_administration_is_superuser_only(self):
-        self.grant(self.staff, "edit_overview")
+        self.grant(self.staff, "view_overview")
         self.client.force_login(self.staff)
 
         self.assertEqual(self.client.get("/benutzer/").status_code, 403)

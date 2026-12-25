@@ -17,12 +17,26 @@ SECTIONS = {
     "workspace_settings": "Vermittlung",
 }
 HTTPS_SECTIONS = frozenset({"mailbox", "mail_receipts"})
-READ_ONLY_SECTIONS = frozenset({"people", "statistics"})
+READ_ONLY_SECTIONS = frozenset({"overview", "calendar", "people", "statistics"})
+SPECIAL_PERMISSIONS = {
+    "delete_bookings": "Buchungen löschen",
+    "delete_rides": "Fahrgemeinschaften entfernen",
+    "start_ride_inquiry": "Teilnehmerabfragen starten",
+    "send_ride_mail": "Teilnehmermails versenden",
+    "view_system_status": "Systemstatus ansehen",
+}
+ACTION_SECTIONS = {
+    "delete_bookings": "bookings",
+    "delete_rides": "rides",
+    "start_ride_inquiry": "rides",
+    "send_ride_mail": "rides",
+}
+
 PRIMARY_NAVIGATION = ("overview", "bookings", "calendar", "review", "rides", "mail_receipts", "statistics")
 NAVIGATION_GROUPS = (
-    ("Lehrgänge", ("overview", "bookings", "calendar", "people", "brigades", "review")),
-    ("Fahrten", ("rides", "ride_history", "statistics")),
-    ("E-Mail", ("mail_receipts", "preview", "mailbox", "outbound_settings")),
+    ("Stammdaten", ("people", "brigades")),
+    ("Fahrten", ("ride_history",)),
+    ("E-Mail", ("preview", "mailbox", "outbound_settings")),
     ("Verwaltung", ("account_list", "workspace_settings", "ride_text_editor", "admin_mfa_policy", "legal_settings_save")),
 )
 NAVIGATION_LABELS = SECTIONS | {
@@ -70,6 +84,18 @@ def can_view(user, section):
     return _has_section_permission(user, section, "view") or can_edit(user, section)
 
 
+def can_action(user, action):
+    if action not in SPECIAL_PERMISSIONS or not is_active_user(user):
+        return False
+    if user.is_superuser:
+        return True
+    if f"accounts.{action}" not in user.get_user_permissions():
+        return False
+    # A standalone extra grant must never confer access to the underlying data.
+    section = ACTION_SECTIONS.get(action)
+    return section is None or can_edit(user, section)
+
+
 def can_search(user):
     return any(can_view(user, section) for section in ("bookings", "people", "calendar", "rides"))
 
@@ -105,13 +131,14 @@ def workspace_permissions(request):
     }
     groups = []
     for label, pages in NAVIGATION_GROUPS:
-        links = [navigation_links[page] for page in pages if page in navigation_links and page not in PRIMARY_NAVIGATION]
+        links = [navigation_links[page] for page in pages if page in navigation_links]
         if links:
-            groups.append({"label": "Stammdaten" if label == "Lehrgänge" else label, "links": links})
+            groups.append({"label": label, "links": links})
     return {
         "workspace_view": view_permissions,
         "workspace_can_search": can_search(user),
         "workspace_edit": edit_permissions,
+        "workspace_actions": {key: can_action(user, key) for key in SPECIAL_PERMISSIONS},
         "workspace_admin": admin,
         "workspace_secure": secure,
         "workspace_home": home_url(user),

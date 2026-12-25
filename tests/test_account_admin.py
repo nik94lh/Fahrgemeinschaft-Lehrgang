@@ -197,7 +197,7 @@ class AccountAdministrationTests(TestCase):
         self.client.force_login(self.admin)
         account_permissions = Permission.objects.filter(content_type__app_label="accounts")
         group = Group.objects.create(name="test-legacy-group")
-        group.permissions.add(account_permissions.get(codename="edit_calendar"))
+        group.permissions.add(account_permissions.get(codename="view_calendar"))
         self.member.groups.add(group)
         self.member.user_permissions.add(account_permissions.get(codename="edit_bookings"))
         edit_url = f"/benutzer/{self.member.pk}/"

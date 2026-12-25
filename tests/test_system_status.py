@@ -45,6 +45,29 @@ class SystemStatusTests(WorkspaceTestCase):
         self.assertEqual(self.client.post(reverse("workspace_status"), secure=True).status_code, 405)
         self.client.logout()
         self.assertEqual(self.fragment().status_code, 401)
+        anonymous = self.client.get(reverse("workspace_status"), secure=True)
+        self.assertRedirects(anonymous, "/anmelden/?next=/systemstatus/", fetch_redirect_response=False)
+
+    def test_domain_grants_do_not_open_status_and_revocation_applies_to_next_request(self):
+        user = get_user_model().objects.create_user("mail-and-rides")
+        grants = Permission.objects.filter(content_type__app_label="accounts")
+        user.user_permissions.add(*grants.filter(codename__in=["edit_mailbox", "edit_rides"]))
+        self.client.force_login(user)
+        path = reverse("workspace_status")
+        grant = grants.get(codename="view_system_status")
+
+        self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+        self.assertEqual(self.fragment().status_code, 403)
+
+        user.user_permissions.add(grant)
+        self.assertContains(self.client.get(path, secure=True), "Hintergrunddienst")
+        self.assertContains(self.fragment(), "Abgleich der Fahrgemeinschaften")
+
+        user.user_permissions.remove(grant)
+        self.assertNotContains(self.client.get("/konto/", secure=True), 'class="portal-health"')
+        response = self.fragment()
+        self.assertNotContains(response, "Hintergrunddienst", status_code=403)
+        self.assertIn("no-store", response.headers["Cache-Control"])
 
     @override_settings(ALLOWED_HOSTS=["mitfahren.example.org"], RIDE_PORTAL_HOST="mitfahren.example.org")
     def test_ride_portal_cannot_open_workspace_status(self):
@@ -55,6 +78,9 @@ class SystemStatusTests(WorkspaceTestCase):
         additional_mailbox_setting()
         self.fresh_worker(issues=["imap:2", "smtp", "matching"])
         user = get_user_model().objects.create_user("status-only")
+        user.user_permissions.add(Permission.objects.get(
+            content_type__app_label="accounts", codename="view_system_status",
+        ))
         self.client.force_login(user)
         response = self.fragment()
         self.assertContains(response, "Hintergrunddienst")

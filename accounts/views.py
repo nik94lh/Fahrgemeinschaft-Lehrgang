@@ -5,11 +5,13 @@ from django.conf import settings
 from django.contrib.auth import get_user_model, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth.models import Permission
 from django.contrib.auth.views import LoginView, PasswordChangeView, redirect_to_login
 from django.core.signing import Signer
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
+from django.db.models import Prefetch
 from django.http import Http404
 from django.middleware.csrf import rotate_token
 from django.shortcuts import get_object_or_404, redirect, render
@@ -26,6 +28,7 @@ from .access import can_view, home_url, is_workspace_admin
 from .forms import AccountAdminRoleForm, AccountCreateForm, AccountEditForm
 from .login_throttle import login_retry_after
 from .mfa import CHALLENGE_SECONDS, LOGIN_CHALLENGE, factor_for, setup_required
+from .rights import ROLE_CHOICES, matching_template, rights_values
 from .sessions import (
     account_session_revision,
     remember_session_revision,
@@ -158,14 +161,32 @@ def account_home(request):
 @administrator_required
 @require_safe
 def account_list(request):
-    users = User.objects.order_by("username", "pk")
+    permissions = Permission.objects.filter(
+        content_type__app_label="accounts", content_type__model="workspaceaccess",
+    ).only("codename")
+    users = User.objects.order_by("username", "pk").prefetch_related(
+        Prefetch("user_permissions", queryset=permissions, to_attr="portal_permissions"),
+    )
+    page = Paginator(users, 25).get_page(request.GET.get("page"))
+    labels = dict(ROLE_CHOICES)
+    for account in page:
+        codes = {permission.codename for permission in account.portal_permissions}
+        account.role_label = labels["admin" if account.is_superuser else matching_template(rights_values(codes))]
     return render(request, "accounts/list.html", {
         "section": "account_list",
-        "page_obj": Paginator(users, 25).get_page(request.GET.get("page")),
+        "page_obj": page,
         "saved": request.GET.get("gespeichert") == "1",
         "role_saved": request.GET.get("rolle") == "1",
         "password_reset": request.GET.get("passwort") == "1",
     })
+
+
+def _account_saved(form):
+    if form.cleaned_data.get("role_template") == "admin":
+        # Changing the template never promotes a user. A fresh, signed confirmation
+        # on the admin-role page is still required, including after account creation.
+        return redirect("account_admin_role", user_id=form.instance.pk)
+    return redirect(f"{reverse('account_list')}?gespeichert=1")
 
 
 @sensitive_post_parameters("password1", "password2")
@@ -185,7 +206,7 @@ def account_create(request):
                 raise
             form.add_error("username", "Dieser Benutzername ist bereits vergeben.")
         else:
-            return redirect(f"{reverse('account_list')}?gespeichert=1")
+            return _account_saved(form)
     return render(request, "accounts/form.html", {
         "section": "account_list", "title": "Benutzer anlegen", "form": form, "creating": True,
     }, status=400 if request.method == "POST" else 200)
@@ -219,7 +240,7 @@ def account_edit(request, user_id):
                     # Reactivation also covers accounts disabled before revisions existed.
                     revoke_account_sessions(user)
                 form.save_rights(user)
-                return redirect(f"{reverse('account_list')}?gespeichert=1")
+                return _account_saved(form)
     else:
         user = _managed_account(request, user_id)
         form = AccountEditForm(instance=user)

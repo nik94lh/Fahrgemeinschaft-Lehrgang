@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import Client, TestCase, override_settings
 
+from config.version import BMS_VERSION
 from tests.workspace_client import WorkspaceTestCase
 
 
@@ -155,7 +156,25 @@ class WorkspaceNavigationPermissionsTests(TestCase):
         self.assertContains(response, 'href="/statistik/" aria-current="page"', count=1)
         self.assertNotContains(response, 'href="/buchungen/"')
         self.assertNotContains(response, 'action="/suche/"')
+        self.assertNotContains(response, 'href="/systemstatus/"')
+
+    def test_account_menu_and_version_without_search_or_status(self):
+        self.sign_in_with()
+        response = self.client.get("/konto/")
+        self.assertContains(response, 'class="workspace-account-menu"')
+        self.assertContains(response, f"Version {BMS_VERSION}", count=1)
+        self.assertNotContains(response, 'action="/suche/"')
+        self.assertNotContains(response, 'class="portal-health"')
+        self.assertNotContains(response, 'id="portal-status"')
+        self.assertNotContains(response, 'aria-label="Hauptnavigation"')
+
+    def test_status_is_independent_of_search_and_section_navigation(self):
+        self.sign_in_with("view_system_status")
+        response = self.client.get("/konto/")
         self.assertContains(response, 'href="/systemstatus/"')
+        self.assertContains(response, 'id="portal-status" hidden')
+        self.assertNotContains(response, 'action="/suche/"')
+        self.assertNotContains(response, 'aria-label="Hauptnavigation"')
 
     def test_booking_readers_need_a_separate_statistics_grant(self):
         self.sign_in_with("view_bookings")
