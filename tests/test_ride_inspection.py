@@ -71,10 +71,12 @@ class RideInspectionTests(WorkspaceTestCase):
             if "view_rides" in grants or "edit_rides" in grants:
                 for url in (reverse("rides"), reverse("ride_detail", args=[self.case.pk])):
                     self.assertEqual(self.url in self.client.get(url, secure=True).content.decode(), allowed)
+        self.assertContains(self.client.get(self.url, secure=True), '<a class="portal-brand" href="/fahrgemeinschaften/"')
         self.assertEqual(self.client.post(reverse("ride_detail", args=[self.case.pk]), secure=True).status_code, 403)
 
     def test_before_inquiry_preserves_only_known_navigation_without_creating_an_invitation(self):
         response = self.client.get(self.url, {"phase": "ready", "page": 2, "next": "https://example.invalid"}, secure=True)
+        self.assertContains(response, '<a class="portal-brand" href="/"', count=1)
         self.assertContains(response, "noch keine Einladung")
         self.assertNotContains(response, "example.invalid")
         self.assertEqual(response.context["back_url"], reverse("rides") + "?phase=ready&page=2")

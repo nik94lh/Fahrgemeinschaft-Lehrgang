@@ -60,6 +60,11 @@ class InfoPageTests(TestCase):
                         with self.assertRaises(SystemExit):
                             installer.updated_config(changed, PAGE)
 
+    def test_static_logo_links_to_its_own_home_only(self):
+        self.assertEqual(PAGE.count("<a "), 1)
+        self.assertIn('<a class="brand" href="/" aria-label="BMS – Zur Startseite"', PAGE)
+        self.assertNotIn("portal.bms-ab.de", PAGE)
+
     def test_public_page_embeds_the_same_favicon_as_portal_and_participants(self):
         project = SCRIPT.parent.parent
         icon = (project / "bookings/templates/ride_portal/favicon.html").read_text(encoding="utf-8").strip()

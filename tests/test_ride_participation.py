@@ -172,6 +172,14 @@ class RideParticipationFlowTests(TestCase):
             list(expected),
         )
 
+    def test_logo_returns_to_the_current_participation_without_redeeming_another_code(self):
+        entry, code = self.start()[0]
+        self.login(self.client, code)
+        page = self.page(self.client)
+        self.assertContains(page, f'<a class="portal-brand" href="{PORTAL}"', count=1)
+        self.assertNotContains(page, code)
+        self.assertEqual(self.page(self.client).context["participation"].pk, entry.pk)
+
     def test_pilot_only_invites_test_bookings_into_local_outbox(self):
         invitations = self.start()
 

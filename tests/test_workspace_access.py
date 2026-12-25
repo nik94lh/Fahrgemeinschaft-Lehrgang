@@ -156,6 +156,7 @@ class WorkspaceAccessTests(TestCase):
         self.assertTrue(response.context["workspace_view"]["bookings"])
         self.assertTrue(response.context["workspace_edit"]["bookings"])
         self.assertFalse(response.context["workspace_view"]["overview"])
+        self.assertContains(self.client.get("/konto/"), '<a class="workspace-chrome-brand" href="/buchungen/"')
         self.assertEqual(response.context["workspace_home"], "/buchungen/")
 
     def test_preview_viewer_can_parse_and_download_without_importing(self):

@@ -38,6 +38,8 @@ main {
 }
 .brand {
     grid-area: brand;
+    width: fit-content;
+    text-decoration: none;
     display: flex;
     align-items: center;
     gap: .22em;
@@ -144,7 +146,7 @@ p + p { margin-top: 1em; }
 </head>
 <body>
 <main>
-<div class="brand">
+<a class="brand" href="/" aria-label="BMS – Zur Startseite" title="Zur Startseite">
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
         <rect width="36" height="36" rx="10" fill="currentColor"/>
         <g fill="none" stroke="white" stroke-width="2.2">
@@ -154,7 +156,7 @@ p + p { margin-top: 1em; }
         </g>
     </svg>
     <strong>BMS</strong>
-</div>
+</a>
 <h1>Gemeinsam <span>zum Lehrgang.</span></h1>
 <div class="copy">
     <p>Du startest zu Hause, im Nachbarort steigt jemand zu und schon geht’s gemeinsam zur Feuerwehrschule. BMS vermittelt solche Fahrgemeinschaften im ganzen Landkreis.</p>

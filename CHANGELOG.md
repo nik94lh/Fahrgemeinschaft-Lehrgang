@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.44.1
+
+- Das BMS-Logo führt auch in der Fahrgemeinschaftseinsicht, bei Mitfahren und auf den Rechtstextseiten zur jeweiligen Startseite. Im Verwaltungsportal bleibt die erste freigegebene Seite das Ziel. Bei Mitfahren bleibt eine aktive Teilnahme geöffnet.
+- Die separat über Caddy ausgelieferte Infoseite enthält in der aktualisierten Vorlage einen Logo-Link zur eigenen Startseite.
+
 ## 0.44.0
 
 - Das Menü **Seiten** im Kopfbereich öffnet Mitfahren, die öffentliche BMS-Startseite und veröffentlichte Rechtstexte in eigenen Tabs.
