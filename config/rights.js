@@ -2,7 +2,7 @@
     "use strict";
     const form = document.getElementById("rights-form");
     if (!form) return;
-    const {presets, parents, bookingDependents, live} = JSON.parse(document.getElementById("rights-config").textContent);
+    const {presets, requirements, bookingDependents, live} = JSON.parse(document.getElementById("rights-config").textContent);
     const fields = form.elements;
     const selection = document.getElementById("rights-selection");
     const notice = document.getElementById("rights-feedback");
@@ -53,9 +53,10 @@
             updates.push("„" + label + "“ " + (checked ? "aktiviert" : "deaktiviert"));
         }
 
-        for (const [key, parent] of Object.entries(parents)) {
-            if (changed === action(key) && changed.checked) setLevel(parent, "edit");
-            if (changed === access(parent) && changed.value !== "edit") setAction(key, false);
+        for (const [key, [parent, level]] of Object.entries(requirements)) {
+            if ([level, "edit"].includes(access(parent).value)) continue;
+            if (changed === action(key) && changed.checked) setLevel(parent, level);
+            if (changed === access(parent)) setAction(key, false);
         }
         if (live) {
             if (changed === action("start_ride_inquiry") && changed.checked) setAction("send_ride_mail", true);

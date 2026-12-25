@@ -61,7 +61,11 @@
             <p class="back-link"><a href="{% url 'rides' %}{% if list_query %}?{{ list_query }}{% endif %}">‹ Zurück zu den Fahrgemeinschaftsvorschlägen</a></p>
         {% endif %}
         <h1 class="ride-heading">Fahrgemeinschaftsvorschlag {{ case.pk }}</h1>
-        <p class="intro">{{ case.get_school_display }}</p>
+        <p class="intro">{{ case.get_school_display }}
+            {% if workspace_secure and workspace_actions.inspect_rides and mediation.can_inspect %}
+                <a class="button-link button-link--compact" href="{% url 'ride_inspection' case.pk %}?von=details{% if list_query %}&amp;{{ list_query }}{% endif %}">Teilnehmeransicht einsehen</a>
+            {% endif %}
+        </p>
     {% else %}
         <p class="back-link"><a href="{% url 'rides' %}?{{ list_query }}">‹ Zurück zu den früheren Einzelstrecken</a></p>
         <h1>Frühere Einzelstrecke {{ case.pk }}</h1>

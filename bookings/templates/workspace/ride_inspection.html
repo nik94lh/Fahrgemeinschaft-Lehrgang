@@ -1,0 +1,66 @@
+{% if request.META.HTTP_X_BMS_LIVE != "1" %}
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="format-detection" content="telephone=no">
+    <title>Teilnehmeransicht · BMS</title>
+    <link rel="icon" href="{% url 'favicon' %}?v={{ bms_version }}">
+    <style>
+        {% include "ride_portal/style.css" %}
+        {% include "workspace/ride_inspection.css" %}
+    </style>
+    <script src="{% url 'live_script' %}?v={{ bms_version }}" defer></script>
+</head>
+<body class="portal-page portal-signed">
+    <header class="portal-header">
+        <div class="portal-width">
+            <div class="portal-brand"><strong>{% include "workspace/brand_mark.html" %}BMS</strong></div>
+            <a class="inspection-back" href="{{ back_url }}">‹ {% if from_details %}Zurück zu den Details{% else %}Fahrgemeinschaften{% endif %}</a>
+        </div>
+    </header>
+    <p id="live-update-status" class="portal-width portal-note" role="status" aria-atomic="true"></p>
+{% endif %}
+    {% load l10n %}
+    <main class="portal-width" data-inspection-seat="{{ selected.id|unlocalize }}">
+        <div class="inspection-title">
+            <h1>Teilnehmeransicht</h1>
+            <span class="inspection-mode">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+                </svg>Nur lesen
+            </span>
+        </div>
+        <p class="inspection-info">{{ participation.case.get_school_display }} · {{ participation.case.travel_date|date:"d.m.Y" }} – {{ participation.case.return_date|date:"d.m.Y" }}</p>
+        <div class="inspection-layout">
+            <nav aria-label="Ansicht wechseln" data-live-region="people">
+                <h2>Person auswählen</h2>
+                <ul role="list">
+                    {% for person in people %}
+                        <li>
+                            <a href="{{ person.url }}#ansicht"{% if person.id == selected.id %} aria-current="true"{% endif %}>
+                                <span><strong>{{ person.name }}</strong><small>Buchungs-ID {{ person.id }}</small></span>
+                                <span class="inspection-status" data-answer="{{ person.answer }}">{{ person.status }}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </nav>
+            <section data-live-region="view" id="ansicht" aria-labelledby="selected-person" tabindex="-1">
+                <h2 id="selected-person">Ansicht von {{ selected.name }}</h2>
+                {% include "ride_portal/overview.html" %}
+                {% if selected.answer == "pending" %}
+                    <section class="portal-panel">
+                        <h3>{{ portal_text.reply_question }}</h3>
+                        <p class="portal-note">Die Antwort steht noch aus.</p>
+                    </section>
+                {% endif %}
+                <p class="portal-note inspection-privacy">Kontaktdaten sind ausgeblendet. Die Einsicht verändert keine Rückmeldung und löst keine E-Mail aus.</p>
+            </section>
+        </div>
+    </main>
+{% if request.META.HTTP_X_BMS_LIVE != "1" %}
+</body>
+</html>
+{% endif %}

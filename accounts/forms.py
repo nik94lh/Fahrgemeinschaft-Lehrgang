@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import Permission
 
-from .access import ACTION_SECTIONS, NAVIGATION_LABELS, SECTIONS, SPECIAL_PERMISSIONS, section_actions
+from .access import ACTION_REQUIREMENTS, NAVIGATION_LABELS, SECTIONS, SPECIAL_PERMISSIONS, section_actions
 from .rights import (
     ACCESS_GROUPS, PRESETS, ROLE_CHOICES, booking_dependents, matching_template, preset_values, rights_values,
 )
@@ -82,7 +82,7 @@ class WorkspaceRightsMixin:
     def rights_config(self):
         return {
             "presets": {role: preset_values(role) for role in PRESETS},
-            "parents": ACTION_SECTIONS,
+            "requirements": ACTION_REQUIREMENTS,
             "bookingDependents": booking_dependents(),
             "live": settings.BMS_PRODUCTION,
         }
@@ -100,17 +100,18 @@ class WorkspaceRightsMixin:
 
         # A form opened before the upgrade had no checkboxes. Keep existing grants
         # only while their prerequisite is still present.
-        if not self.data.get("actions_present") and not self.data.get("role_template"):
-            for action in SPECIAL_PERMISSIONS:
-                name = f"action_{action}"
-                parent = ACTION_SECTIONS.get(action)
-                if name not in self.data and (not parent or data.get(f"access_{parent}") == "edit"):
-                    data[name] = self.current[name]
-
-        for action, parent in ACTION_SECTIONS.items():
+        legacy = not self.data.get("actions_present") and not self.data.get("role_template")
+        for action in SPECIAL_PERMISSIONS:
             name = f"action_{action}"
-            if data.get(name) and data.get(f"access_{parent}") != "edit":
-                self.add_error(name, f"Wähle für „{SECTIONS[parent]}“ die Stufe „Bearbeiten“.")
+            if action in ACTION_REQUIREMENTS:
+                parent, level = ACTION_REQUIREMENTS[action]
+                if data.get(f"access_{parent}") not in (level, "edit"):
+                    if data.get(name):
+                        required = "mindestens „Ansehen“" if level == "view" else "die Stufe „Bearbeiten“"
+                        self.add_error(name, f"Wähle für „{SECTIONS[parent]}“ {required}.")
+                    continue
+            if legacy and name not in self.data:
+                data[name] = self.current[name]
         if settings.BMS_PRODUCTION and data.get("action_start_ride_inquiry") and not data.get("action_send_ride_mail"):
             self.add_error("action_start_ride_inquiry", "Zum Starten muss auch der Versand von Teilnehmermails erlaubt sein.")
         if data.get("access_bookings") != "edit":

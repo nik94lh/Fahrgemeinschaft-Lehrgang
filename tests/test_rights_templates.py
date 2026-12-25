@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import Client, TestCase, override_settings
 
-from accounts.access import SECTIONS, SPECIAL_PERMISSIONS
+from accounts.access import SECTIONS, SPECIAL_PERMISSIONS, can_action
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -31,7 +31,7 @@ class RightsTemplateTests(TestCase):
         response = self.client.post("/benutzer/neu/", {
             "username": "rights-new", "password1": password, "password2": password,
             "role_template": "operator", "is_superuser": "on", "action_delete_bookings": "on",
-            "access_mailbox": "edit", "action_send_ride_mail": "on",
+            "access_mailbox": "edit", "action_send_ride_mail": "on", "action_inspect_rides": "on",
         })
         self.assertRedirects(response, "/benutzer/?gespeichert=1")
         user = get_user_model().objects.get(username="rights-new")
@@ -44,6 +44,33 @@ class RightsTemplateTests(TestCase):
         self.assertContains(self.client.get("/benutzer/"), "Sachbearbeiter")
         form = self.client.get(f"/benutzer/{user.pk}/").context["form"]
         self.assertEqual(form["role_template"].value(), "operator")
+
+    @override_settings(HTTPS=True)
+    def test_inspection_requires_an_explicit_extra_grant_and_only_read_access(self):
+        response = self.client.get(self.url, secure=True)
+        self.assertContains(response, "Teilnehmeransicht einsehen")
+        self.assertTrue(response.context["workspace_actions"]["inspect_rides"])
+        self.assertTrue(response.context["workspace_secure"])
+        self.assertFalse(response.context["form"]["action_inspect_rides"].value())
+        browser = Client()
+        browser.force_login(self.member)
+        rights = self.rights(access_rides="view", action_inspect_rides="on")
+        self.assertRedirects(self.client.post(self.url, rights), "/benutzer/?gespeichert=1")
+        self.assertEqual(self.grants(), {"view_rides", "inspect_rides"})
+        for secure in (True, False):
+            context = browser.get("/fahrgemeinschaften/", secure=secure).context
+            self.assertEqual(context["workspace_secure"], secure)
+            self.assertTrue(context["workspace_actions"]["inspect_rides"])
+            self.assertFalse(context["workspace_edit"]["rides"])
+        self.assertEqual(self.client.get(self.url).context["form"]["role_template"].value(), "custom")
+        self.assertRedirects(self.client.post(self.url, self.rights(access_rides="edit")), "/benutzer/?gespeichert=1")
+        self.assertFalse(browser.get("/fahrgemeinschaften/", secure=True).context["workspace_actions"]["inspect_rides"])
+
+    def test_inspection_grant_alone_does_not_allow_access(self):
+        self.member.user_permissions.add(Permission.objects.get(
+            content_type__app_label="accounts", codename="inspect_rides",
+        ))
+        self.assertFalse(can_action(self.member, "inspect_rides"))
 
     def test_admin_template_requires_separate_confirmation_and_preserves_fallback(self):
         self.client.post(self.url, {"role_template": "viewer", "is_active": "on"})
@@ -118,6 +145,7 @@ class RightsTemplateTests(TestCase):
             {"access_review": "edit"}, {"access_mail_receipts": "edit"},
             {"access_bookings": "view", "action_delete_bookings": "on"},
             {"access_rides": "view", "action_delete_rides": "on"},
+            {"action_inspect_rides": "on"},
             {"access_rides": "edit", "action_start_ride_inquiry": "on"},
             {"action_send_ride_mail": "on"}, {"role_template": "unknown"},
             {"role_template": "admin", "is_active": ""},

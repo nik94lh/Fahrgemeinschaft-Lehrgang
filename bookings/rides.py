@@ -98,12 +98,22 @@ def _ride_window_end(*, now: datetime, lead_days: int) -> date:
     return timezone.localdate(now, timezone=BERLIN) + timedelta(days=lead_days)
 
 
+def upcoming_rides(now):
+    return ride_scope() & Q(
+        direction=RideCase.ROUND_TRIP, currently_matches=True, removed_at__isnull=True, earliest__gt=now,
+    ) & ~Q(status=RideCase.Status.CLOSED)
+
+
+def ongoing_rides(now):
+    return ride_scope() & Q(
+        direction=RideCase.ROUND_TRIP, removed_at__isnull=True, earliest__lte=now, return_latest__gt=now,
+    ) & ~Q(status=RideCase.Status.CLOSED)
+
+
 def ride_phase_filters(*, now: datetime, lead_days: int) -> tuple[Q, dict[str, Q]]:
     """Return shared eligibility and the two phase predicates for the proposal list and dashboard."""
     window_end = _ride_window_end(now=now, lead_days=lead_days)
-    eligible = ride_scope() & Q(
-        direction=RideCase.ROUND_TRIP, currently_matches=True, removed_at__isnull=True, earliest__gt=now,
-    ) & ~Q(status=RideCase.Status.CLOSED)
+    eligible = upcoming_rides(now)
     return eligible, {"ready": Q(travel_date__lte=window_end), "standby": Q(travel_date__gt=window_end)}
 
 
@@ -112,6 +122,10 @@ class _Mediation:
     state: str
     label: str
     starts_on: date | None = None
+
+    @property
+    def can_inspect(self):
+        return self.state in {"started", "ready", "standby"}
 
 
 def _mediation(case: RideCase, *, now: datetime, lead_days: int) -> _Mediation:
@@ -218,9 +232,7 @@ def rides(request):
         cases = RideCase.objects.filter(ride_scope()).exclude(direction=RideCase.ROUND_TRIP)
     else:
         eligible, phases = ride_phase_filters(now=now, lead_days=lead_days)
-        ongoing = ride_scope() & Q(
-            direction=RideCase.ROUND_TRIP, removed_at__isnull=True, earliest__lte=now, return_latest__gt=now,
-        ) & ~Q(status=RideCase.Status.CLOSED)
+        ongoing = ongoing_rides(now)
         cases = RideCase.objects.filter(eligible | ongoing)
         active_count = cases.count()
         past_cases = completed_ride_cases(now=now)

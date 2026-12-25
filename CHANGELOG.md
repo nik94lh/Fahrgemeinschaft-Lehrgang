@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.44.0
+
+- Das Menü **Seiten** im Kopfbereich öffnet Mitfahren, die öffentliche BMS-Startseite und veröffentlichte Rechtstexte in eigenen Tabs.
+- Mit **Einsicht** auf der Kachel oder in den Details einer aktuellen Fahrgemeinschaft siehst du die Fahrt aus Sicht einer ausgewählten Person. Du erkennst, welche Kontakte sichtbar sind und welche Kontaktwege sie freigegeben haben. Die persönlichen Kontaktdaten bleiben verborgen.
+- Die Einsicht verbraucht keinen Zugangscode und löst weder Antworten noch E-Mails aus. Sie steht Administratoren und ausdrücklich berechtigten Konten zur Verfügung. Die Migration `accounts.0011_ride_inspection_permission` ergänzt das neue Zusatzrecht.
+
 ## 0.43.0
 
 - Unter **Buchungen → Buchungs-ID** siehst du je Fahrtwoche den Vermittlungsstand, mögliche Hindernisse und den Link zum passenden Vorschlag. Bei einer offenen Klärung oder einem noch ausstehenden Abgleich erkennst du, worauf die Vermittlung wartet.

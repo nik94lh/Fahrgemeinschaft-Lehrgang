@@ -12,6 +12,14 @@ Unter **Zusatzrechte** vergibst du Löschrechte für Buchungen und Fahrgemeinsch
 
 **Administrator** gewährt Vollzugriff erst nach Bestätigung auf der Folgeseite. Beim Entzug gelten die bisherigen Bereichsrechte wieder. Neu angelegte Administratoren haben bis zur Bestätigung keine Bereichsrechte.
 
+## Seiten und Teilnehmeransicht
+
+Im Kopfbereich öffnet **Seiten** das Teilnahmeportal **Mitfahren** und bei der Standarddomain auch die öffentliche Startseite. Veröffentlichte Rechtstexte sind im selben Menü erreichbar. Jede Seite öffnet sich in einem eigenen Tab. Auf kleinen Bildschirmen erkennst du das Menü am Globus.
+
+Unter **Fahrgemeinschaften → Einsicht** wählst du auf einer aktuellen Kachel eine Person aus. Die Ansicht zeigt die Rückmeldung, die zugehörige Fahrtwoche und bei gegenseitiger Zustimmung die sichtbaren Kontakte mit ihren Kontaktwegen. Adressen, Telefonnummern und Feuerwehrangaben bleiben ausgeblendet. Vor der ersten Einladung steht dort der Stand der Abfrage. Du kannst die Einsicht auch über **Teilnehmeransicht einsehen** in den Details öffnen. Die Rückkehr zur Liste behält deine Filter bei.
+
+Administratoren können die Einsicht direkt nutzen. Andere Konten benötigen für **Fahrgemeinschaften** mindestens **Ansehen** und das Zusatzrecht **Teilnehmeransicht einsehen**. Das Zusatzrecht ist in keiner Benutzer-Vorlage enthalten. Die Einsicht erfolgt im internen HTTPS-Portal und verbraucht keinen Zugangscode.
+
 ## Suche und Systemstatus
 
 Mit **Strg + K** oder **⌘ + K** springst du in die Portalsuche. Gib einen Namen, eine E-Mail-Adresse, einen Lehrgang, eine Schule oder eine Nummer ein. `Buchungs-ID 13` und `Fahrt 13` grenzen eine Nummer auf den gewünschten Bereich ein. Die Vorschau zeigt bis zu vier Treffer pro Bereich. Mit den Pfeiltasten wechselst du zwischen den Treffern. Drücke die Eingabetaste im Suchfeld für bis zu 20 Treffer je Bereich. Die Suche verwendet die bestehenden Rechte für Buchungen, Personen, Kalender und Fahrgemeinschaften. Der Suchtext wird per POST übertragen.

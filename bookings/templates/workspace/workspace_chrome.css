@@ -26,7 +26,7 @@
 .brand-mark { color: var(--accent); width: 2.45rem; height: auto; }
 .workspace-chrome-brand strong { font-size: 1.65rem; line-height: 1; letter-spacing: -.045em; }
 .workspace-chrome-brand span { font-weight: 500; font-size: 1.1rem; letter-spacing: -.025em; }
-.workspace-chrome-actions { margin-inline-start: auto; gap: .45rem; }
+.workspace-chrome-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: end; gap: .45rem; }
 .workspace-chrome-actions > .version, .workspace-account-environment { font-size: .82rem; color: var(--muted); }
 .workspace-chrome-actions > * + * { position: relative; padding-inline-start: .45rem; }
 .workspace-chrome-actions > * + *::before { position: absolute; inset: .65rem auto .65rem 0; content: ""; border-inline-start: 1px solid var(--line); }
@@ -71,8 +71,11 @@
     transform: translateX(calc(1rem - 2px));
 }
 
-.workspace-account-menu, .workspace-nav-group { position: relative; }
+.workspace-account-menu, .workspace-sites-menu, .workspace-nav-group { position: relative; }
 .workspace-account-menu .portal-icon { color: var(--accent); inline-size: 1.6rem; block-size: 1.6rem; }
+.workspace-sites-menu summary .portal-icon { color: var(--accent); inline-size: 1.4rem; block-size: 1.4rem; }
+.workspace-sites-menu a { justify-content: space-between; gap: .75rem; }
+.workspace-sites-menu a .portal-icon { color: var(--muted); }
 .workspace-menu-trigger::-webkit-details-marker { display: none; }
 .workspace-menu-trigger::after {
     content: "";
@@ -309,6 +312,8 @@ details[open] > .workspace-menu-trigger::after { margin-block-start: .18rem; tra
 }
 @media (max-width: 68rem) {
     .workspace-chrome-brand span { display: none; }
+    .portal-health { position: static; }
+    #portal-status { inset-inline: auto var(--workspace-gutter); width: min(26rem, 100% - 2 * var(--workspace-gutter)); }
     .workspace-nav-primary { overflow-x: auto; scrollbar-width: thin; justify-content: start; scroll-padding-inline: 1rem; }
     .workspace-nav-primary a { flex: auto; padding-inline: .45rem; }
 }
@@ -318,20 +323,21 @@ details[open] > .workspace-menu-trigger::after { margin-block-start: .18rem; tra
     .workspace-chrome-brand strong { font-size: 1.35rem; }
     .portal-search { order: 1; flex-basis: 100%; max-inline-size: none; }
     #portal-hits { width: 100%; }
-    .portal-health { position: static; }
-    #portal-status { inset-inline: auto var(--workspace-gutter); width: min(26rem, 100% - 2 * var(--workspace-gutter)); }
     .workspace-nav-group { position: static; }
     .workspace-nav-categories .workspace-nav-group .workspace-menu-panel { inset-inline: var(--workspace-gutter); }
     .workspace-nav-group { flex: auto; }
     .workspace-nav-group > summary { display: flex; padding-inline: .25rem; gap: .3rem; font-size: .85rem; }
 }
-@media (max-width: 41rem) {
-    .workspace-account-menu .workspace-menu-trigger { font-size: 0; gap: .26rem; }
+@media (max-width: 45rem) {
+    .workspace-chrome-actions summary.workspace-menu-trigger { font-size: 0; gap: .26rem; min-inline-size: 2.75rem; }
     .workspace-chrome-actions, .workspace-chrome-brand { gap: .24rem; }
     .workspace-chrome-actions > * + * { padding-inline-start: 0; }
     .workspace-chrome-actions > * + *::before { content: none; }
     .workspace-chrome-actions .workspace-menu-trigger, .workspace-automation button { padding-inline: .36rem; }
     .workspace-automation button { font-size: .85rem; gap: .32rem; }
+    .portal-health a { font-size: .8rem; }
+}
+@media (max-width: 41rem) {
     .workspace-nav-inner { padding-inline: .4rem; }
     .workspace-nav-primary a { padding-inline: .6rem; }
     .workspace-nav-primary:has(a:nth-child(5)) {
@@ -341,9 +347,8 @@ details[open] > .workspace-menu-trigger::after { margin-block-start: .18rem; tra
             linear-gradient(to right, var(--rule), transparent) left center / .65rem 100% no-repeat scroll,
             linear-gradient(to left, var(--rule), transparent) right center / .65rem 100% no-repeat scroll;
     }
-    .portal-health a { font-size: .8rem; }
 }
-@media (max-width: 30rem) {
+@media (max-width: 33rem) {
     .portal-health > a { min-width: 2.3rem; }
     .portal-health > a[data-state=warning]::before, .portal-health > a[data-state=error]::before {
         content: "!";
@@ -357,11 +362,15 @@ details[open] > .workspace-menu-trigger::after { margin-block-start: .18rem; tra
     }
     .portal-health > a[data-state=warning]::before { background: var(--warning); color: var(--warning-bg); }
     .portal-health > a span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (max-width: 30rem) {
     .workspace-nav-group > summary { font-size: .79rem; }
+}
+@media (max-width: 24rem) {
+    .workspace-automation button { flex-direction: column; font-size: .75rem; line-height: 1.15; gap: .12rem; padding: 0 .25rem; }
 }
 @media (max-width: 22.5rem) {
     .workspace-nav-categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; }
-    .workspace-automation button > span:first-child { font-size: .75rem; }
     .workspace-chrome-brand .brand-mark { width: 1.7rem; }
     .workspace-chrome-actions, .workspace-chrome-brand { gap: .12rem; }
 }

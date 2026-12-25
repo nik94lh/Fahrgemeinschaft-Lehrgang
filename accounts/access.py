@@ -21,15 +21,17 @@ READ_ONLY_SECTIONS = frozenset({"overview", "calendar", "people", "statistics"})
 SPECIAL_PERMISSIONS = {
     "delete_bookings": "Buchungen löschen",
     "delete_rides": "Fahrgemeinschaften entfernen",
+    "inspect_rides": "Teilnehmeransicht einsehen",
     "start_ride_inquiry": "Teilnehmerabfragen starten",
     "send_ride_mail": "Teilnehmermails versenden",
     "view_system_status": "Systemstatus ansehen",
 }
-ACTION_SECTIONS = {
-    "delete_bookings": "bookings",
-    "delete_rides": "rides",
-    "start_ride_inquiry": "rides",
-    "send_ride_mail": "rides",
+ACTION_REQUIREMENTS = {
+    "delete_bookings": ("bookings", "edit"),
+    "delete_rides": ("rides", "edit"),
+    "inspect_rides": ("rides", "view"),
+    "start_ride_inquiry": ("rides", "edit"),
+    "send_ride_mail": ("rides", "edit"),
 }
 
 PRIMARY_NAVIGATION = ("overview", "bookings", "calendar", "review", "rides", "mail_receipts", "statistics")
@@ -92,8 +94,10 @@ def can_action(user, action):
     if f"accounts.{action}" not in user.get_user_permissions():
         return False
     # A standalone extra grant must never confer access to the underlying data.
-    section = ACTION_SECTIONS.get(action)
-    return section is None or can_edit(user, section)
+    if action not in ACTION_REQUIREMENTS:
+        return True
+    section, level = ACTION_REQUIREMENTS[action]
+    return can_view(user, section) if level == "view" else can_edit(user, section)
 
 
 def can_search(user):

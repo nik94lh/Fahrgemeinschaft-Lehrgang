@@ -55,6 +55,18 @@
                             </button>
                         </form>
                     {% endif %}
+                    {% load workspace_sites %}
+                    {% workspace_sites legal_links_available as sites %}
+                    {% if sites %}
+                        <details class="workspace-sites-menu" name="workspace-menu">
+                            <summary class="workspace-menu-trigger" aria-label="Seiten">{% include "workspace/icon.html" with icon="globe" only %}Seiten</summary>
+                            <div class="workspace-menu-panel">
+                                {% for label, href in sites %}
+                                    <a href="{{ href }}" target="_blank" rel="noopener noreferrer">{{ label }}<span class="visually-hidden"> (öffnet in neuem Tab)</span>{% include "workspace/icon.html" with icon="diagonal" only %}</a>
+                                {% endfor %}
+                            </div>
+                        </details>
+                    {% endif %}
                     <details class="workspace-account-menu" name="workspace-menu">
                         <summary class="workspace-menu-trigger" aria-label="Mein Konto">{% include "workspace/icon.html" with icon="account" only %}Mein Konto</summary>
                         <div class="workspace-menu-panel workspace-account-panel">
