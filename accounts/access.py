@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.urls import reverse
 
+from config.middleware import is_ride_portal_host
+
 
 SECTIONS = {
     "overview": "Übersicht",
@@ -145,7 +147,7 @@ def workspace_permissions(request):
         "workspace_actions": {key: can_action(user, key) for key in SPECIAL_PERMISSIONS},
         "workspace_admin": admin,
         "workspace_secure": secure,
-        "workspace_home": home_url(user),
+        "workspace_home": reverse("ride_portal") if is_ride_portal_host(request) else home_url(user),
         "workspace_primary_links": [navigation_links[page] for page in PRIMARY_NAVIGATION if page in navigation_links],
         "workspace_navigation_groups": groups,
     }

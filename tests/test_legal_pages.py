@@ -28,6 +28,21 @@ PUBLISHED_TEXT = {
 @override_settings(HTTPS=True, RIDE_PORTAL_HOST=PORTAL_HOST, ALLOWED_HOSTS=[WORKSPACE_HOST, PORTAL_HOST])
 class LegalPagesTests(TestCase):
     @override_settings(BMS_LEGAL_NOTICE_JSON=LEGAL_JSON)
+    def test_logo_uses_the_home_of_the_current_host_and_account(self):
+        for path in ("/impressum/", "/datenschutz/"):
+            page = self.client.get(path, **WORKSPACE_REQUEST)
+            self.assertContains(page, '<a class="portal-brand" href="/anmelden/"', count=1)
+        self.client.force_login(get_user_model().objects.create_superuser("logo-admin"))
+        for path in ("/impressum/", "/datenschutz/"):
+            page = self.client.get(path, **WORKSPACE_REQUEST)
+            self.assertContains(page, '<a class="portal-brand" href="/"', count=1)
+        for path in ("/teilnahme/", "/teilnahme/?zugang=anfordern", "/impressum/", "/datenschutz/"):
+            with self.subTest(path=path):
+                page = self.client.get(path, HTTP_HOST=PORTAL_HOST, secure=True)
+                self.assertContains(page, '<a class="portal-brand" href="/teilnahme/"', count=1)
+                self.assertNotContains(page, 'href="/anmelden/"')
+
+    @override_settings(BMS_LEGAL_NOTICE_JSON=LEGAL_JSON)
     def test_participant_and_legal_pages_embed_the_workspace_icon(self):
         icon = self.client.get("/favicon.png", **WORKSPACE_REQUEST)
         encoded = b64encode(b"".join(icon.streaming_content)).decode("ascii")

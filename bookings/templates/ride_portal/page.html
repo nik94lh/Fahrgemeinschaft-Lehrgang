@@ -14,9 +14,7 @@
 <body class="portal-page {% if participation %}portal-signed{% else %}portal-start{% endif %}">
     <header class="portal-header">
         <div class="portal-width">
-            <div class="portal-brand">
-                <strong>{% include "workspace/brand_mark.html" %}BMS</strong>
-            </div>
+            {% include "ride_portal/brand_link.html" %}
             {% if participation %}
                 <form class="portal-logout" method="post" action="{% url 'ride_portal' %}">
                     {% csrf_token %}

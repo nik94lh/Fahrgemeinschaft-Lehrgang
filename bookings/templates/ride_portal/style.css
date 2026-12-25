@@ -88,6 +88,14 @@ body {
     padding-block: .75rem;
     gap: .25rem .75rem;
 }
+.portal-brand {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--portal-target);
+    color: inherit;
+    text-decoration: none;
+    border-radius: .375rem;
+}
 .portal-brand strong {
     font-size: 1.75rem;
     font-weight: 900;
