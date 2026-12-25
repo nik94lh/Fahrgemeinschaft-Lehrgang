@@ -15,6 +15,7 @@ from accounts.access import can_action, can_edit, can_view
 from mailimport.models import MailReceipt
 
 from .booking_edit import BOOKING_SAVED_SESSION_KEY
+from .booking_mediation import booking_mediation
 from .booking_search import booking_list_navigation
 from .models import BookingHistory, EmailEvent
 from .visibility import visible_seats
@@ -56,7 +57,7 @@ def _booking_timeline(seat, *, show_receipts):
 def booking_detail(request, seat_id):
     seat = get_object_or_404(
         visible_seats().select_related("participant", "session__course").only(
-            "status", "external_reference", "is_test", "participant__name", "session__course__name",
+            "status", "external_reference", "is_test", "participant__name", "participant__email", "session__course__name",
             "session__school", "session__is_online", "session__starts_at", "session__ends_at",
         ),
         pk=seat_id,
@@ -76,5 +77,6 @@ def booking_detail(request, seat_id):
         "edit_url": reverse("booking_edit", args=[seat.pk], query=detail_params) if can_edit_booking else "",
         "delete_url": reverse("booking_delete", args=[seat.pk], query=detail_params) if can_delete_booking else "",
         "saved": saved,
+        "mediation": booking_mediation(request, seat),
         "timeline": _booking_timeline(seat, show_receipts=show_receipts),
     })

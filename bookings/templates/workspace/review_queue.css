@@ -1,0 +1,52 @@
+.review-bar, .review-tabs, .review-submits {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+}
+.review-bar { justify-content: space-between; margin-block-end: 1rem; }
+.review-bar .back-link { margin: 0; }
+.review-progress { display: grid; gap: .32rem; min-width: min(100%, 14rem); }
+.review-progress label { color: var(--muted); font-size: .9rem; }
+.review-progress strong { font-variant-numeric: tabular-nums; color: var(--ink); }
+.review-progress progress {
+    appearance: none;
+    width: 100%;
+    height: .4rem;
+    accent-color: var(--accent);
+    background-color: var(--rule);
+    border: 0;
+    border-radius: 1rem;
+    overflow: hidden;
+}
+.review-progress progress::-webkit-progress-bar { background-color: var(--rule); }
+.review-progress progress::-webkit-progress-value { background: var(--accent); }
+.review-progress progress::-moz-progress-bar { background: var(--accent); }
+.review-tabs { gap: .25rem; padding: .25rem; border-radius: .85rem; background: var(--surface-quiet); }
+.review-tabs a {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .42rem .85rem;
+    min-height: 2.75rem;
+    border: 1px solid transparent;
+    border-radius: .65rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+}
+.review-tabs a:hover { background: var(--tint); color: var(--accent-strong); }
+.review-tabs a[aria-current] { background: var(--surface); color: var(--accent-strong); border-color: var(--line); }
+.review-tabs a span { min-inline-size: 1.65rem; padding: .12rem .38rem; font-size: .875rem; text-align: center; border-radius: 2rem; background: var(--background); }
+.review-tabs a[aria-current] span { background: var(--tint); }
+.review-bar .intro { font-size: 1rem; margin-block-end: 0; }
+.review-bar h1 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
+.review-bar button { width: auto; margin: 0; }
+.review-notice { margin-block-end: 1rem; }
+.review-submits button { flex: 1 1 auto; }
+@media (max-width: 40rem) {
+    .review-progress { width: 100%; }
+    .review-tabs { width: 100%; }
+    .review-tabs a { flex: 1; justify-content: center; padding-inline: .5rem; }
+    .review-submits button { flex-basis: 100%; }
+}

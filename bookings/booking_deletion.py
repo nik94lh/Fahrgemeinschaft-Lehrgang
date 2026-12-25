@@ -68,6 +68,7 @@ def delete_booking(seat_id: int, snapshot: str) -> BookingDeletionResult:
     ).update(
         state=EmailEvent.State.REVIEWED,
         review_resolution=EmailEvent.ReviewResolution.BOOKING_DELETED,
+        review_deferred_at=None,
         reviewed_at=timezone.now(),
     )
     match_keys = set(seat.ride_cases.values_list("match_key", flat=True))

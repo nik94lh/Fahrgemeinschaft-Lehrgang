@@ -6,8 +6,7 @@ from django import forms
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.dateparse import parse_datetime
@@ -21,6 +20,8 @@ from mailimport.email_address import normalize_contact_email
 
 from .booking_search import booking_id_query, positive_integer
 from .models import BookingHistory, BookingStatus, CourseSeat, EmailEvent, ImportLock, Participant, School
+from .review_comparison import booking_comparisons, comparison_rows
+from .review_queue import after_change, queue_params, queue_summary
 from .visibility import visible_events, visible_participants, visible_seats
 from .services import ACTIVE_STATUSES, CANCELLATION_EVENTS, _cancellation_snapshot, _normalized_name, _uses_other_booking_mode
 
@@ -34,11 +35,11 @@ ACTIONS = {
     ),
     "keep_address": (
         "Gespeicherte Adresse behalten",
-        "Ordnet die Nachricht der Buchung zu und verwendet weiter die gespeicherte E-Mail-Adresse.",
+        "Ordnet die Nachricht zu und behält die bisherige Adresse.",
     ),
     "link": (
         "E-Mail zuordnen",
-        "Verknüpft die Nachricht mit einer Lehrgangsbuchung und schließt den Fall. Die Aktion ändert ausschließlich den Klärungsfall.",
+        "Verknüpft die Nachricht mit einer Buchung. Die Buchungsdaten bleiben unverändert.",
     ),
     "reassign": (
         "Ummeldung in BMS übernehmen",
@@ -46,7 +47,7 @@ ACTIONS = {
     ),
     "dismiss": (
         "Fall verwerfen",
-        "Schließt den Fall mit dem Status „Verworfen“ und dokumentiert den ausgewählten Grund.",
+        "Schließt den Fall mit dem gewählten Grund.",
     ),
 }
 REASON_GUIDANCE = {
@@ -69,7 +70,7 @@ REASON_GUIDANCE = {
     EmailEvent.ReviewReason.EVENT_ORDER_UNCLEAR: "Vergleiche das Datum und den gemeldeten Status mit den bisherigen Buchungsänderungen.",
     EmailEvent.ReviewReason.PROTECTED_STATUS: "Vergleiche den in der Nachricht gemeldeten Status mit dem aktuellen Buchungsstatus.",
     EmailEvent.ReviewReason.PARTICIPANT_EMAIL_CONFLICT: (
-        "Vergleiche die E-Mail-Adresse aus der Nachricht mit dem Teilnehmerprofil und prüfe, zu welcher Buchung die Nachricht gehört."
+        "Prüfe, welche Adresse zu dieser Buchung gehört."
     ),
     EmailEvent.ReviewReason.PARTICIPANT_IDENTITY_UNCLEAR: "Prüfe anhand der Originalnachricht, zu welcher Person die Buchung gehört.",
 }
@@ -228,32 +229,20 @@ def _candidate_seats(event, recognized, action, search):
     return seats.filter(criteria)
 
 
-def _queue_params(request):
-    reason = request.POST.get("grund", request.GET.get("grund", ""))
-    page = positive_integer(request.POST.get("page", request.GET.get("page")))
-    params = {}
-    if reason and reason in EmailEvent.ReviewReason.values:
-        params["grund"] = reason
-    if page is not None:
-        params["page"] = page
-    return params
-
-
 def _context(request, event):
     recognized = _recognized(event)
-    comparison_seat = _comparison_seat(event)
+    comparison_seat = _comparison_seat(event) if can_view(request.user, "bookings") else None
     address_conflict = event.review_reason == EmailEvent.ReviewReason.PARTICIPANT_EMAIL_CONFLICT
-    queue_params = _queue_params(request)
+    params = queue_params(request, event)
     context = {
         "section": "review",
         "event": event,
-        "queue_params": queue_params,
-        "queue_query": urlencode(queue_params),
+        "queue_params": params,
+        "queue_query": urlencode(params),
         "recognized": recognized,
         "has_recognized_data": any(recognized.values()),
         "school_name": dict(School.choices).get(recognized.get("school")),
         "comparison_seat": comparison_seat,
-        "differences": _current_booking_differences(event, recognized, comparison_seat),
         "address_conflict": address_conflict,
         "guidance": REASON_GUIDANCE.get(
             event.review_reason, "Vergleiche die erkannten Angaben mit der Originalnachricht und der Lehrgangsbuchung.",
@@ -261,13 +250,11 @@ def _context(request, event):
     }
     if settings.HTTPS and request.is_secure() and can_view(request.user, "mail_receipts"):
         _receipt_context(request, event, context)
-        if context.get("incoming_address") and comparison_seat and comparison_seat.participant_id:
-            current_address = normalize_contact_email(comparison_seat.participant.email)
-            if current_address and current_address != context["incoming_address"]:
-                context["differences"].append("E-Mail-Adresse weicht ab")
+    context["comparison_rows"] = comparison_rows(context)
     if event.state != EmailEvent.State.NEEDS_REVIEW:
         return context
 
+    context["queue"] = queue_summary(request, params)
     can_decide = can_edit(request.user, "review") and can_edit(request.user, "bookings")
     can_keep_address = can_decide and _can_keep_address(event, recognized, comparison_seat)
     cancellation_snapshot = _current_cancellation_snapshot(event, comparison_seat) if can_decide else None
@@ -340,15 +327,7 @@ def _current_booking_differences(event, recognized, seat):
         EmailEvent.ReviewReason.PARTICIPANT_EMAIL_CONFLICT,
     ):
         return []
-    comparisons = (
-        ("Teilnehmer", _normalized_name(recognized.get("participant_name", "")),
-         _normalized_name(seat.participant.name) if seat.participant else ""),
-        ("Lehrgang", recognized.get("course_name", "").casefold(), seat.session.course.name.casefold()),
-        ("Schule", recognized.get("school"), seat.session.school),
-        ("Beginn", recognized.get("starts_at"), seat.session.starts_at),
-        ("Ende", recognized.get("ends_at"), seat.session.ends_at),
-        ("Buchungsreferenz", recognized.get("booking_reference"), seat.external_reference),
-    )
+    comparisons = booking_comparisons(recognized, seat)
     return [f"{label} weicht ab" for label, incoming, current in comparisons if incoming and incoming != current]
 
 
@@ -400,16 +379,39 @@ def review_detail(request, event_id):
         with transaction.atomic():
             ImportLock.objects.select_for_update().get_or_create(pk=1)
             event = get_object_or_404(cases.select_for_update(of=("self",)), pk=event_id)
-            context = _context(request, event)
             if event.state != EmailEvent.State.NEEDS_REVIEW:
-                return render(request, "workspace/review_detail.html", context, status=409)
+                return render(request, "workspace/review_detail.html", _context(request, event), status=409)
+            if "queue_action" in request.POST:
+                return _move_review(request, event)
+            context = _context(request, event)
             form = context["form"]
             if form.is_valid() and _apply_decision(form, event):
-                return redirect(reverse("review", query=context["queue_params"]))
+                return after_change(
+                    request, event, context["queue_params"], notice=f"Fall {event.pk} abgeschlossen.",
+                    advance=request.POST.get("continue") == "next",
+                )
     else:
         event = get_object_or_404(cases.select_related("seat__participant", "seat__session__course"), pk=event_id)
         context = _context(request, event)
     return render(request, "workspace/review_detail.html", context)
+
+
+def _move_review(request, event):
+    """Moving a review never applies a booking decision or lifts the matching exclusion."""
+    params = queue_params(request, event)
+    deferred = event.review_deferred_at is not None
+    expected = "resume" if deferred else "defer"
+    if request.POST.get("queue_action") != expected or "action" in request.POST:
+        context = _context(request, event)
+        context["queue_conflict"] = True
+        return render(request, "workspace/review_detail.html", context, status=409)
+
+    event.review_deferred_at = None if deferred else timezone.now()
+    event.save(update_fields=["review_deferred_at"])
+    message = "wieder im Eingang" if deferred else "für später zurückgestellt"
+    return after_change(
+        request, event, params, notice=f"Fall {event.pk} ist {message}.", advance=not deferred,
+    )
 
 
 def _apply_decision(form, event):
@@ -449,7 +451,8 @@ def _apply_decision(form, event):
         event.seat = seat
         event.state = EmailEvent.State.REVIEWED
     event.reviewed_at = timezone.now()
-    event.save(update_fields=["state", "review_resolution", "reviewed_at", "seat"])
+    event.review_deferred_at = None
+    event.save(update_fields=["state", "review_resolution", "reviewed_at", "review_deferred_at", "seat"])
     return True
 
 

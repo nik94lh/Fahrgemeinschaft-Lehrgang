@@ -1,0 +1,25 @@
+.booking-mediation { margin-block-end: 1rem; }
+.booking-mediation-header, .booking-mediation-header h2, .booking-checks, .booking-checks li, .booking-week, .booking-week-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem .8rem;
+    align-items: center;
+}
+.booking-mediation-header { justify-content: space-between; }
+.booking-mediation-header h2 { margin: 0; gap: .55rem; }
+.booking-mediation-header .portal-icon { color: var(--accent); }
+.booking-checks, .booking-weeks { padding: 0; margin: 0; list-style: none; }
+.booking-checks { font-size: .88rem; font-weight: 550; }
+.booking-checks li { color: var(--warning); gap: .35rem; }
+.booking-checks .check-ok { color: var(--success); }
+.booking-checks li::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+.booking-mediation .booking-week { margin-block-start: .8rem; padding-block-start: .8rem; border-top: 1px solid var(--rule); }
+.booking-week-period { flex: 0 0 13rem; font-size: .92rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.booking-week-period strong { display: block; color: var(--ink); }
+.booking-week-status { flex: 1 1 16rem; font-size: .94rem; }
+.booking-week-status small { flex-basis: 100%; color: var(--muted); font-size: .88rem; }
+@media (max-width: 40rem) {
+    .booking-week-period, .booking-week-status { flex-basis: 100%; }
+    .booking-week-period strong { display: inline-block; margin-inline-end: .5rem; }
+    .booking-week .button-link { min-height: 2.75rem; }
+}

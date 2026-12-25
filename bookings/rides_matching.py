@@ -108,32 +108,42 @@ def _open_review_exclusions():
     return seat_ids, references, bookings
 
 
-def _round_trip_matches(now: datetime):
-    seats = CourseSeat.objects.filter(
+def _matching_seats(now):
+    return CourseSeat.objects.filter(
         visible_seat_condition(),
         session__ends_at__gt=now,
         participant__isnull=False,
         session__school__in=[code for code, _ in IN_PERSON_SCHOOL_CHOICES],
         session__is_online=False,
     ).exclude(status=BookingStatus.CANCELLED).select_related("participant", "session__course")
-    excluded_seats, excluded_references, excluded_bookings = _open_review_exclusions()
-    functional_addresses = set(get_functional_addresses())
+
+
+def _booking_identity(seat):
+    session = seat.session
+    term = (session.course.name.casefold(), session.school, session.starts_at, session.ends_at)
+    return seat.is_test, term, seat.participant_id
+
+
+def _has_review(seat, term, exclusions):
+    excluded_seats, excluded_references, excluded_bookings = exclusions
+    return not seat.is_test and (
+        seat.pk in excluded_seats
+        or seat.external_reference in excluded_references
+        or (term, _normalized_name(seat.participant.name)) in excluded_bookings
+    )
+
+
+def _trip_groups(seats, now, exclusions, functional_addresses):
     booking_counts = Counter()
     eligible_bookings = {}
     segments_by_session = {}
     for seat in seats.iterator():
         session = seat.session
-        term = (session.course.name.casefold(), session.school, session.starts_at, session.ends_at)
-        identity = (seat.is_test, term, seat.participant_id)
+        identity = _booking_identity(seat)
         booking_counts[identity] += 1
-        has_open_review = not seat.is_test and (
-            seat.pk in excluded_seats
-            or seat.external_reference in excluded_references
-            or (term, _normalized_name(seat.participant.name)) in excluded_bookings
-        )
         if (
             seat.status != BookingStatus.CONFIRMED
-            or has_open_review
+            or _has_review(seat, identity[1], exclusions)
             or booking_missing_fields(seat, functional_addresses=functional_addresses)
         ):
             continue
@@ -151,10 +161,40 @@ def _round_trip_matches(now: datetime):
                 key = (is_test, school, segment.departure_day, segment.return_day)
                 groups[key].append((segment, participant, seat_id))
 
+    return {
+        key: trips for key, trips in groups.items()
+        if len({participant for _, participant, _ in trips}) >= 2
+    }, booking_counts
+
+
+def booking_matches(seat, *, now, functional_addresses):
+    """Explain one future booking using the sync's rules, without updating any cases."""
+    session = seat.session
+    identity = _booking_identity(seat)
+    exclusions = _open_review_exclusions()
+    if _has_review(seat, identity[1], exclusions):
+        return "Klärung offen", {}
+    # Any partner has to attend the same school on at least one of these Berlin days.
+    seats = _matching_seats(now).filter(
+        is_test=seat.is_test, session__school=session.school,
+        session__starts_at__lte=datetime.combine(session.ends_at.astimezone(BERLIN).date(), time.max, BERLIN),
+        session__ends_at__gte=datetime.combine(session.starts_at.astimezone(BERLIN).date(), time.min, BERLIN),
+    )
+    groups, counts = _trip_groups(seats, now, exclusions, functional_addresses)
+    if counts[identity] > 1:
+        return "Mehrere Buchungen derselben Person für diesen Termin", {}
+    result = {}
+    for (_, _, departure, arrival), trips in groups.items():
+        seat_ids = {seat_id for _, _, seat_id in trips}
+        if seat.pk in seat_ids:
+            result[departure, arrival] = seat_ids
+    return "", result
+
+
+def _round_trip_matches(now: datetime):
+    groups, _ = _trip_groups(_matching_seats(now), now, _open_review_exclusions(), set(get_functional_addresses()))
     for (is_test, school, travel_date, return_date), trips in groups.items():
-        segments, participants, seat_ids = zip(*trips)
-        if len(set(participants)) < 2:
-            continue
+        segments, _, seat_ids = zip(*trips)
         departure_unknown = any(not segment.start_known for segment in segments)
         return_unknown = any(not segment.end_known for segment in segments)
         departures = _local_day_bounds(travel_date) if departure_unknown else [segment.starts_at for segment in segments]
