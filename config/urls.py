@@ -65,6 +65,12 @@ def workspace_chrome_script(request):
 
 @require_safe
 @cache_control(public=True, max_age=3600)
+def rights_script(request):
+    return FileResponse(Path(__file__).with_name("rights.js").open("rb"), content_type="text/javascript; charset=utf-8")
+
+
+@require_safe
+@cache_control(public=True, max_age=3600)
 def favicon(request):
     return FileResponse(Path(__file__).with_name("favicon.png").open("rb"), content_type="image/png")
 
@@ -76,6 +82,7 @@ urlpatterns = [
     path("teilnahme/antwort/", ride_portal_reply, name="ride_portal_reply"),
     path("teilnahme/code.js", ride_portal_script, name="ride_portal_script"),
     path("assets/live.js", live_script, name="live_script"),
+    path("assets/rights.js", rights_script, name="rights_script"),
     path("assets/workspace-chrome.js", workspace_chrome_script, name="workspace_chrome_script"),
     path("assets/ride-simulation.js", ride_simulation_script, name="ride_simulation_script"),
     path("favicon.png", favicon, name="favicon"),

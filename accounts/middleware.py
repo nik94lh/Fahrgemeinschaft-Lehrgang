@@ -7,13 +7,13 @@ from django.utils.cache import add_never_cache_headers, patch_vary_headers
 
 from config.middleware import is_ride_portal_host
 
-from .access import can_edit, can_search, can_view, is_active_user, is_workspace_admin
+from .access import can_action, can_edit, can_search, can_view, is_active_user, is_workspace_admin
 from .mfa import MFA_VERIFIED, factor_for, setup_required
 from .sessions import session_revision_is_current
 
 
 PUBLIC_ROUTES = frozenset({
-    "health", "live_script", "workspace_chrome_script", "favicon", "login", "account_mfa_challenge",
+    "health", "live_script", "workspace_chrome_script", "rights_script", "favicon", "login", "account_mfa_challenge",
 })
 RIDE_PORTAL_ROUTES = frozenset({"ride_portal", "ride_portal_reply", "ride_portal_script"})
 PUBLIC_LEGAL_ROUTES = frozenset({"legal_notice", "privacy_notice"})
@@ -21,7 +21,7 @@ TEST_ONLY_ROUTES = frozenset({
     "manual_import", "sample_eml", "ride_inquiry_start", "ride_simulation", "ride_simulation_open",
     "ride_simulation_response", "ride_simulation_script",
 })
-ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout", "workspace_status"})
+ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout"})
 MFA_SETUP_ROUTES = frozenset({"account", "account_mfa_setup", "logout"})
 ADMIN_ROUTES = frozenset({
     "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role",
@@ -51,21 +51,24 @@ VIEW_ROUTES = {
     "mail_receipts": "mail_receipts",
     "mail_receipt": "mail_receipts",
 }
+ACTION_ROUTES = {
+    "booking_delete": ("delete_bookings",),
+    "ride_remove": ("delete_rides",),
+    "ride_inquiry_start": ("start_ride_inquiry",),
+    "ride_live_inquiry_start": ("start_ride_inquiry", "send_ride_mail"),
+    "ride_notice_resend": ("send_ride_mail",),
+    "ride_simulation": ("start_ride_inquiry",),
+    "ride_simulation_open": ("start_ride_inquiry",),
+    "ride_simulation_response": ("start_ride_inquiry",),
+    "ride_simulation_script": ("start_ride_inquiry",),
+    "workspace_status": ("view_system_status",),
+}
 EDIT_ROUTES = {
     "booking_create": "bookings",
     "booking_edit": "bookings",
-    "booking_delete": "bookings",
     "rides_sync": "rides",
-    "ride_remove": "rides",
     "ride_restore": "rides",
     "ride_confirm": "rides",
-    "ride_inquiry_start": "rides",
-    "ride_live_inquiry_start": "rides",
-    "ride_notice_resend": "rides",
-    "ride_simulation": "rides",
-    "ride_simulation_open": "rides",
-    "ride_simulation_response": "rides",
-    "ride_simulation_script": "rides",
     "brigade_create": "brigades",
     "brigade_edit": "brigades",
     "manual_import": "preview",
@@ -82,6 +85,8 @@ def _allows_workspace_route(request, route):
     user = request.user
     if route == "workspace_search":
         return can_search(user)
+    if route in ACTION_ROUTES:
+        return all(can_action(user, action) for action in ACTION_ROUTES[route])
     if route in ACCOUNT_ROUTES:
         return True
     if route in ADMIN_ROUTES:

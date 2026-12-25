@@ -1,5 +1,4 @@
 .account-narrow { width: min(100%, 34rem); }
-.account-layout { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 38rem); gap: 1.25rem; align-items: start; }
 .account-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block-start: 1rem; }
 .account-controls button, .account-narrow button { width: auto; margin: 0; }
 .account-form-fields > p { margin-block-start: .85rem; }
@@ -9,14 +8,6 @@
 .account-narrow .details + form { margin-block-start: 1rem; }
 .account-form-fields ul:not(.errorlist) { margin-block: .35rem .75rem; padding-inline-start: 1.35rem; color: var(--muted); font-size: .9rem; }
 .account-form-fields .helptext { display: block; margin-block-start: .25rem; color: var(--muted); font-size: .9rem; }
-.access-fields { display: grid; gap: .7rem; }
-.access-group { min-inline-size: 0; margin: 0; padding: .5rem .75rem .75rem; border: 1px solid var(--rule); border-radius: .45rem; }
-.access-group legend { padding-inline: .35rem; color: var(--navy); font-size: .9rem; font-weight: 750; }
-.access-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1fr); gap: .75rem; align-items: center; }
-.access-field + .access-field { margin-block-start: .45rem; }
-.access-field label { font-weight: 600; overflow-wrap: anywhere; }
-.access-field select { margin-block-start: 0; }
-.access-field + .access-field { border-block-start: 1px solid var(--rule); padding-block-start: .45rem; }
 .account-signin {
     width: min(100%, 28rem);
     margin: clamp(.5rem, 10vh, 7rem) auto 0;
@@ -32,9 +23,83 @@
 .account-signin .errorlist { margin-bottom: .85rem; }
 .account-list-actions { display: flex; flex-wrap: wrap; gap: .35rem .5rem; }
 .account-identity { overflow-wrap: anywhere; }
-@media (max-width: 690px) {
-    .account-layout { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+
+.account-editor { max-inline-size: 94rem; }
+.account-editor .back-link { margin-block-end: .25rem; }
+.account-editor h2 { font-size: 1.24rem; margin-block-end: .85rem; }
+.account-layout, .account-column { display: grid; align-items: start; gap: 1rem; }
+.account-layout { grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.45fr); }
+.account-column[hidden], #admin-next[hidden] { display: none; }
+.role-options { display: grid; gap: .45rem; }
+.role-options label, .extra-rights label {
+    display: flex;
+    align-items: start;
+    gap: .65rem;
+    padding: .7rem;
+    border-radius: .75rem;
+    border: 1px solid var(--line);
 }
-@media (max-width: 27rem) {
-    .access-field { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+.role-options label { color: var(--muted); font-size: .88rem; }
+.role-options label strong { color: var(--ink); display: block; font-size: 1rem; }
+.role-options input, .extra-rights input { margin: .17rem 0 0; flex: none; }
+.role-options label:has(:checked), .extra-rights label:has(:checked) {
+    background: var(--tint);
+    border-color: var(--accent);
+}
+.role-options label:hover, .extra-rights label:hover { border-color: var(--accent); }
+.access-fields, .extra-rights {
+    display: grid;
+    gap: .7rem 1.45rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.access-group { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.access-group:first-child { grid-row: span 3; }
+.access-group legend { padding: 0 0 .22rem; color: var(--accent); font-weight: 700; font-size: .91rem; }
+.access-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(9.7rem, 43%);
+    column-gap: .5rem;
+    padding-block: .32rem;
+    align-items: center;
+}
+.access-field label, .extra-rights label { font-weight: 570; font-size: .94rem; }
+.access-field select { margin-block-start: 0; min-height: 2.5rem; font-size: .93rem; padding: .45rem .6rem; }
+.access-field select:has([value="none"]:checked) { color: var(--muted); background: var(--surface-quiet); border-color: var(--line); }
+.access-field select:has([value="edit"]:checked) { color: var(--accent-strong); background: var(--tint); border-color: var(--accent); }
+.access-field + .access-field { border-block-start: 1px solid var(--rule); }
+.access-field small, .extra-rights small { display: block; color: var(--muted); font-size: .81rem; font-weight: 450; }
+.access-field small, .access-field .errorlist { grid-column: 1 / -1; }
+.access-field:not(:has([value="edit"]:checked)) .edit-hint { display: none; }
+.extra-rights { gap: .55rem; }
+.extra-rights label { height: 100%; }
+.extra-rights > div:last-child { grid-column: 1 / -1; }
+.account-editor .rights-footer {
+    position: sticky;
+    inset-block-end: 0;
+    background: var(--background);
+    border-block-start: 1px solid var(--line);
+    padding-block: .8rem;
+    margin-block-start: .9rem;
+    justify-content: flex-end;
+}
+.rights-footer p { flex: 1; min-inline-size: 12rem; font-size: .91rem; color: var(--accent-strong); }
+.rights-footer p:empty { display: none; }
+.account-editor :is(select, input) { scroll-margin-block-end: 8rem; }
+@media (max-width: 77rem) {
+    .account-layout { grid-template-columns: minmax(18rem, .8fr) minmax(0, 1fr); }
+    .access-fields, .extra-rights { grid-template-columns: minmax(0, 1fr); }
+    .access-group:first-child { grid-row: auto; }
+}
+@media (max-width: 47rem) {
+    .account-layout { grid-template-columns: minmax(0, 1fr); }
+    .role-options { grid-template-columns: repeat(auto-fit, minmax(min(14rem,100%), 1fr)); }
+    .rights-footer p { flex-basis: 100%; }
+    .access-field { grid-template-columns: minmax(0, 1fr) minmax(8.65rem, 44%); }
+    .access-field select { min-height: 2.75rem; font-size: 1rem; }
+}
+@media (max-width: 24rem) {
+    .access-field { grid-template-columns: minmax(0, 1fr); row-gap: .17rem; }
+}
+@media (max-height: 31rem) {
+    .account-editor .rights-footer { position: static; }
 }

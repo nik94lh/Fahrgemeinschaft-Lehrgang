@@ -60,14 +60,22 @@ class RideInquiryWorkspaceTests(WorkspaceTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("rides"))
 
-    def test_manual_start_previews_and_states_are_available_only_to_editors(self):
+    def test_simulated_inquiry_and_code_previews_require_the_start_right(self):
         case = self.make_case()
         start_url = reverse("ride_inquiry_start", args=[case.pk])
         detail_url = reverse("ride_detail", args=[case.pk])
         listing = self.client.get(reverse("rides"), secure=True)
         self.assertContains(listing, "Testabfrage starten")
 
-        self.client.force_login(self.user_with("edit_rides"))
+        editor = self.user_with("edit_rides")
+        self.client.force_login(editor)
+        self.assertNotContains(self.client.get(reverse("rides"), secure=True), "Testabfrage starten")
+        self.assertEqual(self.client.post(start_url, secure=True).status_code, 403)
+        self.assertFalse(case.participation_requests.exists())
+
+        start = Permission.objects.get(content_type__app_label="accounts", codename="start_ride_inquiry")
+        editor.user_permissions.add(start)
+        self.assertContains(self.client.get(reverse("rides"), secure=True), "Testabfrage starten")
         response = self.client.post(start_url, secure=True)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(case.participation_requests.count(), 2)
@@ -83,6 +91,8 @@ class RideInquiryWorkspaceTests(WorkspaceTestCase):
         self.assertContains(self.client.get(reverse("rides"), secure=True), "<dt>Einladungen</dt><dd>2</dd>", html=True)
         self.assertNotContains(self.client.get(reverse("rides"), secure=True), "Persönlicher Testcode")
 
+        editor.user_permissions.remove(start)
+        self.assertNotContains(self.client.get(detail_url, secure=True), "Persönlicher Testcode")
         self.client.force_login(self.user_with("view_rides"))
         reader_detail = self.client.get(detail_url, secure=True)
         self.assertEqual(reader_detail.status_code, 200)

@@ -47,10 +47,32 @@ class LiveRideInquiryTests(WorkspaceTestCase):
     def assert_enabled_start(self, card, label):
         self.assertRegex(card, rf"<button\b(?![^>]*\sdisabled\b)[^>]*>\s*{re.escape(label)}\s*</button>")
 
-    def login_with(self, codename):
-        actor = get_user_model().objects.create_user(f"manual-inquiry-{codename}")
-        actor.user_permissions.add(Permission.objects.get(content_type__app_label="accounts", codename=codename))
+    def login_with(self, *codenames):
+        actor = get_user_model().objects.create_user("manual-inquiry-" + "-".join(codenames))
+        actor.user_permissions.add(*Permission.objects.filter(content_type__app_label="accounts", codename__in=codenames))
         self.client.force_login(actor)
+
+    @patch("mailimport.outbound.outbound_enabled", return_value=True)
+    def test_live_start_needs_edit_start_and_send_rights_together(self, smtp):
+        case = self.make_case()
+        start = reverse("ride_live_inquiry_start", args=[case.pk])
+        for grants in (
+            ("edit_rides",),
+            ("edit_rides", "start_ride_inquiry"),
+            ("edit_rides", "send_ride_mail"),
+            ("view_rides", "start_ride_inquiry", "send_ride_mail"),
+        ):
+            with self.subTest(grants=grants):
+                self.login_with(*grants)
+                self.assertNotIn("Abfrage starten", self.card(self.client.get(reverse("rides"), secure=True), case))
+                self.assertEqual(self.client.post(start, secure=True).status_code, 403)
+                self.assertFalse(case.participation_requests.exists())
+                self.assertFalse(RideMailDelivery.objects.exists())
+
+        self.login_with("edit_rides", "start_ride_inquiry", "send_ride_mail")
+        self.assert_enabled_start(self.card(self.client.get(reverse("rides"), secure=True), case), "Abfrage starten")
+        self.assertEqual(self.client.post(start, secure=True).status_code, 302)
+        self.assertEqual(RideMailDelivery.objects.count(), 2)
 
     @patch("mailimport.outbound.outbound_enabled", return_value=False)
     def test_smtp_unavailable_disables_only_the_live_card_action(self, smtp):
@@ -79,7 +101,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         case = self.make_case()
         rides = reverse("rides")
 
-        self.login_with("edit_rides")
+        self.login_with("edit_rides", "start_ride_inquiry", "send_ride_mail")
         editor_card = self.card(self.client.get(rides, secure=True), case)
         self.assert_disabled_start(editor_card, "E-Mail-Versand ist ausgeschaltet.")
         self.assertNotIn("Versandkonto einrichten", editor_card)
@@ -172,6 +194,12 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         self.assertNotContains(self.client.get(detail, secure=True), resend)
         self.assertEqual(deliver_ride_mail(), 2)
         first_mail = send.call_args_list[0].kwargs
+        self.login_with("edit_rides", "start_ride_inquiry")
+        self.assertNotContains(self.client.get(detail, secure=True), resend)
+        self.assertEqual(self.client.post(resend, secure=True).status_code, 403)
+        self.assertEqual(RideMailDelivery.objects.count(), 2)
+
+        self.login_with("edit_rides", "send_ride_mail")
         self.assertContains(self.client.get(detail, secure=True), resend)
         self.assertEqual(self.client.get(resend, secure=True).status_code, 405)
         wrong_case = reverse("ride_notice_resend", args=[case.pk + 1, notice.pk])

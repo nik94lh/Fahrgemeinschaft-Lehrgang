@@ -27,7 +27,7 @@
                     {% for account in page_obj %}
                         <tr role="row">
                             <td role="cell" data-label="Benutzername" class="account-identity">{{ account.get_username }}</td>
-                            <td role="cell" data-label="Kontotyp">{% if account.is_superuser %}Administrator{% else %}Benutzer{% endif %}</td>
+                            <td role="cell" data-label="Kontotyp">{{ account.role_label }}</td>
                             <td role="cell" data-label="Status">
                                 {% if account.is_active %}<span class="status-label status-confirmed">Aktiv</span>
                                 {% else %}<span class="status-label status-cancelled">Deaktiviert</span>{% endif %}

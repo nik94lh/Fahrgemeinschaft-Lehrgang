@@ -1,41 +1,99 @@
 {% extends "workspace/base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block page_styles %}{% include "accounts/styles.css" %}{% endblock %}
+{% block page_scripts %}<script defer src="{% url 'rights_script' %}?v={{ bms_version }}"></script>{% endblock %}
+{% block main_layout %} class="account-editor"{% endblock %}
 {% block live_region %}{% endblock %}
 {% block content %}
     <p class="back-link"><a href="{% url 'account_list' %}">‹ Zurück zur Benutzerverwaltung</a></p>
     <div class="page-heading"><h1>{{ title }}</h1></div>
-    <form method="post">
+    <form method="post" id="rights-form">
         {% csrf_token %}
+        <input type="hidden" name="actions_present" value="1">
+        {{ form.rights_config|json_script:"rights-config" }}
         {{ form.non_field_errors }}
         <div class="account-layout">
-            <section class="panel account-form-fields" aria-labelledby="account-details-title">
-                <h2 id="account-details-title">Konto</h2>
+            <div class="account-column">
+                <section class="panel account-form-fields" aria-labelledby="account-details-title">
+                    <h2 id="account-details-title">Konto</h2>
+                    {% if creating %}
+                        <div class="account-field">{{ form.username.as_field_group }}</div>
+                        <div class="account-field">{{ form.password1.as_field_group }}</div>
+                        <div class="account-field">{{ form.password2.as_field_group }}</div>
+                    {% else %}
+                        <dl class="details"><div><dt>Benutzername</dt><dd>{{ managed_user.get_username }}</dd></div></dl>
+                        <p>{{ form.is_active }} {{ form.is_active.label_tag }}</p>
+                        {{ form.is_active.errors }}
+                    {% endif %}
+                </section>
+                <section class="panel" aria-labelledby="roles-title">
+                    <h2 id="roles-title">Rollenvorlage</h2>
+                    <div class="role-options" role="radiogroup" aria-labelledby="roles-title">
+                        {% for option in form.role_template %}
+                            <label>
+                                {{ option.tag }}
+                                <span><strong>{{ option.choice_label }}</strong>
+                                    {% if option.data.value == "custom" %}Bereiche und Aktionen einzeln festlegen.
+                                    {% elif option.data.value == "viewer" %}Übersicht, Kalender, Fahrgemeinschaften und Statistik ansehen.
+                                    {% elif option.data.value == "operator" %}Buchungen, Klärung und Fahrgemeinschaften bearbeiten. Kein Löschen oder Versand.
+                                    {% else %}Vollzugriff nach separater Bestätigung.{% endif %}
+                                </span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    {{ form.role_template.errors }}
+                    <noscript><p class="note">Zum Anpassen einzelner Rechte „Individuell“ wählen. Vorlagen ersetzen die Auswahl beim Speichern.</p></noscript>
+                </section>
+            </div>
+            <div class="account-column" id="rights-selection">
+                <section class="panel" aria-labelledby="account-access-title">
+                    <h2 id="account-access-title">Bereichsrechte</h2>
+                    <div class="access-fields">
+                        {% for label, fields in form.access_groups %}
+                            <fieldset class="access-group">
+                                <legend>{{ label }}</legend>
+                                {% for field in fields %}
+                                    <div class="access-field">
+                                        {{ field.label_tag }}{{ field }}
+                                        {% if field.name == "access_rides" %}<small>Inklusive Verlauf</small>
+                                        {% elif field.name == "access_mailbox" %}<small class="edit-hint">Für Konten und Adressabgleich ist zusätzlich „Buchungen bearbeiten“ nötig.</small>
+                                        {% elif field.name == "access_review" or field.name == "access_mail_receipts" %}<small class="edit-hint">Erfordert „Buchungen bearbeiten“.</small>{% endif %}
+                                        {{ field.errors }}
+                                    </div>
+                                {% endfor %}
+                            </fieldset>
+                        {% endfor %}
+                    </div>
+                </section>
+                <section class="panel" aria-labelledby="extra-title">
+                    <h2 id="extra-title">Zusatzrechte</h2>
+                    <div class="extra-rights">
+                        {% for field in form.action_fields %}
+                            <div>
+                                <label>{{ field }}<span>{{ field.label }}
+                                    {% if field.name == "action_start_ride_inquiry" %}<small>Echte Abfragen erfordern den Mailversand.</small>
+                                    {% elif field.name == "action_send_ride_mail" %}<small>Erlaubt auch den erneuten Versand.</small>
+                                    {% elif field.name == "action_view_system_status" %}<small>Details folgen den Bereichsrechten. SMTP nur für Admins.</small>{% endif %}
+                                </span></label>
+                                {{ field.errors }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+            <section class="panel" id="admin-next" hidden>
+                <h2>Admin-Recht bestätigen</h2>
                 {% if creating %}
-                    <div class="account-field">{{ form.username.as_field_group }}</div>
-                    <div class="account-field">{{ form.password1.as_field_group }}</div>
-                    <div class="account-field">{{ form.password2.as_field_group }}</div>
+                    <p>Im ersten Schritt legst du das Konto ohne Bereichsrechte an. Vollzugriff erhält es erst mit deiner Bestätigung auf der nächsten Seite.</p>
                 {% else %}
-                    <dl class="details"><div><dt>Benutzername</dt><dd>{{ managed_user.get_username }}</dd></div></dl>
-                    <p>{{ form.is_active }} {{ form.is_active.label_tag }}</p>
-                    {{ form.is_active.errors }}
+                    <p>Bestätige die Vergabe auf der nächsten Seite. Nach einem späteren Entzug gelten wieder die bisher gespeicherten Bereichsrechte.</p>
                 {% endif %}
             </section>
-            <section class="panel" aria-labelledby="account-access-title">
-                <h2 id="account-access-title">Bereichsrechte</h2>
-                <div class="access-fields">
-                    {% for label, fields in form.access_groups %}
-                        <fieldset class="access-group">
-                            <legend>{{ label }}</legend>
-                            {% for field in fields %}
-                                <div class="access-field">{{ field.label_tag }}{{ field }}</div>
-                                {{ field.errors }}
-                            {% endfor %}
-                        </fieldset>
-                    {% endfor %}
-                </div>
-            </section>
         </div>
-        <div class="account-controls"><button type="submit">Speichern</button></div>
+        <div class="account-controls rights-footer">
+            <p role="status" id="rights-feedback" aria-atomic="true"></p>
+            <a class="button-link" href="{% url 'account_list' %}">Abbrechen</a>
+            <button type="submit" data-admin-label="{% if creating %}Konto anlegen und weiter{% else %}Weiter zur Bestätigung{% endif %}">Speichern</button>
+        </div>
     </form>
 {% endblock %}

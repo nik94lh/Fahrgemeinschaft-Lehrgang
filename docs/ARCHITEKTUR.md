@@ -138,6 +138,12 @@ sudo docker compose -f compose.yaml -f compose.server.yaml exec web python manag
 
 Administratoren verwalten unter **Benutzer** die Konten und Reiterrechte. **Bearbeiten** umfasst **Ansehen**. Funktionen, die Buchungen verändern, brauchen zusätzlich das Bearbeitungsrecht für Buchungen. Prüfe in einem privaten Browserfenster die Anmeldung und den direkten Aufruf eines geschützten Buchungslinks.
 
+Rollenvorlagen setzen direkte Berechtigungen. Die Benutzerliste ermittelt die passende Bezeichnung aus den gespeicherten Rechten. Eine reine Gruppenzuordnung vergibt keine BMS-Rechte. Nur ein aktiver Administrator kann über die eigene Bestätigungsseite ein anderes Konto zum Administrator machen. Die Vergabe einer Vorlage im Kontenformular allein genügt dafür nicht.
+
+Die Middleware prüft die Aktionsrechte auch bei direkten Aufrufen. Löschen erfordert zusätzlich das Bearbeitungsrecht des jeweiligen Bereichs. Eine echte Abfrage erfordert neben dem Bearbeiten von Fahrgemeinschaften beide Freigaben für Start und Versand. Der erneute Versand erfordert Bearbeiten und Versand. Der Systemstatus hat ein eigenes Leserecht. Details zu Abgleich und Postfächern folgen den jeweiligen Bereichsrechten, der SMTP-Status bleibt Administratoren vorbehalten.
+
+Beim Update auf 0.42.0 überträgt die Migration `accounts.0010_workspace_action_permissions` die bisherigen direkten Bearbeitungsrechte auf die jeweiligen Zusatzrechte. Bestehende Konten behalten Zugang zum gefilterten Systemstatus. Kontrolliere nach dem Update insbesondere die Lösch- und Versandrechte. Beim Zurückrollen reduziert die Migration unvollständige Kombinationen aus Bearbeitungs- und Aktionsrechten auf Ansehen, damit entzogene Aktionen gesperrt bleiben. Ältere Versionen zeigen den gefilterten Systemstatus wieder allen angemeldeten Konten.
+
 Die Anmeldung begrenzt Formularversuche pro Adresse und pro Kontoname in der gemeinsamen Datenbank. Im HTTPS-Betrieb ermittelt BMS die Adresse aus dem letzten von Caddy weitergegebenen Eintrag, sofern die Anfrage aus einer konfigurierten Proxy-Quelle stammt. BMS speichert für die Begrenzung einen zeitgebundenen Hash und räumt abgelaufene Einträge bei weiteren Anmeldungen auf.
 
 Administratoren können die zusätzliche Anmeldung mit einem Authenticator-Code im eigenen Konto einrichten. Aktiviere die globale Pflicht danach unter **Verwaltung → Sicherheit**. [Einführung und Wiederherstellung](ADMIN-MFA.md)

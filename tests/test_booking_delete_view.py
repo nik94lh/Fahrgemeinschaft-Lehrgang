@@ -32,7 +32,7 @@ class BookingDeleteViewTests(WorkspaceTestCase):
         return reverse("booking_delete", args=[(seat or self.target).pk], query=params)
 
     def login_with(self, *codenames):
-        user = get_user_model().objects.create_user("synthetic-booking-editor")
+        user = get_user_model().objects.create_user("synthetic-booking-" + "-".join(codenames))
         user.user_permissions.add(*Permission.objects.filter(content_type__app_label="accounts", codename__in=codenames))
         self.client.force_login(user)
 
@@ -67,15 +67,18 @@ class BookingDeleteViewTests(WorkspaceTestCase):
         self.assertEqual(self.client.head(delete_url).status_code, 200)
         self.assertTrue(CourseSeat.objects.filter(pk=self.target.pk).exists())
 
-    def test_booking_viewer_can_neither_start_nor_submit_deletion(self):
+    def test_booking_deletion_requires_both_edit_and_delete_rights(self):
         payload = self.payload()
-        self.login_with("view_bookings")
-
-        detail = self.client.get(reverse("booking_detail", args=[self.target.pk]))
-        self.assertNotContains(detail, self.delete_url())
-        self.assertEqual(self.client.get(self.delete_url()).status_code, 403)
-        self.assertEqual(self.client.post(self.delete_url(), payload).status_code, 403)
-        self.assertTrue(CourseSeat.objects.filter(pk=self.target.pk).exists())
+        for grants in (("view_bookings",), ("edit_bookings",), ("view_bookings", "delete_bookings")):
+            with self.subTest(grants=grants):
+                self.login_with(*grants)
+                detail = self.client.get(reverse("booking_detail", args=[self.target.pk]))
+                if "edit_bookings" in grants:
+                    self.assertContains(detail, reverse("booking_edit", args=[self.target.pk]))
+                self.assertNotContains(detail, self.delete_url())
+                self.assertEqual(self.client.get(self.delete_url()).status_code, 403)
+                self.assertEqual(self.client.post(self.delete_url(), payload).status_code, 403)
+                self.assertTrue(CourseSeat.objects.filter(pk=self.target.pk).exists())
 
     def test_post_requires_csrf_and_the_exact_ascii_booking_id(self):
         csrf_client = self.authenticated_client(enforce_csrf_checks=True)
@@ -113,8 +116,8 @@ class BookingDeleteViewTests(WorkspaceTestCase):
         confirmed = self.client.post(self.delete_url(), {**payload, "snapshot": updated_snapshot})
         self.assertRedirects(confirmed, reverse("bookings"), fetch_redirect_response=False)
 
-    def test_edit_permission_can_delete_only_the_selected_booking_and_see_specific_feedback(self):
-        self.login_with("edit_bookings")
+    def test_delete_permission_can_delete_only_the_selected_booking_and_see_specific_feedback(self):
+        self.login_with("edit_bookings", "delete_bookings")
         url = self.delete_url(q="Mara Testperson", school="regensburg", status="confirmed", list_page=2, next="https://example.invalid/")
         payload = self.payload(url=url)
         payload["next"] = "https://example.invalid/"

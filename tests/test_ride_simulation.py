@@ -23,8 +23,9 @@ class RideSimulationTests(TestCase):
         cls.viewer = users.create_user("synthetic-viewer")
         permissions = Permission.objects.filter(content_type__app_label="accounts")
         edit = permissions.get(codename="edit_rides")
-        cls.editor.user_permissions.add(edit)
-        cls.other_editor.user_permissions.add(edit)
+        start = permissions.get(codename="start_ride_inquiry")
+        cls.editor.user_permissions.add(edit, start)
+        cls.other_editor.user_permissions.add(edit, start)
         cls.viewer.user_permissions.add(permissions.get(codename="view_rides"))
 
     def start(self):
@@ -92,12 +93,24 @@ class RideSimulationTests(TestCase):
         self.assertEqual(self.client.get(allowed.url).status_code, 404)
         self.assertEqual(self.open_invitation(link).status_code, 404)
 
-    def test_simulation_strictly_requires_authentication_and_edit_rights(self):
+    def test_simulation_requires_authentication_edit_and_start_rights(self):
         self.assertRedirects(self.client.get(OPEN), f"/anmelden/?next={OPEN}", fetch_redirect_response=False)
-        self.client.force_login(self.viewer)
-        self.assertEqual(self.client.get(INDEX).status_code, 403)
-        self.assertEqual(self.client.post(INDEX).status_code, 403)
-        self.assertEqual(self.client.post(OPEN, {"token": "irrelevant"}).status_code, 403)
+        self.client.force_login(self.editor)
+        self.assertContains(self.client.get("/fahrgemeinschaften/"), INDEX)
+        invitation = self.start().context["previews"][0]
+        form_url = self.open_invitation(invitation["link"]).url
+        start = Permission.objects.get(content_type__app_label="accounts", codename="start_ride_inquiry")
+        self.editor.user_permissions.remove(start)
+        self.assertEqual(self.client.get(form_url).status_code, 403)
+        self.assertEqual(self.client.post(form_url, {"interest": "no"}).status_code, 403)
+        for user in (self.viewer, self.editor):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                self.assertNotContains(self.client.get("/fahrgemeinschaften/"), INDEX)
+                self.assertEqual(self.client.get(INDEX).status_code, 403)
+                self.assertEqual(self.client.post(INDEX).status_code, 403)
+                self.assertEqual(self.client.post(OPEN, {"token": "irrelevant"}).status_code, 403)
+                self.assertEqual(self.client.get("/assets/ride-simulation.js").status_code, 403)
 
     def test_post_requires_csrf(self):
         strict = Client(enforce_csrf_checks=True)

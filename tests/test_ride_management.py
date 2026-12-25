@@ -19,7 +19,7 @@ class RideManagementTests(TestCase):
         users = get_user_model().objects
         cls.editor = users.create_user("test-ride-management-editor")
         cls.viewer = users.create_user("test-ride-management-viewer")
-        for user, codename in ((cls.editor, "edit_rides"), (cls.viewer, "view_rides")):
+        for user, codename in ((cls.editor, "edit_rides"), (cls.editor, "delete_rides"), (cls.viewer, "view_rides")):
             grant = Permission.objects.get(content_type__app_label="accounts", codename=codename)
             user.user_permissions.add(grant)
 
@@ -55,10 +55,31 @@ class RideManagementTests(TestCase):
     def action(self, case, action):
         return f"{RIDES}{case.pk}/{action}/"
 
+    def test_editors_without_removal_permission_can_still_restore_a_proposal(self):
+        delete = Permission.objects.get(content_type__app_label="accounts", codename="delete_rides")
+        self.editor.user_permissions.remove(delete)
+        self.client.force_login(self.editor)
+        detail = f"{RIDES}{self.future.pk}/"
+        remove = self.action(self.future, "entfernen")
+        self.assertNotContains(self.client.get(detail), remove)
+        self.assertEqual(self.client.get(remove).status_code, 403)
+        self.assertEqual(self.client.post(remove, {"confirm": "1"}).status_code, 403)
+        self.future.refresh_from_db()
+        self.assertIsNone(self.future.removed_at)
+
+        self.future.removed_at = timezone.now()
+        self.future.save(update_fields=["removed_at"])
+        restore = self.action(self.future, "wiederherstellen")
+        self.assertContains(self.client.get(detail), restore)
+        self.assertEqual(self.client.post(restore).status_code, 302)
+        self.future.refresh_from_db()
+        self.assertIsNone(self.future.removed_at)
+
     def test_removal_requires_confirmation_and_keeps_bookings_until_restored(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.editor)
         remove = self.action(self.future, "entfernen")
+        self.assertContains(client.get(f"{RIDES}{self.future.pk}/"), remove)
         confirmation = client.get(remove)
 
         self.assertContains(confirmation, "Vorschlag entfernen")
