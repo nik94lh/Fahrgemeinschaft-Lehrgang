@@ -12,6 +12,7 @@ from django.views.decorators.http import require_safe
 
 from accounts.access import can_view
 
+from .booking_search import positive_integer
 from .models import BookingStatus
 from .visibility import visible_participants, visible_seat_condition, visible_seats
 
@@ -22,6 +23,9 @@ def people(request):
     query = request.GET.get("q", "").strip()[:100]
     show_bookings = can_view(request.user, "bookings")
     participants = visible_participants().order_by(Lower("name"), "pk")
+    person = request.GET.get("person")
+    if person is not None:
+        participants = participants.filter(pk=positive_integer(person))
     if query:
         participants = participants.filter(Q(name__icontains=query) | Q(email__icontains=query))
     if show_bookings:
@@ -40,6 +44,6 @@ def people(request):
         "section": "people",
         "page_obj": Paginator(participants, 25).get_page(request.GET.get("page")),
         "show_bookings": show_bookings,
-        "query": query,
+        "query": query, "person_selected": person is not None,
         "querystring": urlencode({"q": query}) if query else "",
     })

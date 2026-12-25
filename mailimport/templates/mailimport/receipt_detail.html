@@ -1,8 +1,8 @@
 {% extends "workspace/base.html" %}
 {% block title %}Mail-Eingang {{ receipt.uid }}{% endblock %}
 {% block page_styles %}
-    .receipt-handoff-button { background: var(--accent); border-color: var(--accent); color: white; }
-    .receipt-handoff-button:hover { background: var(--accent-strong); color: white; }
+    .receipt-handoff-button { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .receipt-handoff-button:hover { background: var(--accent-strong); color: var(--accent-ink); }
     .receipt-detail-layout > div { min-inline-size: 0; }
     .receipt-detail-layout.detail-note { border-block-start: 1px solid var(--rule); padding-block-start: 1rem; }
     .receipt-detail-layout h3 { font-size: 1.06rem; margin-block-end: .45rem; }

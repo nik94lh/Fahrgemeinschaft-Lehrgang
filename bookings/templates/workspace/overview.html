@@ -5,7 +5,7 @@
     <h1 class="visually-hidden">Übersicht</h1>
     <div class="dashboard-summary">
         <section class="panel" aria-labelledby="dashboard-bookings-title">
-            <h2 id="dashboard-bookings-title">Buchungsstand</h2>
+            <h2 id="dashboard-bookings-title">{% include "workspace/icon.html" with icon="bookings" only %}Buchungsstand</h2>
             <dl class="dashboard-stats">
                 {% for metric in dashboard_metrics %}
                     {% include "workspace/dashboard_metric.html" with label=metric.label value=metric.value url=metric.url key=forloop.counter only %}
@@ -16,20 +16,21 @@
             {% url 'rides' as rides_url %}
             <section class="panel dashboard-rides-panel" aria-labelledby="dashboard-rides-title">
                 <div class="dashboard-heading">
-                    <h2 id="dashboard-rides-title">Fahrgemeinschaften</h2>
-                    <a class="button-link button-link--compact" href="{{ rides_url }}" aria-label="Alle Vorschläge ansehen">Alle</a>
+                    <h2 id="dashboard-rides-title">{% include "workspace/icon.html" with icon="rides" only %}Fahrgemeinschaften</h2>
+                    <a class="button-link button-link--compact" href="{{ rides_url }}" aria-label="Alle Vorschläge ansehen">Alle {% include "workspace/icon.html" with icon="arrow" only %}</a>
                 </div>
                 <dl class="dashboard-stats">
                     {% include "workspace/dashboard_metric.html" with label="Bereit zur Vermittlung" value=ride_overview.ready url=rides_url|add:"?phase=ready" key="ready" only %}
                     {% include "workspace/dashboard_metric.html" with label="Standby" value=ride_overview.standby url=rides_url|add:"?phase=standby" key="standby" only %}
                 </dl>
+                {% include "ride_portal/corner.svg" %}
             </section>
         {% endif %}
     </div>
     <section class="panel overview-courses" aria-labelledby="upcoming-title">
         <div class="dashboard-heading">
-            <h2 id="upcoming-title">Anstehende Lehrgänge</h2>
-            {% if workspace_view.calendar %}<a class="button-link button-link--compact" href="{% url 'calendar' %}">Kalender</a>{% endif %}
+            <h2 id="upcoming-title">{% include "workspace/icon.html" with icon="calendar" only %}Anstehende Lehrgänge</h2>
+            {% if workspace_view.calendar %}<a class="button-link button-link--compact button-link-primary" href="{% url 'calendar' %}">Kalender {% include "workspace/icon.html" with icon="diagonal" only %}</a>{% endif %}
         </div>
         {% if upcoming_sessions %}
             <div class="table-scroll" tabindex="0" role="region" aria-labelledby="upcoming-title">
@@ -42,7 +43,7 @@
                                     <span class="dashboard-date" aria-hidden="true"><strong>{{ session.starts_at|date:"d" }}</strong>{{ session.starts_at|date:"M" }}</span>
                                     {% if workspace_view.calendar %}<a href="{% url 'calendar_detail' session.pk %}">{{ session.course.name }}</a>{% else %}{{ session.course.name }}{% endif %}
                                 </td>
-                                <td role="cell" data-label="Schulungsort">{{ session.get_venue_display }}</td>
+                                <td role="cell" data-label="Schulungsort">{% include "workspace/icon.html" with icon="pin" only %}{{ session.get_venue_display }}</td>
                                 <td role="cell" data-label="Zeitraum">{% include "workspace/session_period.html" with session=session only %}</td>
                             </tr>
                         {% endfor %}
@@ -55,7 +56,7 @@
     </section>
     {% if workspace_secure and workspace_view.mail_receipts and workspace_view.bookings %}
         <section class="panel" aria-labelledby="events-title">
-            <h2 id="events-title">Letzte E-Mail-Ereignisse</h2>
+            <h2 id="events-title">{% include "workspace/icon.html" with icon="mail_receipts" only %}Letzte E-Mail-Ereignisse</h2>
             {% include "workspace/events.html" with events=recent_events can_review=workspace_view.review show_bookings=True only %}
         </section>
     {% endif %}

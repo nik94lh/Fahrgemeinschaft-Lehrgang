@@ -70,6 +70,10 @@ def can_view(user, section):
     return _has_section_permission(user, section, "view") or can_edit(user, section)
 
 
+def can_search(user):
+    return any(can_view(user, section) for section in ("bookings", "people", "calendar", "rides"))
+
+
 def home_url(user):
     if not is_active_user(user):
         return reverse("login")
@@ -106,6 +110,7 @@ def workspace_permissions(request):
             groups.append({"label": "Stammdaten" if label == "Lehrgänge" else label, "links": links})
     return {
         "workspace_view": view_permissions,
+        "workspace_can_search": can_search(user),
         "workspace_edit": edit_permissions,
         "workspace_admin": admin,
         "workspace_secure": secure,

@@ -7,7 +7,7 @@ from django.utils.cache import add_never_cache_headers, patch_vary_headers
 
 from config.middleware import is_ride_portal_host
 
-from .access import can_edit, can_view, is_active_user, is_workspace_admin
+from .access import can_edit, can_search, can_view, is_active_user, is_workspace_admin
 from .mfa import MFA_VERIFIED, factor_for, setup_required
 from .sessions import session_revision_is_current
 
@@ -21,7 +21,7 @@ TEST_ONLY_ROUTES = frozenset({
     "manual_import", "sample_eml", "ride_inquiry_start", "ride_simulation", "ride_simulation_open",
     "ride_simulation_response", "ride_simulation_script",
 })
-ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout"})
+ACCOUNT_ROUTES = frozenset({"account", "account_password_change", "logout", "workspace_status"})
 MFA_SETUP_ROUTES = frozenset({"account", "account_mfa_setup", "logout"})
 ADMIN_ROUTES = frozenset({
     "account_list", "account_create", "account_edit", "account_password_reset", "account_admin_role",
@@ -80,6 +80,8 @@ BOOKING_EDIT_ROUTES = frozenset({"manual_import", "review_detail", "mail_receipt
 
 def _allows_workspace_route(request, route):
     user = request.user
+    if route == "workspace_search":
+        return can_search(user)
     if route in ACCOUNT_ROUTES:
         return True
     if route in ADMIN_ROUTES:

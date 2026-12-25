@@ -1,0 +1,18 @@
+<div class="workspace-search-results" data-search-results>
+    {% for group in search_groups %}
+        <section class="workspace-search-group">
+            <h2>{{ group.label }}</h2>
+            <ul role="list">
+                {% for hit in group.hits %}
+                    <li>
+                        <a class="workspace-search-hit" href="{{ hit.url }}">
+                            <strong>{{ hit.title }}</strong>
+                            <small>{{ hit.detail }}</small>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endfor %}
+    {% if search_note %}<p class="workspace-search-note">{{ search_note }}</p>{% endif %}
+</div>

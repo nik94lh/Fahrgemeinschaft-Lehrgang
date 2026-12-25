@@ -1,23 +1,67 @@
 :root {
     color-scheme: light;
-    --background: #f4f6f7;
+    --background: #f9f8f3;
     --surface: #fff;
-    --ink: #17282f;
-    --muted: #51616a;
-    --line: #ced8da;
-    --rule: #e1e7e9;
-    --navy: #132d32;
-    --accent: #006b66;
-    --accent-strong: #004f4b;
-    --tint: #e2f2ef;
-    --surface-quiet: #f7f9fa;
-    --field-outline: #8d9ea1;
+    --ink: #122a24;
+    --muted: #52665f;
+    --line: #cbd6cf;
+    --rule: #e0e7e1;
+    --navy: #14392f;
+    --accent: #006b5c;
+    --accent-strong: #005447;
+    --accent-ink: #fff;
+    --tint: #def3e9;
+    --surface-quiet: #f1f5f1;
+    --field-outline: #899e95;
+    --success-bg: #def2e5;
+    --success: #125435;
+    --success-line: #98c7ac;
+    --warning-bg: #fff1d2;
+    --warning: #83450a;
+    --warning-line: #d29d45;
+    --danger-bg: #fbe5e4;
+    --danger: #942d3a;
+    --danger-line: #d79a9f;
+    --info-bg: #e1edfc;
+    --info: #224f88;
     --panel-radius: 1rem;
-    --panel-shadow: 0 2px 4px #0e2d3506;
+    --panel-shadow: 0 2px 5px #142c2005;
+    --popover-shadow: 0 .6rem 2rem #172e2521;
     --workspace-max: 80rem;
-    --workspace-gutter: clamp(.75rem, 3.25vw, 2.25rem);
+    --workspace-gutter: clamp(.75rem, 3.25vw, 3.5rem);
     font: 100%/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     accent-color: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --background: #101a18;
+        --surface: #192623;
+        --ink: #f2f6f1;
+        --muted: #b6c7bf;
+        --line: #43564e;
+        --rule: #344840;
+        --navy: #dfede5;
+        --accent: #7de1c6;
+        --accent-strong: #adf1db;
+        --accent-ink: #072e24;
+        --tint: #1b453c;
+        --surface-quiet: #24352f;
+        --field-outline: #788f85;
+        --success-bg: #1a4233;
+        --success: #a0efbe;
+        --success-line: #427957;
+        --warning-bg: #48351b;
+        --warning: #ffd28b;
+        --warning-line: #af8140;
+        --danger-bg: #49282d;
+        --danger: #ffb1b8;
+        --danger-line: #905156;
+        --info-bg: #203a56;
+        --info: #b0d6ff;
+        --panel-shadow: none;
+        --popover-shadow: 0 .6rem 2rem #03090855;
+    }
 }
 
 * { box-sizing: border-box; }
@@ -112,7 +156,7 @@ h2 {
     border: 1px solid var(--accent);
     border-radius: .4rem;
     color: var(--accent);
-    background: white;
+    background: var(--surface);
     font: inherit;
     font-weight: 650;
     cursor: pointer;
@@ -128,7 +172,7 @@ button {
     padding: .65rem 1rem;
     border: 1px solid transparent;
     border-radius: .65rem;
-    color: white;
+    color: var(--accent-ink);
     background: var(--accent);
     font: inherit;
     font-weight: 700;
@@ -158,10 +202,10 @@ dd { margin: 0; overflow-wrap: anywhere; font-weight: 530; }
 .warnings, .errorlist {
     margin: 1rem 0 0;
     padding: .7rem 1rem;
-    border: 1px solid #e2bc79;
+    border: 1px solid var(--warning-line);
     border-radius: .45rem;
-    color: #70440e;
-    background: #fff6e4;
+    color: var(--warning);
+    background: var(--warning-bg);
 }
 
 .warnings ul { margin-block: .35rem 0; padding-inline-start: 1.15rem; }

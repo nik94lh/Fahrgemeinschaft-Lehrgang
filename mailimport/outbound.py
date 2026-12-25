@@ -222,9 +222,10 @@ def pilot_ride_recipients(configuration: OutboundMailConfiguration | None = None
 
 
 @sensitive_variables()
-def outbound_enabled() -> bool:
+def outbound_enabled(*, configuration: OutboundMailConfiguration | None = None) -> bool:
     mode = OutboundMailConfiguration.ReleaseMode
-    configuration = _outbound_configuration()
+    if configuration is None:
+        configuration = _outbound_configuration()
     release = effective_release_mode(configuration)
     if release == mode.OFF:
         return False

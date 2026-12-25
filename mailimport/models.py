@@ -33,12 +33,27 @@ class MailboxCursor(models.Model):
     uid_validity = models.PositiveBigIntegerField(default=0)
     last_uid = models.PositiveBigIntegerField(default=0)
     last_sync_at = models.DateTimeField(null=True, blank=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
     last_sync_ok = models.BooleanField(null=True, blank=True)
     last_sync_error = models.CharField(max_length=255, blank=True, default="", db_default="")
     last_processed = models.PositiveSmallIntegerField(null=True, blank=True)
     last_skipped = models.PositiveSmallIntegerField(null=True, blank=True)
     last_unverified = models.PositiveSmallIntegerField(null=True, blank=True)
     last_has_more = models.BooleanField(null=True, blank=True)
+
+
+class WorkerStatus(models.Model):
+    """Last completed worker cycle and full ride reconciliation, even when no rides match."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    last_cycle_at = models.DateTimeField(null=True, blank=True)
+    interval_seconds = models.PositiveIntegerField(default=120)
+    last_match_at = models.DateTimeField(null=True, blank=True)
+    # Only fixed stage identifiers, never provider errors, addresses or credentials.
+    issues = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="single_worker_status")]
 
 
 class MailboxImportPolicy(models.Model):

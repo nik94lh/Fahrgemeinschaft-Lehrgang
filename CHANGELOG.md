@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.41.0
+
+- Mit **Strg + K** oder **⌘ + K** findest du Buchungen, Personen, Lehrgänge und Fahrgemeinschaften aus allen für dich freigegebenen Bereichen. Namen und E-Mail-Adressen aus der Portalsuche bleiben aus der URL heraus.
+- Der Systemstatus zeigt den letzten Lauf des Hintergrunddienstes, den Fahrgemeinschaftsabgleich und den Abruf je Postfach. Administratoren können auch den Versandmodus und offene oder fehlgeschlagene Zustellungen prüfen.
+- Das Verwaltungsportal übernimmt die Farben und das Landschaftsmotiv der Teilnehmerseite. Die Darstellung folgt dem Hell- oder Dunkelmodus deines Geräts. Hauptseiten bleiben direkt erreichbar, weitere Seiten stehen in thematischen Menüs.
+
 ## 0.40.0
 
 - Die Teilnehmerseite übernimmt das Design der Infoseite. Eine kleine Landschaft mit Dorf, Auto und Feuerwehrschule nutzt den freien Platz unten rechts.
