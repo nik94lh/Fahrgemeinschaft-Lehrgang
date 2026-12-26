@@ -4,7 +4,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models.functions import Lower, Trim
+from django.db.models import F, Q, Window
+from django.db.models.functions import Lag, Lower, Trim
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
@@ -24,6 +25,8 @@ Status = RideMailDelivery.Status
 ACTIVE_DELIVERIES = {Status.PENDING, Status.SENDING}
 CLAIM_TIMEOUT = timedelta(minutes=15)
 ACCESS_REQUEST_INTERVAL = timedelta(minutes=5)
+ACCESS_REQUEST_HOURLY_LIMIT = 3
+ACCESS_REQUEST_DAILY_LIMIT = 6
 INVITATION_KINDS = (RideNotice.Kind.INVITATION, RideNotice.Kind.REMINDER)
 
 
@@ -69,10 +72,30 @@ def queue_ride_resend(notice_id):
     return RideMailDelivery.objects.create(notice=notice)
 
 
+@sensitive_variables("email")
+def _access_request_limited(email, now):
+    # One request queues one delivery per eligible ride. Keep only the newest
+    # timestamp in each group, even when dispatch crosses a minute boundary.
+    recent = list(
+        RideMailDelivery.objects.alias(recipient=Lower(Trim("notice__participation__email")))
+        .filter(notice__kind=RideNotice.Kind.ACCESS, recipient=email, created_at__gt=now - timedelta(days=1))
+        .alias(newer=Window(Lag("created_at"), order_by=("-created_at", "-pk")))
+        .filter(Q(newer__isnull=True) | Q(created_at__lt=F("newer") - ACCESS_REQUEST_INTERVAL))
+        .order_by("-created_at", "-pk")
+        .values_list("created_at", flat=True)[:ACCESS_REQUEST_DAILY_LIMIT]
+    )
+    return (
+        len(recent) >= ACCESS_REQUEST_DAILY_LIMIT
+        or sum(stamp > now - timedelta(hours=1) for stamp in recent) >= ACCESS_REQUEST_HOURLY_LIMIT
+        or any(stamp >= now - ACCESS_REQUEST_INTERVAL for stamp in recent)
+    )
+
+
 @sensitive_variables("email", "entries", "entry")
 @transaction.atomic
 def queue_ride_access_request(email):
-    if not outbound.outbound_enabled():
+    email = normalize_contact_email(email)
+    if not email or not outbound.outbound_enabled():
         return
     pilot = outbound.pilot_ride_recipients()
     if pilot is not None and email not in pilot:
@@ -83,10 +106,7 @@ def queue_ride_access_request(email):
         return
     _lock_import()
     now = timezone.now()
-    if RideMailDelivery.objects.filter(
-        notice__kind=RideNotice.Kind.ACCESS, notice__participation__in=entries,
-        created_at__gte=now - ACCESS_REQUEST_INTERVAL,
-    ).exists():
+    if _access_request_limited(email, now):
         return
 
     for entry in entries:

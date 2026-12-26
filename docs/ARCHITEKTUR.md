@@ -59,7 +59,7 @@ mitfahren.bms-ab.de {
     @teilnahme path /teilnahme/ /teilnahme/antwort/ /teilnahme/code.js /impressum/ /datenschutz/
     handle @teilnahme {
         request_body {
-            max_size 2097152
+            max_size 16384
         }
         reverse_proxy bms-web:8000 {
             header_up -Authorization
@@ -80,19 +80,41 @@ sudo docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile
 curl --fail https://portal.bms-ab.de/health/
 ```
 
-Caddy beschafft das Zertifikat, wenn DNS und öffentliche Erreichbarkeit für die Zertifikatsprüfung stimmen. Das Beispiel setzt Caddy ab 2.10 als direkt erreichbaren HTTPS-Proxy voraus. Die Grenzen betragen 2 MiB für den gesamten HTTP-Anfragekörper und 1 MiB für die EML-Datei.
+Caddy beschafft das Zertifikat, wenn DNS und öffentliche Erreichbarkeit für die Zertifikatsprüfung stimmen. Das Beispiel setzt Caddy ab 2.10 als direkt erreichbaren HTTPS-Proxy voraus. Für die Verwaltung gelten 2 MiB pro Anfrage und 1 MiB pro EML-Datei. Der Teilnahmehost akzeptiert bis zu 16 KiB pro Anfrage.
 
 Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Begrenze den direkten Zugang zu Gunicorn auf Caddy. Setze `BMS_TRUSTED_PROXY_NETWORKS` auf Caddys tatsächliche Quell-IP am Webcontainer oder auf das ausschließlich für die Proxy-Verbindung reservierte private Netz. Die Variable akzeptiert IPv4- oder IPv6-Adressen und CIDR-Netze als kommaseparierte Liste. Plane bei einer festen Adresse auch die Wiederherstellung des Containers mit dieser Adresse ein. Prüfe nach einer Änderung Anmeldung und Healthcheck und passe die Freigabe bei einem Netzwechsel zusammen mit Caddy an. Bei einem vorgeschalteten CDN muss Caddy dessen Quellen ausdrücklich vertrauen und nur die daraus ermittelte Client-IP weitergeben.
 
+### Schutz der Teilnahmeseite
+
+Auf dem Teilnahmehost begrenzt BMS die Last pro Webprozess und Quelladresse bereits vor dem Laden der Sitzung und dem Auswerten von Formularen. Seitenaufrufe, Anmeldeformulare und Rückmeldungen haben getrennte Kontingente. Bei Überlastung antwortet BMS mit HTTP 429 und einer Wartezeit. Für Formulare ist eine bekannte Länge bis 16 KiB erforderlich. Das Größenlimit im Caddy-Beispiel muss auf bestehenden Servern separat übernommen werden.
+
+Für **Neuen Code anfordern** gelten zusätzlich pro Kalenderminute über alle Webprozesse hinweg höchstens zehn Versuche pro IPv4-Adresse bzw. IPv6-/64-Netz, zehn pro E-Mail-Adresse und 60 insgesamt. Bei einer gültig formatierten Adresse erscheint nach dieser Prüfung dieselbe Bestätigung, auch wenn keine passende Fahrt existiert oder kein Versand vorgemerkt wurde.
+
+Je Zieladresse dürfen höchstens drei Anforderungen in den letzten 60 Minuten und sechs in den letzten 24 Stunden einen Versand auslösen. Zwischen zwei Versandvorgängen liegen mindestens fünf Minuten. Mehrere gleichzeitig vorgemerkte Codes für unterschiedliche Fahrten zählen zusammen. Die Grenzen gelten für die Selbstbedienung. Einladungen und manuelle Nachsendungen aus der Verwaltung bleiben möglich.
+
+Bei großen verteilten Angriffen können bereits Netzwerk oder Proxy ausgelastet sein. Dafür ist zusätzlicher Schutz beim Netzbetreiber oder an einem vorgeschalteten Proxy erforderlich.
+
 ### Öffentliche Infoseite aktualisieren
 
-Caddy liefert `bms-ab.de` direkt aus. Der Portal-Deploy ändert diese Seite nicht. Die statische Vorlage in `ops/info_page.html` enthält keine Anmeldung, Formulare oder externen Ressourcen. Das Logo auf der Infoseite hat keinen Link.
+Caddy liefert `bms-ab.de` unabhängig von Django aus. Die Vorlage `ops/info_page.html` bleibt eine statische Seite ohne Anmeldung, Links oder externe Ressourcen. Der Webcontainer erhält keinen Zugriff auf die Proxy-Konfiguration oder den Docker-Socket.
 
-Für das eingebettete PNG-Favicon ergänzt das Skript ausschließlich die bekannte Content Security Policy von `bms-ab.de` um `img-src data:`. Andere Hosts bleiben unverändert. Fehlt diese Kopfzeile, aktualisiert das Skript nur die Seite. Bei einer eigenen oder mehrdeutigen Richtlinie bricht es ohne Änderung ab.
+#### Einmalige Einrichtung ab BMS 0.47.0
 
-Führe in einem geprüften Checkout auf dem Server `sudo python3 -I ops/install_info_page.py` aus. Alternativ gibt `python3 ops/install_info_page.py --print-command` lokal einen vollständigen Befehl für die SSH-Sitzung aus. Er enthält das Installationsprogramm und die Vorlage.
+Zuerst die Installation der neuen Version im laufenden Webdienst bestätigen. Verwende dann im geprüften Checkout dieses Stands auf dem Server einmalig folgenden Befehl.
 
-Voraussetzung ist der vorhandene Block `bms-ab.de` mit `respond @info <<HTML` und dem bekannten Textstand. Das Skript prüft die geänderte Konfiguration im Caddy-Container und legt vor dem Austausch eine Sicherung unter `/root/Caddyfile-*.bak` an. Bei unbekannten Inhalten bricht es ab. Schlägt das Neuladen fehl, stellt es die vorige Datei wieder her und lädt sie erneut. Anschließend die Ausgabe von `https://bms-ab.de/` und die getrennten Zugänge für Verwaltung und Teilnahme kontrollieren.
+```bash
+sudo python3 -I ops/install_info_page.py --automatic
+```
+
+Voraussetzungen sind ein als root laufender `bms-deploy.service` mit `Type=oneshot`, genau ein aktiver Compose-Webdienst mit Alias `bms-web` im Netz `fpp-web` und das in `proxy-caddy-1` unter `/etc/caddy` eingehängte Verzeichnis `/srv/fpp/proxy/conf`. Der bestehende Block für `bms-ab.de` muss die bekannte Vorlage mit `respond @info <<HTML`, die Standard-CSP und die Einschränkung auf GET und HEAD für `/` enthalten. Abweichende Inhalte zuerst prüfen.
+
+Das Skript prüft, ob die Datei im Caddy-Container sichtbar ist. Es ersetzt nur die eingebettete Infoseite durch eine statische Dateiauslieferung, ergänzt bei Bedarf die Freigabe für das eingebettete Favicon und prüft das Caddyfile. Vor dem Austausch entsteht eine Sicherung unter `/root/Caddyfile-*.bak`. Bei einem fehlgeschlagenen Neuladen stellt das Skript die vorherige Konfiguration wieder her. Prüfe danach `https://bms-ab.de/` und die getrennten Hosts für Verwaltung und Teilnahme.
+
+#### Betrieb und Rückkehr zur eingebetteten Seite
+
+Der Dienst lädt den einmalig installierten Helfer `bms-info.py` über `70-bms-info.conf` in `/etc/systemd/system/bms-deploy.service.d/`. Nach erfolgreichen Dienstläufen liest der Helfer die Datei `/opt/bms-info-page.html` aus dem laufenden Webcontainer als Benutzer `bms`. Nur bei Änderungen ersetzt er `/srv/fpp/proxy/conf/bms-info/index.html` atomar. Caddy braucht dafür keinen Neustart. Fehlende, unplausible oder über 256 KiB große Vorlagen werden abgewiesen. Die bisherige Datei bleibt verfügbar, auch wenn eine ältere BMS-Version ohne Vorlage gestartet wird. Fehler erscheinen in `sudo journalctl -u bms-deploy.service -n 60 --no-pager` und verhindern keine Portalupdates.
+
+Für die Rückkehr zur eingebetteten Seite nur den Block für `bms-ab.de` aus der Sicherung wiederherstellen, Caddy validieren und neu laden. Erst nach der Prüfung die beiden oben genannten Dateien aus dem Dienstverzeichnis entfernen und `sudo systemctl daemon-reload` ausführen. Für die manuelle Aktualisierung der eingebetteten Variante bleibt `sudo python3 -I ops/install_info_page.py` verfügbar.
 
 ### PostgreSQL-Rollen getrennt betreiben
 

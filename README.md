@@ -168,6 +168,8 @@ Lokal steht für die Entwicklung eine Simulation mit fiktiven Personen und lokal
 
 Entwicklungsänderungen gehen per Pull Request nach `main`. Der BMS-Server verfolgt `feat/bms-foundation`. Für eine Bereitstellung wird dieser Branch per Fast-Forward auf den geprüften Commit von `main` gesetzt. Der systemd-Timer plant den nächsten Deployment-Lauf zwei Minuten nach Ende des letzten Laufs ein. Findet ein Lauf einen neuen Stand, holt der Server die Änderungen, baut das Image, migriert die Datenbank und startet Webdienst und Postfachdienst. Build, Migration und Neustart dauern zusätzlich zur Wartezeit.
 
+Die öffentliche Startseite lässt sich [einmalig an den Deployment-Dienst anbinden](docs/ARCHITEKTUR.md#öffentliche-infoseite-aktualisieren). Ab BMS 0.47.0 enthält das Web-Image die Vorlage. Nach der Einrichtung werden Änderungen daran bei regulären Updates ohne weiteren Konsolenbefehl übernommen.
+
 Für eine sofortige Bereitstellung den eingerichteten Dienst auf dem FFP-Server manuell starten. Anschließend den installierten Commit im Protokoll mit dem erwarteten Commit vergleichen und die BMS-Seite neu öffnen.
 
 ```bash

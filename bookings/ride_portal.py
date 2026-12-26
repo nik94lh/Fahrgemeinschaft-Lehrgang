@@ -39,6 +39,7 @@ CODE_ERROR = "Dieser Zugangscode ist ungültig, abgelaufen oder bereits verwende
 SESSION_ERROR = "Dieser Zugang ist nicht mehr gültig. Fordere einen neuen Zugangscode an."
 THROTTLE_ERROR = "Zu viele Versuche. Warte kurz und gib dann deinen Zugangscode ein."
 PHONE_CHANNELS = {"whatsapp", "call"}
+ACCESS_REQUESTS_PER_MINUTE = 60
 
 
 class AccessCodeForm(forms.Form):
@@ -194,7 +195,10 @@ def _render_portal(
 def _request_access_code(request):
     form = RequestAccessCodeForm(request.POST)
     email = form.cleaned_data["email"] if form.is_valid() else None
-    retry_after = reserve_login_attempt(request, scope="bookings.ride-access-request", account_identifier=email)
+    retry_after = reserve_login_attempt(
+        request, scope="bookings.ride-access-request", account_identifier=email,
+        group_ipv6=True, shared_limit=ACCESS_REQUESTS_PER_MINUTE,
+    )
     if email is None:
         return _render_portal(request, code_request_form=form, status=400)
     if retry_after is None:
