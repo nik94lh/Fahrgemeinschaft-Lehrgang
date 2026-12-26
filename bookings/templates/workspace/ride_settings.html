@@ -9,6 +9,25 @@
     .ride-settings-panel .helptext { color: var(--muted); font-size: .9rem; }
     .ride-settings-panel .lead-days { inline-size: 7rem; font-variant-numeric: tabular-nums; }
     .ride-settings-panel button { justify-self: end; grid-column: 1 / -1; width: auto; margin: 0; }
+    .ride-settings-panel + .ride-settings-panel { margin-block-start: 1rem; }
+    .ride-reminders-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; }
+    .ride-reminders-header h2, .ride-settings-panel .helptext { margin: 0; }
+    .ride-settings-panel .reminder-toggle {
+        display: flex; align-items: center; gap: .65rem; cursor: pointer; min-height: 2.75rem; grid-column: 1 / -1;
+    }
+    .reminder-toggle input[role="switch"] {
+        appearance: none; flex: none; width: 2.8rem; height: 1.65rem; padding: .2rem; margin: 0;
+        border: 1px solid transparent; border-radius: 2rem; background: var(--muted); cursor: pointer;
+    }
+    .reminder-toggle input::before {
+        content: ""; display: block; width: 1.1rem; height: 1.1rem; background: white; border-radius: 50%;
+    }
+    .reminder-toggle input:checked { background: var(--accent); }
+    .reminder-toggle input:checked::before { transform: translateX(1.15rem); }
+    @media (forced-colors: active) {
+        .reminder-toggle input[role="switch"] { appearance: auto; }
+        .reminder-toggle input::before { display: none; }
+    }
     @media (max-width: 28rem) {
         .ride-settings-panel form { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
         .ride-settings-panel button, .ride-settings-panel .lead-days { width: 100%; }
@@ -34,4 +53,33 @@
             <p>{{ form.lead_days.value }} Kalendertage vor der Hinfahrt</p>
         {% endif %}
     </section>
+    {% if reminders %}
+        <section class="panel ride-settings-panel" aria-labelledby="reminders-title">
+            <div class="ride-reminders-header">
+                <h2 id="reminders-title">Einmalige Erinnerung</h2>
+                {% if not reminders.initial.reminders_enabled %}
+                    <span class="status-label">Aus</span>
+                {% elif reminders_ready %}
+                    <span class="status-label status-confirmed">Aktiv</span>
+                {% else %}
+                    <span class="status-label status-review">Pausiert</span>
+                {% endif %}
+            </div>
+            {% if reminders_saved %}<p class="notice" role="status">Die Einstellungen für Erinnerungen wurden gespeichert.</p>{% endif %}
+            <form method="post" action="{% url 'workspace_settings' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reminders">
+                {{ reminders.non_field_errors }}
+                <label class="reminder-toggle">{{ reminders.reminders_enabled }} {{ reminders.reminders_enabled.label }}</label>
+                {{ reminders.reminder_after_days.errors }}
+                {{ reminders.reminder_after_days.label_tag }}
+                <div class="lead-days">{{ reminders.reminder_after_days }}</div>
+                <p class="helptext">Pro Fahrt eine E-Mail an Personen ohne Antwort, nur vor der Hinfahrt. Gilt auch für bereits versandte Einladungen.</p>
+                {% if not reminders_ready %}
+                    <p class="helptext">Der Versand braucht die eingeschaltete Automatik, das Teilnahmeportal und die Freigabe für automatische Abfragen im regulären Versand.</p>
+                {% endif %}
+                <button type="submit">Erinnerungen speichern</button>
+            </form>
+        </section>
+    {% endif %}
 {% endblock %}

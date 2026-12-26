@@ -1,6 +1,7 @@
 {% extends "workspace/base.html" %}
 {% block title %}{% if round_trip %}Fahrgemeinschaftsvorschlag {{ case.pk }}{% else %}Frühere Einzelstrecke {{ case.pk }}{% endif %}{% endblock %}
 {% block page_styles %}
+    {% include "workspace/ride_activity.css" %}
     .ride-case-panel { margin-block-end: 1rem; }
     .ride-case-status { max-width: 24rem; margin-block: 1rem; display: grid; gap: .55rem; justify-items: start; }
     .ride-case-status label { font-weight: 600; }
@@ -77,6 +78,7 @@
     {% if outcome_saved %}<p class="notice" role="status">Fahrtergebnis gespeichert.</p>{% endif %}
     {% if action_failed %}<p class="errorlist" role="alert">Die Aktion ist für diesen Vorschlag aktuell nicht möglich.</p>{% endif %}
     {% if inquiry_message %}<p class="{% if inquiry_failed %}errorlist{% else %}notice{% endif %}" role="status">{{ inquiry_message }}</p>{% endif %}
+    {% include "workspace/ride_activity.html" with activity=activity only %}
     <section class="panel ride-case-panel" aria-labelledby="ride-status">
         <h2 id="ride-status">Fahrten und Bearbeitung</h2>
         <dl class="details">

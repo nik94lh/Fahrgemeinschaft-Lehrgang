@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from bookings.ride_mail import deliver_ride_mail
 from bookings.ride_participation import run_automatic_ride_inquiries
+from bookings.ride_reminders import queue_due_reminders
 from bookings.rides_matching import sync_ride_cases
 
 from mailimport.contact_replay import process_contact_replay
@@ -17,7 +18,7 @@ from mailimport.imap_sync import (
     sync_mailbox,
 )
 from mailimport.mail_approval import process_mail_approvals
-from mailimport.models import MailboxConfiguration, WorkerStatus
+from mailimport.models import MailApproval, MailboxConfiguration, WorkerStatus
 
 
 class Command(BaseCommand):
@@ -37,12 +38,13 @@ class Command(BaseCommand):
 
         try:
             while True:
-                failed_slots = self._poll(limit, watch, show_source_ids=options["show_source_ids"])
+                failed_slots, import_pending = self._poll(limit, watch, show_source_ids=options["show_source_ids"])
                 if not watch:
                     return
                 issues = [f"imap:{slot.value}" for slot in failed_slots]
                 try:
                     process_mail_approvals()
+                    import_pending = import_pending or MailApproval.objects.filter(status=MailApproval.Status.QUEUED).exists()
                 except DatabaseError:
                     issues.append("approval")
                     self.stderr.write("Die ausgewählten Mail-Eingänge konnten gerade nicht ausgewertet werden.")
@@ -59,8 +61,20 @@ class Command(BaseCommand):
                 except DatabaseError:
                     issues.append("contacts")
                     self.stderr.write("Der Adressabgleich konnte nicht fortgesetzt werden.")
+                # A pending cancellation can still change who needs a reminder.
+                defer_reminders = import_pending or bool(issues)
+                if not defer_reminders:
+                    try:
+                        queue_due_reminders()
+                    except DatabaseError:
+                        defer_reminders = True
+                        issues.append("inquiries")
+                        self.stderr.write("Die Erinnerungen konnten nicht vorbereitet werden.")
                 try:
-                    deliver_ride_mail()
+                    if defer_reminders:
+                        deliver_ride_mail(defer_reminders=True)
+                    else:
+                        deliver_ride_mail()
                 except DatabaseError:
                     issues.append("smtp")
                     self.stderr.write("Die Warteschlange für Fahrgemeinschaftsmails konnte nicht verarbeitet werden.")
@@ -78,6 +92,7 @@ class Command(BaseCommand):
             return
 
     def _poll(self, limit, watch, *, show_source_ids):
+        import_pending = False
         sources = set()
         errors = {}
         for slot in MailboxConfiguration.Slot:
@@ -97,6 +112,8 @@ class Command(BaseCommand):
             except Exception:
                 errors[slot] = f"{slot.label}: Der IMAP-Abruf wurde wegen eines unerwarteten Fehlers abgebrochen."
             else:
+                if result.has_more and config.automatic_import_allowed:
+                    import_pending = True
                 if not watch or result.processed or result.skipped or result.unverified or result.has_more:
                     self.stdout.write(
                         f"{slot.label}: Gelesen: {result.processed}. Übersprungen: {result.skipped}. "
@@ -106,8 +123,9 @@ class Command(BaseCommand):
         if watch:
             for message in errors.values():
                 self.stderr.write(message)
-            return list(errors)
+            return list(errors), import_pending
         if errors:
             raise CommandError("\n".join(errors.values()))
         elif not sources:
             self.stdout.write("Der IMAP-Abruf ist deaktiviert.")
+        return [], import_pending

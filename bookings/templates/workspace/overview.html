@@ -3,6 +3,16 @@
 {% block page_styles %}{% include "workspace/overview.css" %}{% endblock %}
 {% block content %}
     <h1 class="visually-hidden">Übersicht</h1>
+    {% if dashboard_tasks %}
+        <section class="dashboard-tasks" aria-labelledby="dashboard-tasks-title">
+            <h2 id="dashboard-tasks-title">Handlungsbedarf</h2>
+            <ul role="list">
+                {% for task in dashboard_tasks %}
+                    <li><a href="{{ task.url }}"><strong>{{ task.count }}</strong> {{ task.label }}</a></li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
     <div class="dashboard-summary">
         <section class="panel" aria-labelledby="dashboard-bookings-title">
             <h2 id="dashboard-bookings-title">{% include "workspace/icon.html" with icon="bookings" only %}Buchungsstand</h2>

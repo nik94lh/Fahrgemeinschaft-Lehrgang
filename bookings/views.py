@@ -16,6 +16,7 @@ from .booking_delete_view import BOOKING_DELETED_SESSION_KEY
 from .booking_search import booking_filters, booking_id_query, booking_sort, booking_sort_headings, order_bookings
 from .booking_state import booking_missing_fields
 from .booking_status import booking_status_cards, booking_status_prefetches
+from .dashboard import dashboard_tasks
 from .models import BookingStatus, EmailEvent, RideCase, School
 from .review_actions import _recognized
 from .review_queue import REASON_LABELS, pending_reviews, queue_params, queue_summary
@@ -35,6 +36,7 @@ def overview(request):
         total=Count("pk"),
         confirmed=Count("pk", filter=Q(status=BookingStatus.CONFIRMED)),
         pending=Count("pk", filter=Q(status__in=PENDING_BOOKING_STATUSES)),
+        cancelled=Count("pk", filter=Q(status=BookingStatus.CANCELLED)),
     )
     upcoming_sessions = visible_sessions().filter(starts_at__gte=now).select_related(
         "course",
@@ -47,9 +49,7 @@ def overview(request):
             standby=Count("pk", filter=phases["standby"]),
         )
     events = visible_events()
-    review_count = events.filter(state=EmailEvent.State.NEEDS_REVIEW).count()
     booking_url = reverse("bookings") if can_view(request.user, "bookings") else ""
-    review_url = reverse("review") if can_view(request.user, "review") else ""
     dashboard_metrics = (
         {"label": "Buchungen", "value": seats["total"], "url": booking_url},
         {
@@ -60,12 +60,15 @@ def overview(request):
             "label": "Bestätigung offen", "value": seats["pending"],
             "url": f"{booking_url}?status=pending" if booking_url else "",
         },
-        {"label": "Klärungsbedarf", "value": review_count, "url": review_url},
+        {
+            "label": "Storniert", "value": seats["cancelled"],
+            "url": f"{booking_url}?status=cancelled" if booking_url else "",
+        },
     )
     return render(request, "workspace/overview.html", {
         "section": "overview",
         "seats": seats,
-        "review_count": review_count,
+        "dashboard_tasks": dashboard_tasks(request, now=now),
         "dashboard_metrics": dashboard_metrics,
         "ride_overview": ride_overview,
         "upcoming_sessions": upcoming_sessions,

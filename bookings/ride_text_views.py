@@ -24,6 +24,7 @@ from .ride_texts import DEFAULT_RIDE_TEXTS, PORTAL_TEXT_KEY, render_ride_mail, r
 
 _TEMPLATE_LABELS = {
     RideNotice.Kind.INVITATION: "Einladung",
+    RideNotice.Kind.REMINDER: "Erinnerung",
     RideNotice.Kind.CONTACTS: "Kontaktfreigabe",
     RideNotice.Kind.NEW_PEER: "Weitere Zusage",
     RideNotice.Kind.WITHDRAWAL: "Zusage zurückgezogen",

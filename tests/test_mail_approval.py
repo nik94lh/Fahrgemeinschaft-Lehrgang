@@ -184,11 +184,13 @@ class MailApprovalTests(TestCase):
         MailApproval.objects.filter(receipt=first).update(lease_token=uuid4(), lease_expires_at=now - timedelta(seconds=1))
         MailApproval.objects.filter(receipt=second).update(lease_token=uuid4(), lease_expires_at=now + timedelta(minutes=5))
         with (
-            patch("mailimport.management.commands.sync_mailbox.Command._poll"),
+            patch("mailimport.management.commands.sync_mailbox.load_configuration", return_value=None),
+            patch("mailimport.management.commands.sync_mailbox.deliver_ride_mail") as deliver,
             patch("mailimport.management.commands.sync_mailbox.sleep", side_effect=KeyboardInterrupt),
             patch("mailimport.imap_sync._open_mailbox", return_value=nullcontext(exact_mail())),
         ):
             call_command("sync_mailbox", "--watch", stdout=StringIO())
+        deliver.assert_called_once_with(defer_reminders=True)
         self.assertEqual(MailApproval.objects.get(receipt=first).status, MailApproval.Status.COMPLETED)
         self.assertEqual(MailApproval.objects.get(receipt=second).status, MailApproval.Status.QUEUED)
 

@@ -65,6 +65,42 @@
 .calendar-previous::before { transform: translateX(.1rem) rotate(-135deg); }
 .calendar-next::before { transform: translateX(-.1rem) rotate(45deg); }
 .calendar-hint { font-size: .86rem; margin-block: .75rem; }
+.calendar-ride-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin: .55rem 0 0;
+    font-size: .8rem;
+    color: var(--muted);
+}
+.calendar-ride-key > span { display: inline-flex; align-items: center; gap: .4rem; }
+.calendar-ride-sign {
+    display: inline-block;
+    inline-size: .48rem;
+    block-size: .48rem;
+    background: currentColor;
+    border-radius: 50%;
+    color: #087149;
+}
+.calendar-ride-sign.ride-waiting {
+    inline-size: .4rem;
+    block-size: .4rem;
+    border-radius: .05rem;
+    rotate: 45deg;
+    color: #a45b00;
+}
+.calendar-ride-sign.ride-unmatched { block-size: .22rem; inline-size: .6rem; border-radius: 1rem; color: #ae3040; }
+.calendar-bar .calendar-ride-sign {
+    position: absolute;
+    bottom: .4rem;
+    translate: -50% 50%;
+    pointer-events: none;
+    z-index: 1;
+    box-shadow: 0 0 0 1px var(--school-bg);
+}
+@media (forced-colors: active) {
+    .calendar-ride-sign { background: CanvasText; }
+}
 .calendar-empty { margin-block-start: .9rem; }
 
 .calendar-month-timeline { container: calendar-month / inline-size; border: 1px solid var(--line); border-radius: .55rem; }
@@ -260,6 +296,9 @@
 }
 
 @media (prefers-color-scheme: dark) {
+    .calendar-ride-sign { color: var(--success); }
+    .calendar-ride-sign.ride-waiting { color: var(--warning); }
+    .calendar-ride-sign.ride-unmatched { color: var(--danger); }
     .school-timeline, .calendar-month-school { --school-ink: var(--info); --school-bg: var(--info-bg); }
     .school-regensburg { --school-ink: var(--success); --school-bg: var(--success-bg); }
     .school-geretsried { --school-ink: var(--warning); --school-bg: var(--warning-bg); }

@@ -57,8 +57,10 @@ class DashboardTests(WorkspaceTestCase):
         self.assertContains(response, 'href="/klaerung/"')
         self.assertContains(response, 'href="/vorschau/"')
         self.assertContains(response, "Bestätigt")
-        self.assertContains(response, "Klärungsbedarf")
-        self.assertEqual(response.context["seats"], {"total": 3, "confirmed": 2, "pending": 0})
+        self.assertContains(response, "Storniert")
+        self.assertContains(response, 'href="/buchungen/?status=cancelled"')
+        self.assertNotContains(response, 'id="dashboard-tasks-title"')
+        self.assertEqual(response.context["seats"], {"total": 3, "confirmed": 2, "pending": 0, "cancelled": 0})
 
     @override_settings(HTTPS=True)
     def test_secure_overview_keeps_mail_navigation_without_the_dashboard_shortcut(self):

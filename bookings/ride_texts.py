@@ -16,6 +16,13 @@ DEFAULT_RIDE_TEXTS = {
             "Bei einer Zusage wählst du die Kontaktwege, die du freigeben willst."
         ),
     },
+    RideNotice.Kind.REMINDER: {
+        "subject": "Erinnerung zur Fahrgemeinschaft",
+        "body": (
+            "Hast du Interesse an einer gemeinsamen Fahrt zur Feuerwehrschule? "
+            "Deine Antwort steht noch aus. Gib uns bitte kurz Bescheid, auch wenn du lieber allein fährst."
+        ),
+    },
     RideNotice.Kind.CONTACTS: {
         "subject": "Kontakte freigegeben",
         "body": (

@@ -74,9 +74,9 @@ def _mailbox_lines(worker, cutoff):
             if config:
                 sources[slots.FIRST] = config.source_id, True
 
-    cursors = MailboxCursor.objects.only("source_id", "last_sync_ok", "last_sync_at", "last_success_at").in_bulk(
-        [source for source, _enabled in sources.values()],
-    )
+    cursors = MailboxCursor.objects.only(
+        "source_id", "last_sync_ok", "last_sync_at", "last_success_at", "last_has_more",
+    ).in_bulk([source for source, _enabled in sources.values()])
     for slot in slots:
         if slot not in sources:
             continue
@@ -92,19 +92,37 @@ def _mailbox_lines(worker, cutoff):
                     failed = False
             elif cursor.last_sync_ok is False:
                 failed = True
-        yield _recent_line(slot.label, success, cutoff, failed=failed, disabled=not enabled, target="mailbox")
+        line = _recent_line(slot.label, success, cutoff, failed=failed, disabled=not enabled, target="mailbox")
+        if cursor and cursor.last_has_more and line.state == "ok":
+            line = StatusLine(line.title, line.detail, "warning", "Rückstand", line.target)
+        yield line
 
 
-@sensitive_variables()
-def _outbound_line(worker, now):
+def _worker_status(now):
+    worker = WorkerStatus.objects.filter(pk=1).first() or WorkerStatus()
+    # The worker waits between completed cycles. Allow three intervals and time for slow IMAP responses.
+    return worker, now - timedelta(seconds=max(300, worker.interval_seconds * 3))
+
+
+def mailbox_issue_count(now):
+    return sum(row.state in {"warning", "error"} for row in _mailbox_lines(*_worker_status(now)))
+
+
+def current_deliveries(now):
     # Keep the queue count consistent with the SMTP page. Past failures drop out
     # when the participation expires or a newer delivery replaces the failed one.
     status = RideMailDelivery.Status
     later = RideMailDelivery.objects.filter(notice_id=OuterRef("notice_id"), pk__gt=OuterRef("pk"))
     unresolved = Q(status__in=[status.FAILED, status.UNCERTAIN], notice__participation__expires_at__gt=now)
-    counts = RideMailDelivery.objects.filter(
+    return RideMailDelivery.objects.filter(
         ~Exists(later), Q(status=status.PENDING) | unresolved, notice__participation__case__is_test=False,
-    ).aggregate(
+    )
+
+
+@sensitive_variables()
+def _outbound_line(worker, now):
+    status = RideMailDelivery.Status
+    counts = current_deliveries(now).aggregate(
         failed=Count("pk", filter=Q(status=status.FAILED)),
         uncertain=Count("pk", filter=Q(status=status.UNCERTAIN)),
         pending=Count("pk", filter=Q(status=status.PENDING)),
@@ -131,10 +149,8 @@ def _outbound_line(worker, now):
 
 
 def _status_lines(user, secure):
-    worker = WorkerStatus.objects.filter(pk=1).first() or WorkerStatus()
     now = timezone.now()
-    # The worker waits between completed cycles. Allow three intervals and time for slow IMAP responses.
-    cutoff = now - timedelta(seconds=max(300, worker.interval_seconds * 3))
+    worker, cutoff = _worker_status(now)
     cycle = _recent_line("Hintergrunddienst", worker.last_cycle_at, cutoff)
     rides = can_view(user, "rides")
     if cycle.state == "ok" and (

@@ -63,7 +63,7 @@ class ProductionBookingTests(WorkspaceTestCase):
         self.assertEqual(list(calendar_detail.context["seats"]), [self.regular_seat])
 
         overview = self.get("overview")
-        self.assertEqual(overview.context["seats"], {"total": 1, "confirmed": 1, "pending": 0})
+        self.assertEqual(overview.context["seats"], {"total": 1, "confirmed": 1, "pending": 0, "cancelled": 0})
         self.assertEqual(list(overview.context["upcoming_sessions"]), [self.regular_session])
 
         statistics = self.get("statistics", {"year": start.year, "month": start.month})
