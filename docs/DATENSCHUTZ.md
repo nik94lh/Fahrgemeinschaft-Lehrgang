@@ -14,6 +14,10 @@ Echte Fahrgemeinschaftsmails sind standardmäßig deaktiviert. Administratoren e
 
 Die optionale Erinnerung gehört zur jeweiligen Teilnahmeabfrage und ist zunächst ausgeschaltet. Vor dem Aktivieren die Information der Eingeladenen und die Rechtsgrundlage auch für die Erinnerung prüfen. Der Versand setzt eine ausstehende Antwort und einen bestätigten Einladungsversand voraus.
 
+Bei einer Stornierung entzieht BMS den Teilnahmezugang für laufende und bevorstehende Fahrten. BMS beendet die Freigabe und entfernt die Telefonnummer, die Feuerwehrangabe und die Kontaktwege der bisherigen Teilnahme. Frühere Antworten und die Zustellhistorie bleiben der ursprünglichen Teilnahme zugeordnet. Eine neue Einladung führt zu einer neuen Entscheidung.
+
+Der Kalenderexport ist an die aktuelle Teilnahmesitzung gebunden. Er enthält weder Zugangsdaten noch Kontaktdaten anderer Beteiligter. Die heruntergeladene Datei bleibt auch nach einer Stornierung auf dem Gerät oder im persönlichen Kalender. BMS kann diese Kopie weder ändern noch zurückrufen.
+
 Für den Aktivitätsverlauf speichert BMS bei einem Antwortwechsel die vorherige Antwort und deren Zeitpunkt mit Bezug zur Teilnahme. Das Löschen des Teilnahme-Datensatzes löscht diese Antwortwechsel mit. Der Verlauf zeigt keine Namen, Kontaktdaten oder Zugangscodes. Auch zusammengefasste Zeitpunkte können in kleinen Gruppen Rückschlüsse auf einzelne Personen zulassen. Beziehe die Antwortwechsel in das Löschkonzept ein.
 
 Der Mail-Eingang erfasst je IMAP-Zustellung den Abrufzeitpunkt, die IMAP-Nummer, das Ergebnis und bei lesbaren Nachrichten die erkannten fachlichen Felder einschließlich einer eindeutig erkannten Teilnehmeradresse. Die Ansicht ist für den zugriffsgeschützten HTTPS-Betrieb vorgesehen. Das angezeigte Versanddatum stammt aus dem Mailkopf. Mailtext, Anhänge und Bestätigungslinks verbleiben im Originalpostfach. Wird ein zugehöriges Buchungsereignis gelöscht, werden dessen Mail-Einträge mitgelöscht. Berücksichtige das Journal bei den betrieblichen Aufbewahrungs- und Löschfristen.

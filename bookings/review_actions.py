@@ -20,6 +20,7 @@ from mailimport.email_address import normalize_contact_email
 
 from .booking_search import booking_id_query, positive_integer
 from .models import BookingHistory, BookingStatus, CourseSeat, EmailEvent, ImportLock, Participant, School
+from .ride_participation import expire_booking_participation
 from .review_comparison import booking_comparisons, comparison_rows
 from .review_queue import after_change, queue_params, queue_summary
 from .visibility import visible_events, visible_participants, visible_seats
@@ -29,6 +30,10 @@ from .services import ACTIVE_STATUSES, CANCELLATION_EVENTS, _cancellation_snapsh
 RESULT_LIMIT = 20
 SEAT_ACTIONS = ("link", "reassign")
 ACTIONS = {
+    "reconfirm": (
+        "Buchung erneut bestätigen",
+        "Nimmt die Buchung wieder in den Abgleich auf. Für eine Fahrgemeinschaft ist eine neue Zusage nötig.",
+    ),
     "apply_cancellation": (
         "Stornierung in BMS übernehmen",
         "Setzt die zugeordnete Buchung auf „Storniert“ und dokumentiert deine Entscheidung.",
@@ -92,6 +97,7 @@ class ParticipantChoiceField(forms.ModelChoiceField):
 
 
 class ReviewForm(forms.Form):
+    RECONFIRM = "reconfirm"
     APPLY_CANCELLATION = "apply_cancellation"
     KEEP_ADDRESS = "keep_address"
     LINK = "link"
@@ -120,6 +126,7 @@ class ReviewForm(forms.Form):
         required=False,
     )
     address_snapshot = forms.CharField(max_length=64, required=False, widget=forms.HiddenInput)
+    reconfirmation_snapshot = forms.CharField(max_length=64, required=False, widget=forms.HiddenInput)
     cancellation_snapshot = forms.CharField(max_length=64, required=False, widget=forms.HiddenInput)
     confirm = forms.BooleanField(label="Ich habe die Angaben geprüft und bestätige die Entscheidung.")
 
@@ -150,8 +157,10 @@ class ReviewForm(forms.Form):
         return fields
 
 
-def _actions(event, can_keep_address, can_apply_cancellation):
+def _actions(event, can_keep_address, can_apply_cancellation, can_reconfirm):
     available = {ReviewForm.LINK, ReviewForm.DISMISS}
+    if can_reconfirm:
+        available.add(ReviewForm.RECONFIRM)
     if can_apply_cancellation:
         available.add(ReviewForm.APPLY_CANCELLATION)
     if can_keep_address:
@@ -258,7 +267,8 @@ def _context(request, event):
     can_decide = can_edit(request.user, "review") and can_edit(request.user, "bookings")
     can_keep_address = can_decide and _can_keep_address(event, recognized, comparison_seat)
     cancellation_snapshot = _current_cancellation_snapshot(event, comparison_seat) if can_decide else None
-    actions = _actions(event, can_keep_address, bool(cancellation_snapshot))
+    reconfirmation = _reconfirmation_snapshot(event, comparison_seat) if can_decide else None
+    actions = _actions(event, can_keep_address, bool(cancellation_snapshot), bool(reconfirmation))
     context["cancellation_changed"] = bool(
         can_decide and not cancellation_snapshot and _recorded_cancellation_snapshot(event)
     )
@@ -286,6 +296,8 @@ def _context(request, event):
     initial = {"action": action}
     if action == ReviewForm.KEEP_ADDRESS:
         initial["address_snapshot"] = _address_snapshot(event, comparison_seat)
+    elif action == ReviewForm.RECONFIRM:
+        initial["reconfirmation_snapshot"] = reconfirmation
     elif action == ReviewForm.APPLY_CANCELLATION:
         initial["cancellation_snapshot"] = cancellation_snapshot
     if event.seat_id in seat_ids and not search:
@@ -347,6 +359,18 @@ def _address_snapshot(event, seat):
         f"{event.pk}:{seat.pk}:{seat.participant_id}:{seat.participant.email}",
         algorithm="sha256",
     ).hexdigest()
+
+
+def _reconfirmation_snapshot(event, seat):
+    if not (
+        event.kind == EmailEvent.Kind.CONFIRMATION and event.review_reason == EmailEvent.ReviewReason.PROTECTED_STATUS
+        and isinstance(event.review_context, dict) and seat and seat.pk == event.seat_id and seat.participant_id
+        and seat.status == BookingStatus.CANCELLED and seat.session.ends_at > timezone.now()
+    ):
+        return None
+    recorded = event.review_context.get("reconfirmation_snapshot")
+    current = _cancellation_snapshot(event, seat)
+    return current if isinstance(recorded, str) and constant_time_compare(recorded, current) else None
 
 
 def _recorded_cancellation_snapshot(event):
@@ -421,7 +445,7 @@ def _apply_decision(form, event):
         event.state = EmailEvent.State.DISMISSED
         event.review_resolution = data["reason"]
     else:
-        fixed_seat = action in (ReviewForm.KEEP_ADDRESS, ReviewForm.APPLY_CANCELLATION)
+        fixed_seat = action in (ReviewForm.KEEP_ADDRESS, ReviewForm.APPLY_CANCELLATION, ReviewForm.RECONFIRM)
         seat_id = event.seat_id if fixed_seat else data["seat"].pk
         seat = visible_seats().select_for_update(of=("self",)).filter(pk=seat_id, is_test=False).first()
         if seat is None:
@@ -440,6 +464,18 @@ def _apply_decision(form, event):
                 form.add_error(None, "Teilnehmer oder Adresse haben sich geändert. Öffne den Klärungsfall erneut.")
                 return False
             event.review_resolution = EmailEvent.ReviewResolution.ADDRESS_KEPT
+        elif action == ReviewForm.RECONFIRM:
+            current = _reconfirmation_snapshot(event, seat)
+            if not current or not constant_time_compare(data["reconfirmation_snapshot"], current):
+                form.add_error(None, "Die Buchung hat sich geändert. Prüfe den Fall erneut.")
+                return False
+            BookingHistory.objects.create(
+                seat=seat, previous_participant_id=seat.participant_id, participant_id=seat.participant_id,
+                previous_status=seat.status, status=BookingStatus.CONFIRMED, source_event=event,
+            )
+            seat.status = BookingStatus.CONFIRMED
+            seat.save(update_fields=["status"])
+            event.review_resolution = EmailEvent.ReviewResolution.RECONFIRMED
         elif action == ReviewForm.APPLY_CANCELLATION:
             if not _apply_cancellation(form, event, seat):
                 return False
@@ -466,6 +502,7 @@ def _apply_cancellation(form, event, seat):
         seat=seat, previous_participant_id=seat.participant_id, participant_id=seat.participant_id,
         previous_status=seat.status, status=BookingStatus.CANCELLED, source_event=event,
     )
+    expire_booking_participation(seat.pk, cancelled=True)
     seat.status = BookingStatus.CANCELLED
     seat.save(update_fields=["status"])
     return True

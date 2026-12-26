@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.46.0
+
+- Einladungen und Erinnerungen warten bei Abruffehlern, Importstau und offenen Sammelfreigaben. Der Postfachdienst prüft vor dem Versand erneut, wer noch für eine gemeinsame Fahrt infrage kommt.
+- Über **Abfrage prüfen** auf der Kachel und in den Fahrtdetails siehst du die Empfänger und die Gründe für Ausschlüsse. Erst deine Bestätigung merkt Einladungen vor.
+- Eine Stornierung beendet den alten Zugang. Bei einer erneuten Buchungsbestätigung kann BMS dieselbe Person neu einladen. Die Kontaktdaten werden erst nach erneuter Zustimmung geteilt. Bei unklarer Reihenfolge hilft **Klärung → Buchung erneut bestätigen**.
+- Im Teilnahmeportal lädt **Kalender** den eigenen Lehrgang für die aktuelle Fahrtwoche als private Kalenderdatei herunter.
+- Die Migration `bookings.0029_fresh_ride_participation` trennt frühere von aktuellen Teilnahmen. Sie sperrt alte Zugänge für laufende und künftige Fahrten auch bei bereits dokumentierten Stornierungen. Webanwendung und Postfachdienst zusammen aktualisieren.
+
 ## 0.45.0
 
 - Die Übersicht bündelt offene Aufgaben unter **Handlungsbedarf**. Ein Klick führt zur passenden Liste oder Fahrt. Wenn alles erledigt ist, verschwindet das Feld.

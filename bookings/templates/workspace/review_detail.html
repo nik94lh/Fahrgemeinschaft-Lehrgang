@@ -114,6 +114,10 @@
                                 {% if action == "keep_address" %}
                                     {{ form.address_snapshot }}
                                     {{ form.address_snapshot.errors }}
+                                {% elif action == "reconfirm" %}
+                                    {{ form.reconfirmation_snapshot }}
+                                    {{ form.reconfirmation_snapshot.errors }}
+                                    <p class="note review-info">Prüfe in der Originalnachricht, ob die Bestätigung neuer ist als die Stornierung.</p>
                                 {% elif action == "apply_cancellation" %}
                                     {{ form.cancellation_snapshot }}
                                     {{ form.cancellation_snapshot.errors }}

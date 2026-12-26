@@ -158,7 +158,7 @@ def _edit_booking(seat_id, data):
     changes_assignment = changed.intersection((*SESSION_FIELDS, *PARTICIPANT_FIELDS))
     remember_previous = changed.intersection((*SESSION_FIELDS, "participant_name"))
     if changes_assignment or ("status" in changed and data["status"] != BookingStatus.CONFIRMED):
-        expire_booking_participation(seat.pk)
+        expire_booking_participation(seat.pk, cancelled=data["status"] == BookingStatus.CANCELLED)
     for field in BOOKING_FIELDS:
         setattr(seat, field, data[field])
     seat.save(update_fields=["session", "participant", *BOOKING_FIELDS])

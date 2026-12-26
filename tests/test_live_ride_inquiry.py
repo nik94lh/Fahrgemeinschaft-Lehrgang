@@ -32,6 +32,12 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         sync_ride_cases()
         return RideCase.objects.get(is_test=is_test)
 
+    def confirm_inquiry(self, url):
+        preview = self.client.post(url, secure=True)
+        self.assertEqual(preview.status_code, 200)
+        self.assertTrue(preview.context["confirmation"])
+        return self.client.post(url, {"confirmation": preview.context["confirmation"]}, secure=True)
+
     def card(self, response, case):
         self.assertEqual(response.status_code, 200)
         detail = reverse("ride_detail", args=[case.pk])
@@ -41,7 +47,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         return matching[0]
 
     def assert_disabled_start(self, card, reason):
-        self.assertRegex(card, r"<button\b(?=[^>]*\sdisabled\b)[^>]*>\s*Abfrage starten\s*</button>")
+        self.assertRegex(card, r"<button\b(?=[^>]*\sdisabled\b)[^>]*>\s*Abfrage prüfen\s*</button>")
         self.assertIn(reason, card)
 
     def assert_enabled_start(self, card, label):
@@ -64,14 +70,14 @@ class LiveRideInquiryTests(WorkspaceTestCase):
         ):
             with self.subTest(grants=grants):
                 self.login_with(*grants)
-                self.assertNotIn("Abfrage starten", self.card(self.client.get(reverse("rides"), secure=True), case))
+                self.assertNotIn("Abfrage prüfen", self.card(self.client.get(reverse("rides"), secure=True), case))
                 self.assertEqual(self.client.post(start, secure=True).status_code, 403)
                 self.assertFalse(case.participation_requests.exists())
                 self.assertFalse(RideMailDelivery.objects.exists())
 
         self.login_with("edit_rides", "start_ride_inquiry", "send_ride_mail")
-        self.assert_enabled_start(self.card(self.client.get(reverse("rides"), secure=True), case), "Abfrage starten")
-        self.assertEqual(self.client.post(start, secure=True).status_code, 302)
+        self.assert_enabled_start(self.card(self.client.get(reverse("rides"), secure=True), case), "Abfrage prüfen")
+        self.assertEqual(self.confirm_inquiry(start).status_code, 302)
         self.assertEqual(RideMailDelivery.objects.count(), 2)
 
     @patch("mailimport.outbound.outbound_enabled", return_value=False)
@@ -109,7 +115,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
 
         self.login_with("view_rides")
         reader_card = self.card(self.client.get(rides, secure=True), case)
-        self.assertNotIn("Abfrage starten", reader_card)
+        self.assertNotIn("Abfrage prüfen", reader_card)
         self.assertNotIn("E-Mail-Versand ist ausgeschaltet.", reader_card)
         self.assertNotIn("Versandkonto einrichten", reader_card)
 
@@ -128,16 +134,16 @@ class LiveRideInquiryTests(WorkspaceTestCase):
     def test_manual_button_starts_live_inquiries_and_portal_keeps_valid_codes(self, send, smtp):
         case = self.make_case()
         listing = self.client.get(reverse("rides"), secure=True)
-        self.assert_enabled_start(self.card(listing, case), "Abfrage starten")
+        self.assert_enabled_start(self.card(listing, case), "Abfrage prüfen")
         start = reverse("ride_live_inquiry_start", args=[case.pk])
         self.assertEqual(self.client.get(start, secure=True).status_code, 405)
         self.assertRedirects(
-            self.client.post(start, secure=True),
+            self.confirm_inquiry(start),
             reverse("ride_detail", args=[case.pk], query={"abfrage": "vorbereitet"}), fetch_redirect_response=False,
         )
         first, second = case.participation_requests.order_by("pk")
         self.assertNotContains(self.client.get(reverse("ride_detail", args=[case.pk]), secure=True), invite_code(first))
-        self.assertNotContains(self.client.get(reverse("rides"), secure=True), "Abfrage starten")
+        self.assertNotContains(self.client.get(reverse("rides"), secure=True), "Abfrage prüfen")
         self.assertIsNone(participation_for_code(invite_code(first)))
         self.assertEqual(deliver_ride_mail(), 2)
         codes = {
@@ -166,7 +172,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
             with self.subTest(smtp_available=available):
                 smtp.return_value = available
                 card = self.card(self.client.get(reverse("rides"), secure=True), case)
-                self.assertNotIn("Abfrage starten", card)
+                self.assertNotIn("Abfrage prüfen", card)
                 self.assertNotIn("E-Mail-Versand ist ausgeschaltet.", card)
         smtp.return_value = True
         self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True)
@@ -187,7 +193,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
     @patch("mailimport.outbound.send_ride_mail")
     def test_resend_is_scoped_to_one_notice_and_issues_a_new_access_code(self, send, smtp):
         case = self.make_case()
-        self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True)
+        self.confirm_inquiry(reverse("ride_live_inquiry_start", args=[case.pk]))
         detail = reverse("ride_detail", args=[case.pk])
         notice = case.participation_requests.order_by("pk").first().notices.get()
         resend = reverse("ride_notice_resend", args=[case.pk, notice.pk])
@@ -218,7 +224,7 @@ class LiveRideInquiryTests(WorkspaceTestCase):
     @patch("mailimport.outbound.send_ride_mail")
     def test_access_request_does_not_replace_a_pending_notice_about_a_new_peer(self, send, smtp):
         case = self.make_case(participant_count=3)
-        self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True)
+        self.confirm_inquiry(reverse("ride_live_inquiry_start", args=[case.pk]))
         self.assertEqual(deliver_ride_mail(), 3)
         entries = list(case.participation_requests.order_by("pk"))
         for entry in entries:
@@ -233,13 +239,15 @@ class LiveRideInquiryTests(WorkspaceTestCase):
     @patch("mailimport.outbound.send_ride_mail")
     def test_pending_provider_email_for_new_peer_is_dropped_after_withdrawal(self, send, smtp):
         case = self.make_case(participant_count=3)
-        self.client.post(reverse("ride_live_inquiry_start", args=[case.pk]), secure=True)
+        self.confirm_inquiry(reverse("ride_live_inquiry_start", args=[case.pk]))
+        self.assertEqual(deliver_ride_mail(), 3)
         entries = list(case.participation_requests.order_by("pk"))
         for entry in entries:
             record_ride_reply(entry.pk, entry.token_digest, answer="yes", channels=["email"], consent=True)
         third = entries[-1]
         record_ride_reply(third.pk, third.token_digest, answer="no")
-        self.assertEqual(deliver_ride_mail(), 7)
+        self.assertEqual(deliver_ride_mail(), 4)
+        self.assertEqual(send.call_count, 7)
         self.assertFalse(any("Weitere Zusage" in call.kwargs["subject"] for call in send.call_args_list))
         self.assertEqual(RideMailDelivery.objects.filter(
             notice__kind=RideNotice.Kind.NEW_PEER, status=RideMailDelivery.Status.CANCELLED,

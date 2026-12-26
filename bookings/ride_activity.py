@@ -15,6 +15,7 @@ _Kind = RideNotice.Kind
 _Status = RideMailDelivery.Status
 _Answer = RideParticipation.Answer
 _PREPARED = {
+    "retired": ("Teilnahme nach Stornierung beendet", "Teilnahmen nach Stornierung beendet"),
     _Kind.INVITATION: ("Einladung vorbereitet", "Einladungen vorbereitet"),
     _Kind.REMINDER: ("Erinnerung vorgemerkt", "Erinnerungen vorgemerkt"),
     _Kind.CONTACTS: ("Kontaktfreigabe erteilt", "Kontaktfreigaben erteilt"),
@@ -44,7 +45,7 @@ class Activity:
 def _participation_rows(case):
     # One bounded query even for an inspection-only account. Neither contact data
     # nor access-code notices are part of the projection.
-    entries = RideParticipation.objects.filter(visible_ride_participation_condition(), case=case)
+    entries = RideParticipation.objects.filter(visible_ride_participation_condition(include_retired=True), case=case)
     replies = entries.filter(answered_at__isnull=False, answer__in=(_Answer.YES, _Answer.NO)).values_list(
         "answered_at", "answer", Value(""), "pk",
     )
@@ -55,7 +56,8 @@ def _participation_rows(case):
     prepared = notices.filter(kind__in=_PREPARED).values_list(
         "created_at", "kind", Value(""), "participation_id",
     )
-    rows = replies.union(previous, prepared, all=True)
+    retired = entries.filter(retired_at__isnull=False).values_list("retired_at", Value("retired"), Value(""), "pk")
+    rows = replies.union(previous, prepared, retired, all=True)
     if not case.is_test:
         deliveries = RideMailDelivery.objects.filter(
             notice__in=notices, notice__kind__in=_MAIL, status__in=_RESULTS, finished_at__isnull=False,

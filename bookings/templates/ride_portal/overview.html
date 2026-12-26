@@ -61,10 +61,22 @@
     <section class="portal-context" aria-labelledby="portal-ride">
         <h2 id="portal-ride">Fahrtübersicht</h2>
         <div class="portal-panel">
-            <p class="portal-venue">
-                {% if participation.seat %}<strong>{{ participation.seat.session.course.name }}</strong>{% endif %}
-                <span class="portal-note">{{ participation.case.get_school_display }}</span>
-            </p>
+            <div class="portal-course">
+                <p class="portal-venue">
+                    {% if participation.seat %}<strong>{{ participation.seat.session.course.name }}</strong>{% endif %}
+                    <span class="portal-note">{{ participation.case.get_school_display }}</span>
+                </p>
+                {% if calendar_available %}
+                    <button class="portal-calendar" type="submit" form="ride-calendar-export"
+                            title="Im Kalender speichern (.ics)" aria-label="Lehrgang im Kalender speichern (.ics)">
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="16" rx="3"/>
+                            <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/>
+                        </svg>
+                        <span>Kalender</span>
+                    </button>
+                {% endif %}
+            </div>
             <dl class="portal-trip">
                 <div><dt>Hinfahrt</dt><dd><time datetime="{{ participation.case.travel_date|date:'Y-m-d' }}">{{ participation.case.travel_date|date:"d.m.Y" }}</time></dd></div>
                 {% if participation.case.return_date %}<div><dt>Rückfahrt</dt><dd><time datetime="{{ participation.case.return_date|date:'Y-m-d' }}">{{ participation.case.return_date|date:"d.m.Y" }}</time></dd></div>{% endif %}

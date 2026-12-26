@@ -43,6 +43,13 @@
             <p id="portal-live-message" class="portal-live-message visually-hidden" role="status"></p>
             <p id="portal-reopen" hidden><a class="portal-reopen-link" href="{% url 'ride_portal' %}">Teilnahmezugang öffnen</a></p>
             <div id="portal-access-content">
+                {% if calendar_available %}
+                    <form id="ride-calendar-export" method="post" action="{% url 'ride_portal' %}" hidden>
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="calendar">
+                        <input type="hidden" name="portal_scope" value="{{ portal_scope }}">
+                    </form>
+                {% endif %}
                 <div id="portal-live" data-live-url="{% url 'ride_portal' %}" data-portal-view="{{ portal_scope }}">
                     {% include "ride_portal/overview.html" %}
                 </div>

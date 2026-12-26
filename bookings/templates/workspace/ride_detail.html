@@ -19,6 +19,8 @@
     }
     .ride-case-remove { border-color: var(--danger-line); color: var(--danger); }
     .ride-case-remove:hover { background: var(--danger-bg); }
+    .ride-check-inquiry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+    .ride-check-inquiry h2, .ride-check-inquiry button { width: auto; margin: 0; }
     .ride-inquiry-list { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
     .ride-inquiry-list > li + li { padding-block-start: .9rem; border-block-start: 1px solid var(--line); }
     .ride-inquiry-person { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .7rem; }
@@ -147,7 +149,15 @@
 
     {% if show_inquiries %}
         <section class="panel ride-case-panel" aria-labelledby="ride-inquiries">
-            <h2 id="ride-inquiries">{% if case.is_test %}Testabfrage{% else %}Teilnahmeabfrage{% endif %}</h2>
+            <div class="ride-check-inquiry">
+                <h2 id="ride-inquiries">{% if case.is_test %}Testabfrage{% else %}Teilnahmeabfrage{% endif %}</h2>
+                {% if show_inquiry_preview %}
+                    <form method="post" action="{% url 'ride_live_inquiry_start' case.pk %}?von=details{% if list_query %}&amp;{{ list_query }}{% endif %}">
+                        {% csrf_token %}
+                        <button class="secondary-button" type="submit">{% if inquiry_rows %}Weitere Einladungen prüfen{% else %}Abfrage prüfen{% endif %}</button>
+                    </form>
+                {% endif %}
+            </div>
             {% if inquiry_rows %}
                 <p><strong>{{ inquiry_summary.label }}</strong></p>
                 <ul class="ride-inquiry-list" role="list">

@@ -7,7 +7,7 @@ from bookings.ride_mail import deliver_ride_mail
 
 
 class Command(BaseCommand):
-    help = "Verarbeitet eingeplante Fahrgemeinschaftsmails."
+    help = "Versendet Fahrgemeinschaftsmails. Einladungen und Erinnerungen verarbeitet der Postfachdienst."
 
     def add_arguments(self, parser):
         parser.add_argument("--watch", action="store_true", help="Fordert regelmäßig einen Versandlauf an.")
@@ -22,7 +22,7 @@ class Command(BaseCommand):
             while True:
                 try:
                     # Only the sync worker has verified that imports have caught up.
-                    sent = deliver_ride_mail(limit=limit, defer_reminders=True)
+                    sent = deliver_ride_mail(limit=limit, defer_invitations=True)
                 except DatabaseError:
                     message = "Der Versandlauf konnte wegen eines Datenbankfehlers nicht abgeschlossen werden."
                     if not watch:

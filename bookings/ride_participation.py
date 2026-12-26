@@ -11,6 +11,7 @@ from django.db.models import Exists, OuterRef, Q
 from django.db.models.functions import Lower, Trim
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.views.decorators.debug import sensitive_variables
 
 from mailimport.email_address import normalize_contact_email
@@ -28,6 +29,7 @@ from .models import (
     RideReplyEvent,
 )
 from .ride_codes import code_digest, compact_code_v1, display_code, group_short_code, legacy_code, normalize_code
+from .ride_plan import ride_inquiry_plan, unattempted_invitation
 from .ride_segments import ride_segments
 from .ride_texts import render_ride_mail, ride_texts
 from .rides_matching import BERLIN, ride_scope
@@ -113,12 +115,13 @@ def with_case_membership(queryset):
     return queryset.annotate(is_case_member=Exists(seat_links), invitation_issued=Exists(issued_invitations))
 
 
-def visible_ride_participation_condition(prefix="") -> Q:
+def visible_ride_participation_condition(prefix="", *, include_retired=False) -> Q:
+    current = Q() if include_retired else Q(**{f"{prefix}retired_at__isnull": True})
     if not settings.BMS_PRODUCTION:
-        return Q()
+        return current
     # A retained regular invitation can outlive a deleted booking.
     visible_booking = visible_seat_condition(f"{prefix}seat__") | Q(**{f"{prefix}seat__isnull": True})
-    return visible_booking & ~Q(**{f"{prefix}session__is_test": True})
+    return current & visible_booking & ~Q(**{f"{prefix}session__is_test": True})
 
 
 def _entries():
@@ -231,8 +234,8 @@ def set_ride_automation(enabled):
 
 def uninvited_participants():
     invitations = RideParticipation.objects.filter(
-        case_id=OuterRef("ridecase_id"), participant_id=OuterRef("courseseat__participant_id"),
-    )
+        case_id=OuterRef("ridecase_id"), participant_id=OuterRef("courseseat__participant_id"), retired_at__isnull=True,
+    ).exclude(unattempted_invitation())
     return Exists(RideCase.seats.through.objects.filter(
         visible_seat_condition("courseseat__"), ridecase_id=OuterRef("pk"), courseseat__participant_id__isnull=False,
     ).filter(~Exists(invitations)))
@@ -249,7 +252,7 @@ def _create_notices(case, notices):
 
 
 @transaction.atomic
-def start_ride_inquiry(case_id, *, automatic=False, now=None):
+def start_ride_inquiry(case_id, *, automatic=False, now=None, expected_fingerprint=None):
     if not portal_enabled():
         raise ValueError("Der Zugang zum Teilnahmeportal ist noch nicht eingerichtet.")
     _lock_import()
@@ -267,26 +270,21 @@ def start_ride_inquiry(case_id, *, automatic=False, now=None):
         lead_days = config.lead_days if config else DEFAULT_RIDE_LEAD_DAYS
         if case.travel_date > timezone.localdate(now, timezone=BERLIN) + timedelta(days=lead_days):
             return 0
-    seats = {}
-    excluded = set() if case.is_test else set(get_functional_addresses())
-    for seat in case.seats.filter(visible_seat_condition()).select_related("participant", "session").order_by("pk"):
-        period = _matching_ride_period(seat, case)
-        if period is None:
+    plan = ride_inquiry_plan(case, now=now)
+    if expected_fingerprint is not None and not constant_time_compare(plan.fingerprint, expected_fingerprint):
+        raise ValueError("Die Auswahl hat sich geändert. Prüfe die Vorschau erneut.")
+    if plan.pilot_restricted:
+        raise RideInquiryPilotRestricted(plan.blocked_reason)
+    if plan.blocked_reason:
+        raise ValueError(plan.blocked_reason)
+    entries, retries = [], []
+    for row in plan.rows:
+        if not row.eligible:
             continue
-        if period.starts_at > now and normalize_contact_email(seat.participant.email) not in excluded:
-            seats.setdefault(seat.participant_id, (seat, period.ends_at))
-    if len(seats) < 2:
-        raise ValueError("Die Abfrage braucht mindestens zwei passende persönliche E-Mail-Adressen.")
-    if not case.is_test and (pilot_recipients := outbound.pilot_ride_recipients()) is not None:
-        addresses = {normalize_contact_email(seat.participant.email) for seat, _ in seats.values()}
-        if not addresses <= pilot_recipients:
-            raise RideInquiryPilotRestricted
-
-    invited = set(case.participation_requests.values_list("participant_id", flat=True))
-    entries = []
-    for participant_id, (seat, ends_at) in seats.items():
-        if participant_id in invited:
+        if row.retry_notice_id:
+            retries.append(RideMailDelivery(notice_id=row.retry_notice_id))
             continue
+        seat, ends_at = row.seat, row.ends_at
         entry = RideParticipation(
             case=case, seat=seat, session=seat.session, participant=seat.participant,
             email=seat.participant.email, expires_at=_period_expiry(ends_at),
@@ -302,7 +300,8 @@ def start_ride_inquiry(case_id, *, automatic=False, now=None):
     _create_notices(case, [
         RideNotice(participation=entry, kind=RideNotice.Kind.INVITATION) for entry in entries
     ])
-    return len(entries)
+    RideMailDelivery.objects.bulk_create(retries)
+    return len(entries) + len(retries)
 
 
 def run_automatic_ride_inquiries(*, now=None):
@@ -349,13 +348,32 @@ def _consenting_entries(case, *, now=None):
     }
 
 
-def expire_booking_participation(seat_id):
-    """Retire access under the import lock when the local booking is corrected."""
+def expire_booking_participation(seat_id, *, cancelled=False):
+    """Retire access under the import lock, before changing the seat.
+
+    Cancellation ends the entire participation. A later reconfirmation can
+    start a new one without carrying over the previous consent or codes.
+    """
     now = timezone.now()
-    for entry in _entries().filter(seat_id=seat_id, expires_at__gt=now):
+    entries = _entries().filter(seat_id=seat_id)
+    if cancelled:
+        entries = entries.filter(case__return_latest__gt=now)
+    else:
+        entries = entries.filter(expires_at__gt=now)
+    for entry in entries:
         before = _consenting_entries(entry.case)
-        entry.expires_at = now
-        entry.save(update_fields=["expires_at"])
+        entry.expires_at = min(entry.expires_at, now)
+        fields = ["expires_at"]
+        if cancelled:
+            entry.retired_at = now
+            entry.consented_at = None
+            entry.phone = entry.brigade = ""
+            entry.channels = []
+            fields += ["retired_at", "consented_at", "phone", "brigade", "channels"]
+            RideMailDelivery.objects.filter(
+                notice__participation=entry, status=RideMailDelivery.Status.PENDING,
+            ).update(status=RideMailDelivery.Status.CANCELLED, finished_at=now)
+        entry.save(update_fields=fields)
         if entry.pk in before and len(before) >= 2:
             _create_notices(entry.case, [
                 RideNotice(participation_id=entry_id, kind=RideNotice.Kind.WITHDRAWAL)

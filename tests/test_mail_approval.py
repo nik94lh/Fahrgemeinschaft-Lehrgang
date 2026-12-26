@@ -190,7 +190,7 @@ class MailApprovalTests(TestCase):
             patch("mailimport.imap_sync._open_mailbox", return_value=nullcontext(exact_mail())),
         ):
             call_command("sync_mailbox", "--watch", stdout=StringIO())
-        deliver.assert_called_once_with(defer_reminders=True)
+        deliver.assert_called_once_with(defer_invitations=True)
         self.assertEqual(MailApproval.objects.get(receipt=first).status, MailApproval.Status.COMPLETED)
         self.assertEqual(MailApproval.objects.get(receipt=second).status, MailApproval.Status.QUEUED)
 

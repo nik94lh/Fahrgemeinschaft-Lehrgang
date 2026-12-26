@@ -10,17 +10,28 @@ from django.views.decorators.debug import sensitive_variables
 
 from mailimport import outbound
 from mailimport.email_address import normalize_contact_email
+from mailimport.models import MailApproval
 
 from .models import RideMailDelivery, RideNotice
 from .ride_codes import code_digest, mail_code_lifetime, new_access_code
 from .ride_participation import notice_preview, ride_access_request_candidates, ride_notice_can_deliver
+from .ride_plan import ride_inquiry_plan
 from .services import _lock_import
+from .system_status import _mailbox_lines, _worker_status
 
 
 Status = RideMailDelivery.Status
 ACTIVE_DELIVERIES = {Status.PENDING, Status.SENDING}
 CLAIM_TIMEOUT = timedelta(minutes=15)
 ACCESS_REQUEST_INTERVAL = timedelta(minutes=5)
+INVITATION_KINDS = (RideNotice.Kind.INVITATION, RideNotice.Kind.REMINDER)
+
+
+def invitations_waiting_for_import():
+    """Summarize outstanding approvals and the latest active inbox checks without polling IMAP."""
+    if MailApproval.objects.filter(status=MailApproval.Status.QUEUED).exists():
+        return True
+    return any(line.state not in {"ok", "off"} for line in _mailbox_lines(*_worker_status(timezone.now())))
 
 
 @transaction.atomic
@@ -114,6 +125,24 @@ def _release_claim(delivery):
     delivery.save(update_fields=["status", "claimed_at", "access_code_digest", "access_code_expires_at"])
 
 
+def _notice_still_valid(notice, now):
+    if not ride_notice_can_deliver(notice, now=now):
+        return False
+    entry = notice.participation
+    if notice.kind not in INVITATION_KINDS or now >= entry.case.earliest:
+        # After departure only a replacement for an already issued invitation
+        # can get here. Existing access does not depend on a future match.
+        return True
+    # Recompute the same selection as the preview. Neither a stale case membership
+    # nor a new review on the *other* booking should result in an invitation.
+    plan = ride_inquiry_plan(entry.case, now=now)
+    available = {row.seat.pk: row.seat.participant_id for row in plan.rows if row.available}
+    return (
+        available.get(entry.seat_id) == entry.participant_id
+        and any(peer != entry.participant_id for peer in available.values())
+    )
+
+
 @sensitive_variables("code", "payload")
 @transaction.atomic
 def _send_claimed_delivery(delivery_id, code):
@@ -125,7 +154,12 @@ def _send_claimed_delivery(delivery_id, code):
         return False
 
     notice = delivery.notice
-    if not ride_notice_can_deliver(notice, now=timezone.now()):
+    if notice.kind in INVITATION_KINDS and invitations_waiting_for_import():
+        # An operator may have approved a new batch since this cycle's poll.
+        _release_claim(delivery)
+        return False
+
+    if not _notice_still_valid(notice, timezone.now()):
         delivery.status = Status.CANCELLED
     else:
         payload = notice_preview(notice, access_code=code, code_expires_at=delivery.access_code_expires_at)
@@ -154,7 +188,7 @@ def _send_claimed_delivery(delivery_id, code):
 
 
 @sensitive_variables("code")
-def deliver_ride_mail(*, limit=25, defer_reminders=False):
+def deliver_ride_mail(*, limit=25, defer_invitations=False):
     """Process a batch of pending attempts and return the number accepted by SMTP."""
     if not outbound.outbound_enabled():
         return 0
@@ -163,8 +197,8 @@ def deliver_ride_mail(*, limit=25, defer_reminders=False):
         status=Status.UNCERTAIN, finished_at=now,
     )
     pending = RideMailDelivery.objects.filter(status=Status.PENDING)
-    if defer_reminders:
-        pending = pending.exclude(notice__kind=RideNotice.Kind.REMINDER)
+    if defer_invitations or invitations_waiting_for_import():
+        pending = pending.exclude(notice__kind__in=INVITATION_KINDS)
     pilot = outbound.pilot_ride_recipients()
     if pilot is not None:
         pending = pending.alias(recipient=Lower(Trim("notice__participation__email"))).filter(recipient__in=pilot)

@@ -49,7 +49,7 @@
                     {% if workspace_ride_automation %}
                         <form class="workspace-automation" method="post" action="{% url 'ride_automation' %}">
                             {% csrf_token %}
-                            <input type="hidden" name="next" value="{% if section == 'workspace_search' %}{{ workspace_home }}{% else %}{{ request.get_full_path }}{% endif %}">
+                            <input type="hidden" name="next" value="{% if section == 'workspace_search' %}{{ workspace_home }}{% elif request.resolver_match.url_name == 'ride_live_inquiry_start' %}{{ back_url }}{% else %}{{ request.get_full_path }}{% endif %}">
                             <button type="submit" role="switch" aria-checked="{% if workspace_ride_automation.enabled %}true{% else %}false{% endif %}" name="enabled" value="{% if workspace_ride_automation.enabled %}0{% else %}1{% endif %}" aria-label="Automatik für Teilnahmeabfragen">
                                 <span>Automatik</span><span class="workspace-automation-slider" aria-hidden="true"></span>
                             </button>

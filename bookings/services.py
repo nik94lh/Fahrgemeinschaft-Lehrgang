@@ -465,6 +465,25 @@ def _new_status(event: EmailEvent, seat: CourseSeat, mail: ParsedMail) -> str:
     return BookingStatus.APPROVED
 
 
+def _confirmed_again(event, seat, mail):
+    # The envelope date of a forwarded mail never proves event order.
+    # Require the caller's trusted timestamp and a complete booking match.
+    if not (
+        seat.status == BookingStatus.CANCELLED and event.kind == EmailEvent.Kind.CONFIRMATION
+        and event.occurred_at and seat.external_reference and seat.external_reference == mail.booking_reference
+        and _matches(seat, mail) and mail.participant_email
+        and normalize_contact_email(seat.participant.email) == mail.participant_email
+        and seat.session.ends_at > timezone.now()
+    ):
+        return False
+    last = seat.history.select_related("source_event").order_by("-recorded_at", "-pk").first()
+    return bool(
+        last and last.status == BookingStatus.CANCELLED and last.participant_id == seat.participant_id
+        and last.source_event and last.source_event.kind in CANCELLATION_EVENTS
+        and last.source_event.occurred_at and last.source_event.occurred_at < event.occurred_at
+    )
+
+
 def _update_booking(
     event: EmailEvent, seat: CourseSeat, mail: ParsedMail, *, receipt: MailReceipt | None,
 ) -> EmailEvent:
@@ -492,7 +511,7 @@ def _update_booking(
                 or (event.occurred_at is None and event.kind in CANCELLATION_EVENTS)
             ):
                 return _flag_review(event, mail, EmailEvent.ReviewReason.EVENT_ORDER_UNCLEAR, seat)
-        if seat.status not in ACTIVE_STATUSES and status != seat.status:
+        if seat.status not in ACTIVE_STATUSES and status != seat.status and not _confirmed_again(event, seat, mail):
             return _flag_review(event, mail, EmailEvent.ReviewReason.PROTECTED_STATUS, seat)
 
     previous_status = "" if new else seat.status
@@ -511,6 +530,10 @@ def _update_booking(
             seat.participant = participant
             changed.append("participant")
     if status != seat.status:
+        if not new and status == BookingStatus.CANCELLED:
+            from .ride_participation import expire_booking_participation
+
+            expire_booking_participation(seat.pk, cancelled=True)
         seat.status = status
         changed.append("status")
     if mail.booking_reference and not seat.external_reference:
@@ -600,6 +623,11 @@ def _flag_review(
         and seat and seat.participant_id and seat.status in ACTIVE_STATUSES
     ):
         event.review_context["cancellation_snapshot"] = _cancellation_snapshot(event, seat)
+    if (
+        reason == EmailEvent.ReviewReason.PROTECTED_STATUS and event.kind == EmailEvent.Kind.CONFIRMATION
+        and seat and seat.status == BookingStatus.CANCELLED and seat.participant_id and _matches(seat, mail)
+    ):
+        event.review_context["reconfirmation_snapshot"] = _cancellation_snapshot(event, seat)
     return _record(event, EmailEvent.State.NEEDS_REVIEW, seat)
 
 

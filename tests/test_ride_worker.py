@@ -35,16 +35,30 @@ class RideWorkerTests(TestCase):
         with (
             patch(f"{COMMAND}.load_configuration", side_effect=[None, ValueError("private"), None, None]),
             patch(f"{COMMAND}.process_mail_approvals", side_effect=DatabaseError),
-            patch(f"{COMMAND}.run_automatic_ride_inquiries", side_effect=DatabaseError),
+            patch(f"{COMMAND}.run_automatic_ride_inquiries") as inquiries,
             patch(f"{COMMAND}.process_contact_replay", side_effect=DatabaseError),
             patch(f"{COMMAND}.deliver_ride_mail", side_effect=RuntimeError("private")),
             patch(f"{COMMAND}.sleep", side_effect=KeyboardInterrupt),
         ):
             call_command("sync_mailbox", watch=True, stderr=StringIO())
         status = WorkerStatus.objects.get()
+        inquiries.assert_not_called()
         self.assertIsNotNone(status.last_match_at)
         self.assertGreaterEqual(status.last_cycle_at, status.last_match_at)
-        self.assertEqual(status.issues, ["imap:2", "approval", "inquiries", "contacts", "smtp"])
+        self.assertEqual(status.issues, ["imap:2", "approval", "contacts", "smtp"])
+
+    def test_automatic_inquiry_failure_holds_invitations_and_skips_reminder_preparation(self):
+        with (
+            patch(f"{COMMAND}.load_configuration", return_value=None),
+            patch(f"{COMMAND}.run_automatic_ride_inquiries", side_effect=DatabaseError),
+            patch(f"{COMMAND}.queue_due_reminders") as reminders,
+            patch(f"{COMMAND}.deliver_ride_mail") as deliver,
+            patch(f"{COMMAND}.sleep", side_effect=KeyboardInterrupt),
+        ):
+            call_command("sync_mailbox", watch=True, stderr=StringIO())
+        self.assertEqual(WorkerStatus.objects.get().issues, ["inquiries"])
+        reminders.assert_not_called()
+        deliver.assert_called_once_with(defer_invitations=True)
 
     def test_watch_retries_a_failed_ride_sync_without_exposing_error_details(self):
         errors = StringIO()

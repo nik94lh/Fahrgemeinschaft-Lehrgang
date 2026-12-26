@@ -63,9 +63,9 @@
         </div>
     {% endif %}
     {% if show_start_inquiry %}
-        <form class="ride-card-inquiry-form" method="post" action="{% if item.is_test %}{% url 'ride_inquiry_start' item.pk %}{% else %}{% url 'ride_live_inquiry_start' item.pk %}{% endif %}">
+        <form class="ride-card-inquiry-form" method="post" action="{% if item.is_test %}{% url 'ride_inquiry_start' item.pk %}{% else %}{% url 'ride_live_inquiry_start' item.pk %}{% if detail_query %}?{{ detail_query }}{% endif %}{% endif %}">
             {% csrf_token %}
-            <button type="submit" class="secondary-button"{% if inquiry_blocker %} disabled aria-describedby="ride-inquiry-blocker-{{ item.pk }}"{% endif %}>{% if inquiry.total %}Weitere Personen einladen{% elif item.is_test %}Testabfrage starten{% else %}Abfrage starten{% endif %}</button>
+            <button type="submit" class="secondary-button"{% if inquiry_blocker %} disabled aria-describedby="ride-inquiry-blocker-{{ item.pk }}"{% endif %}>{% if item.is_test %}{% if inquiry.total %}Weitere Personen einladen{% else %}Testabfrage starten{% endif %}{% elif inquiry.total %}Weitere Einladungen prüfen{% else %}Abfrage prüfen{% endif %}</button>
             {% if inquiry_blocker %}
                 <div class="ride-card-inquiry-hint ride-page-actions">
                     <p id="ride-inquiry-blocker-{{ item.pk }}">

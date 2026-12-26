@@ -129,7 +129,21 @@ Im **Kalender** zeigt ein kleiner grüner Punkt eine gefundene Fahrgemeinschaft,
 
 Unter **Fahrgemeinschaften → Details → Aktivitätsverlauf** stehen bis zu 100 aktuelle Ereignisse, die neuesten zuerst. Gleichartige aufeinanderfolgende Ereignisse derselben Minute fasst BMS zusammen. Je nach Berechtigung sind neben Vorschlag und Ergebnis auch Einladungen, Erinnerungen, Antwortwechsel und Kontaktfreigaben sichtbar. Für ältere Fahrten ergänzt BMS keine geschätzten Zeitpunkte.
 
-Bei ausgeschalteter **Automatik** steht **Abfrage starten** direkt auf der Kachel, solange Personen eingeladen werden können. Ist der E-Mail-Versand ausgeschaltet oder das Teilnahmeportal fehlt, steht der Grund unter der ausgegrauten Schaltfläche.
+### Einladungen prüfen
+
+Bei ausgeschalteter **Automatik** öffnet **Abfrage prüfen** auf der Kachel oder in den Details die Versandvorschau. Die erste Liste zeigt neue Einladungen. Die zweite erklärt, wer keine neue Einladung erhält. Für E-Mail-Adressen und nicht zugeordnete Buchungen brauchst du zusätzlich das Leserecht für Buchungen. Erst **Einladungen vormerken** erstellt die Aufträge. Die Vorschau gilt 15 Minuten. Ändert sich die Auswahl, musst du sie erneut prüfen.
+
+Bei Rückstand in einem aktiven Postfach, Abruffehlern oder wartenden Sammelfreigaben pausiert der Postfachdienst automatische Abfragen und hält auch bereits vorgemerkte Einladungen, erneute Einladungen und Erinnerungen zurück. Vor dem Versand müssen der eigene Platz und mindestens ein weiterer passender Platz noch verfügbar sein. Angeforderte Zugangscodes und Hinweise zu Kontaktfreigaben oder Widerrufen laufen unabhängig davon weiter.
+
+### Nach einer Stornierung
+
+Eine Stornierung beendet die bisherige Teilnahme für die betroffene Buchung. BMS sperrt Zugangscodes und Sitzungen und entfernt die bisherigen freigegebenen Kontaktdaten aus der Teilnahme. Nach erneuter Bestätigung derselben Buchung greift der reguläre Abgleich. Bei aktiver Automatik und Versandfreigabe kann BMS die Person neu einladen. Im manuellen Betrieb erscheint **Neue Einladung nach Stornierung** in der Vorschau. Die alte Zusage gilt nicht für die neue Abfrage.
+
+Bei einer weitergeleiteten E-Mail belegt das Eingangsdatum keine neue Buchungsbestätigung. Prüfe bei einem Klärungsfall die Reihenfolge der Originalnachrichten. Sind die Buchungsdaten eindeutig und ist die Bestätigung tatsächlich neuer, wähle **Buchung erneut bestätigen**. Bei unvollständigen oder zwischenzeitlich geänderten Daten prüfe die Buchung einzeln.
+
+### Kalenderdatei für Teilnehmende
+
+Unter **Mitfahren → Fahrtübersicht → Kalender** lädt eine angemeldete Person eine private `.ics`-Datei für die aktuelle Fahrtwoche herunter. Sie enthält Lehrgang, Schule und Zeitraum mit den bekannten Zeiten. Sind einzelne Zeiten unbekannt, steht der Abschnitt ganztägig im Kalender. Bei einem anderen Fahrtabschnitt ist ein eigener Download erforderlich. Eine bereits heruntergeladene Datei aktualisiert sich nicht automatisch.
 
 ### Einmalige Erinnerung
 

@@ -129,7 +129,7 @@ a { color: var(--portal-accent); text-underline-offset: .18em; }
 a:hover { color: var(--portal-accent-hover); }
 .portal-note, .helptext, dt { color: var(--portal-muted); }
 .portal-note, .helptext { font-size: .9375rem; }
-.portal-access-form svg, .portal-methods svg, .portal-reply-section svg {
+.portal-access-form svg, .portal-methods svg, .portal-reply-section svg, .portal-calendar svg {
     flex: none;
     inline-size: 1.2em;
     block-size: 1.2em;
@@ -501,6 +501,27 @@ button, .portal-reopen-link {
 button:hover, .portal-reopen-link:hover {
     background: var(--portal-accent-hover);
     color: var(--portal-accent-ink);
+}
+.portal-course {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem;
+    container-type: inline-size;
+}
+.portal-calendar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    gap: .35rem;
+    background: var(--portal-selection);
+    color: var(--portal-accent);
+    font-size: .9375rem;
+    padding: .5rem;
+}
+@container (max-width: 20rem) {
+    .portal-calendar span { display: none; }
 }
 .portal-reply button { margin-block-start: .875rem; inline-size: 100%; }
 .portal-reopen-link {
