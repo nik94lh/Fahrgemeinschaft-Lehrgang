@@ -53,7 +53,10 @@ body {
     font-size: 1.0625rem;
     overflow-wrap: anywhere;
 }
-.portal-start { --workspace-max: 110rem; }
+.portal-start {
+    --workspace-max: 110rem;
+    --entry-scale: min(1vw, 2svh);
+}
 .portal-signed { --workspace-max: 79rem; }
 .portal-page .legal-footer { padding-block: .25rem .625rem; }
 .portal-scene { display: contents; }
@@ -105,7 +108,7 @@ body {
 .portal-brand .brand-mark { width: 1.18em; height: 1.18em; }
 .portal-test { color: var(--portal-muted); font-size: .9375rem; }
 .portal-start .portal-header > div { padding-block: clamp(1.25rem, 6svh, 4rem) 0; }
-.portal-start .portal-brand strong { font-size: clamp(1.625rem, 2.55vw, 2.5rem); }
+.portal-start .portal-brand strong { font-size: clamp(1.625rem, 2.55 * var(--entry-scale), 2.5rem); }
 main { padding-block: clamp(.5rem, 1.6svh, 1.5rem) 1rem; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1 {
@@ -147,6 +150,7 @@ a:hover { color: var(--portal-accent-hover); }
     border-radius: var(--portal-panel-radius);
 }
 .portal-panel, .portal-reply { padding: var(--portal-inset); }
+.portal-reply { container-type: inline-size; }
 input[type="text"], input[type="email"] {
     inline-size: 100%;
     min-block-size: var(--portal-target);
@@ -161,13 +165,13 @@ input[type="text"], input[type="email"] {
 
 /* Zugang: Das Formular bleibt im Fluss, das Motiv in der freien Ecke. */
 .portal-entry {
-    --entry-width: clamp(23rem, 34vw, 33rem);
+    --entry-width: clamp(23rem, 34 * var(--entry-scale), 33rem);
     padding-inline-start: clamp(2rem, 12.9vw, 14rem);
     margin-block: auto;
     padding-block: clamp(1.5rem, 4svh, 4rem) clamp(2rem, 7svh, 5rem);
 }
 .portal-entry h1 {
-    font-size: clamp(3.2rem, 5vw, 4.875rem);
+    font-size: clamp(3rem, 5 * var(--entry-scale), 4.875rem);
     line-height: 1.04;
     font-weight: 900;
     letter-spacing: -.052em;
@@ -180,7 +184,7 @@ input[type="text"], input[type="email"] {
 .portal-entry:has(.portal-alert) { padding-block: .875rem; }
 .portal-access-step {
     margin-block-start: clamp(1.25rem, 4svh, 2.875rem);
-    font-size: clamp(1.0625rem, 1.57vw, 1.5rem);
+    font-size: clamp(1.0625rem, 1.57 * var(--entry-scale), 1.5rem);
     letter-spacing: -.019em;
 }
 .portal-alert + .portal-access-step { margin-block-start: .65rem; }
@@ -234,7 +238,7 @@ input[type="text"], input[type="email"] {
 }
 .portal-start .legal-footer {
     margin-block-start: 0;
-    font-size: clamp(.9375rem, 1.33vw, 1.3125rem);
+    font-size: clamp(.9375rem, 1.33 * var(--entry-scale), 1.3125rem);
     padding-block-end: clamp(.625rem, 4.4svh, 3rem);
 }
 @media (max-width: 64rem) {
@@ -248,7 +252,7 @@ input[type="text"], input[type="email"] {
         --entry-width: 100%;
         padding: clamp(1rem, 3.25svh, 2rem) var(--portal-gutter) 0;
     }
-    .portal-entry h1 { font-size: clamp(2.375rem, 11.9vw, 3.875rem); }
+    .portal-entry h1 { font-size: clamp(2rem, min(11.9vw, 7.5svh), 3.875rem); }
     .portal-entry .portal-access-step { font-size: 1rem; margin-top: clamp(.75rem, 2.75svh, 1.5rem); }
     .portal-start .legal-footer { padding-block: .125rem .375rem; }
     .portal-start .legal-footer nav { justify-content: center; }
@@ -265,24 +269,18 @@ input[type="text"], input[type="email"] {
 @media (min-width: 48.01rem) and (max-height: 50rem) {
     .portal-start .portal-header > div { padding-top: 4svh; }
     .portal-entry { padding-block: 1.25rem 1.75rem; }
-    .portal-entry h1 { font-size: min(5vw, 9.5svh); }
     .portal-start .legal-footer { padding-bottom: 2svh; }
 }
 @media (max-height: 42rem) {
     .portal-start .portal-header > div { padding-top: .75rem; }
     .portal-entry { padding-block: 1rem .25rem; }
-    .portal-entry h1 { font-size: clamp(2rem, 10.4svh, 3.15rem); }
-    .portal-access-step, .portal-access-form .portal-field { margin-top: .65rem; }
+    .portal-start .portal-access-step, .portal-access-form .portal-field,
     .portal-access-form button { margin-top: .65rem; }
     .portal-access-link { margin-top: .125rem; }
     .portal-start .legal-footer { padding-block: 0 .25rem; }
-    .portal-start .portal-corner { width: min(100%, 58svh); }
+    .portal-start .portal-corner { width: min(100%, 78svh); }
     .portal-scene { max-height: 15svh; }
-    .portal-start .portal-access-step { margin-top: .65rem; }
     .portal-entry .portal-alert { margin-top: .5rem; }
-}
-@media (max-width: 48rem) and (max-height: 42rem) {
-    .portal-entry h1 { font-size: min(11.6vw, 3.125rem); }
 }
 @media (max-width: 22.5rem) {
     .portal-page .legal-footer nav { gap: 0 .875rem; }
@@ -292,21 +290,33 @@ input[type="text"], input[type="email"] {
     .portal-start .portal-header > div { padding-top: .5rem; }
     .portal-entry { padding-block: .5rem 0; }
 }
-@media (min-width: 35rem) and (max-height: 30rem) {
+/* Auf flachen Displays teilen sich Titel und Codeeingabe die verfügbare Höhe. */
+@media (min-width: 35rem) and (max-height: 34rem) {
     .portal-start { --workspace-max: 67rem; --portal-gutter: 3.5vw; }
+    .portal-start .portal-scene { display: contents; }
+    .portal-start .portal-corner { width: clamp(0px, 180svh - 38rem, 42vw); }
+    .portal-start .portal-header > div, .portal-start .legal-footer { padding-block: 0; }
     .portal-entry {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(17rem, 1.25fr);
-        align-items: start;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+        grid-template-rows: 1fr 1fr;
         gap: 0 4vw;
-        padding-inline: var(--portal-gutter);
+        padding: .25rem var(--portal-gutter);
     }
-    .portal-entry h1 { font-size: clamp(1.875rem, 5.3vw, 3.5rem); }
+    .portal-entry h1 {
+        font-size: clamp(1.875rem, 5.3vw, 3.5rem);
+        align-self: center;
+        grid-row: 1 / -1;
+    }
+    .portal-entry:has(.portal-alert) { grid-template-rows: auto auto; padding-block: .25rem; }
+    .portal-entry:has(.portal-alert) h1 { grid-row: 1; align-self: end; }
     .portal-entry .portal-alert { grid-column: 1; }
-    .portal-start .portal-access-step { grid-area: 1 / 2 / span 2; width: 100%; margin: -.625rem 0 0; font-size: 1rem; }
+    .portal-start .portal-access-step { grid-area: 1 / 2 / -1; width: 100%; margin: 0; font-size: 1rem; }
     .portal-start .legal-footer nav { justify-content: start; }
     .portal-access-form button, .portal-access-form input { min-block-size: var(--portal-target); }
+    .portal-access-form button, .portal-access-form .portal-field { margin-top: .5rem; }
     .portal-access-form button { padding-block: .5rem; }
+    .portal-key, .portal-access-form input { margin-top: .25rem; }
 }
 
 /* Nach der Anmeldung haben Kontakte und Rückmeldung Vorrang. */
@@ -465,9 +475,11 @@ input[type="radio"], input[type="checkbox"] {
 .portal-contact-fields > legend { margin-block-end: .5rem; font-size: 1.1875rem; }
 .portal-extra-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    align-items: end;
     gap: .75rem;
 }
+.portal-extra-fields:has(.errorlist) { align-items: start; }
 .portal-own-contact {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -577,7 +589,7 @@ button:hover, .portal-reopen-link:hover {
     .portal-context { grid-area: trip; }
     .portal-reply-section { grid-area: reply; }
 }
-@media (max-height: 50rem), (max-width: 53.99rem) {
+@media (max-height: 52rem), (max-width: 53.99rem) {
     .portal-signed { --portal-inset: clamp(.75rem, 1.2vw, 1rem); }
     .portal-signed .portal-header > div { padding-block: .375rem; }
     .portal-signed main, .portal-signed .legal-footer { padding-block: .25rem; }
@@ -588,6 +600,24 @@ button:hover, .portal-reopen-link:hover {
     .portal-consent label { font-size: .9375rem; }
     .portal-reply button { margin-block-start: .625rem; }
     .portal-summary { margin-block-end: .75rem; }
+    /* Platz für die Freigabe schaffen, ohne die Ja/Nein-Flächen zu verkleinern. */
+    @container (min-width: 32rem) {
+        .portal-answer legend {
+            float: left;
+            align-content: center;
+            min-block-size: var(--portal-target);
+            max-inline-size: 61%;
+            margin: 0 1rem 0 0;
+            text-wrap: balance;
+        }
+        .portal-answer fieldset { display: flow-root; }
+    }
+}
+@media (min-width: 54rem) and (max-height: 42rem) {
+    .portal-signed { --portal-inset: .75rem; }
+    .portal-signed main, .portal-signed .legal-footer { padding-block: 0; }
+    .portal-summary { margin-block-end: .5rem; }
+    .portal-contact-fields { gap: .5rem; margin-block-start: .5rem; }
 }
 @media (max-width: 53.99rem) {
     .portal-signed { --workspace-max: 40rem; }
@@ -602,7 +632,7 @@ button:hover, .portal-reopen-link:hover {
         padding-block-start: .5rem;
         margin-block-start: .5rem;
     }
-    .portal-trip > div { display: block; flex: 1 1 7rem; }
+    .portal-trip > div { flex: 1 1 7rem; justify-content: start; gap: 0 .375rem; }
     .portal-trip > div + div { margin-block-start: 0; }
     .portal-trip dt { font-size: .875rem; }
     .portal-context h2, .portal-own-contact dt {
@@ -622,9 +652,17 @@ button:hover, .portal-reopen-link:hover {
     #id_channels label { padding: .45rem .25rem; font-size: .9375rem; gap: .35rem; }
 }
 @media (max-width: 30rem) {
-    .portal-own-contact { gap: .125rem; }
+    .portal-signed { --portal-inset: .625rem; }
+    #portal-access-content { margin-block-start: .75rem; }
+    #portal-access-content, [data-portal-overview], .portal-contact-fields { gap: .5rem; }
+    .portal-summary { margin-block-start: -.375rem; }
+    .portal-own-contact { gap: .125rem; padding: .375rem .625rem; }
+    .portal-trip { padding-block-start: .375rem; margin-block-start: .375rem; }
+    .portal-extra-fields { gap: .5rem; }
+    .portal-field input { font-size: 1rem; }
+    .portal-consent .portal-note { padding-inline-start: 0; }
 }
-@media (min-width: 35rem) and (max-width: 53.99rem) and (max-height: 30rem) {
+@media (min-width: 35rem) and (max-width: 53.99rem) and (max-height: 38rem) {
     .portal-signed { --workspace-max: 54rem; }
     .portal-signed .portal-header > div { padding-block: .25rem; }
     .portal-signed main, .portal-signed .legal-footer { padding-block: 0; }

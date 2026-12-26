@@ -86,7 +86,7 @@ Binde an `fpp-web` ausschließlich vertrauenswürdige Dienste. Begrenze den dire
 
 ### Öffentliche Infoseite aktualisieren
 
-Caddy liefert `bms-ab.de` direkt aus. Der Portal-Deploy ändert diese Seite nicht. Die statische Vorlage in `ops/info_page.html` enthält keine Anmeldung, Formulare oder externen Ressourcen.
+Caddy liefert `bms-ab.de` direkt aus. Der Portal-Deploy ändert diese Seite nicht. Die statische Vorlage in `ops/info_page.html` enthält keine Anmeldung, Formulare oder externen Ressourcen. Das Logo auf der Infoseite hat keinen Link.
 
 Für das eingebettete PNG-Favicon ergänzt das Skript ausschließlich die bekannte Content Security Policy von `bms-ab.de` um `img-src data:`. Andere Hosts bleiben unverändert. Fehlt diese Kopfzeile, aktualisiert das Skript nur die Seite. Bei einer eigenen oder mehrdeutigen Richtlinie bricht es ohne Änderung ab.
 

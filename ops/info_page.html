@@ -27,7 +27,7 @@ body {
 main {
     display: grid;
     width: min(93vw, 94rem);
-    width: min(93vw, max(67rem, 149svh), 94rem);
+    width: min(93vw, max(58rem, 149svh), 94rem);
     container-type: inline-size;
     margin: auto;
     padding-block: clamp(1.25rem, 3.2svh, 4rem);
@@ -39,7 +39,6 @@ main {
 .brand {
     grid-area: brand;
     width: fit-content;
-    text-decoration: none;
     display: flex;
     align-items: center;
     gap: .22em;
@@ -53,7 +52,7 @@ main {
 .brand svg { color: #007369; width: 1.18em; height: 1.18em; }
 h1 {
     grid-area: title;
-    margin: 1.04em 0 .52em;
+    margin: .87em 0 .48em;
     color: var(--ink);
     font-size: 5.85vw;
     font-size: clamp(3rem, 6.42cqw, 6.1rem);
@@ -73,67 +72,65 @@ p + p { margin-top: 1em; }
     justify-self: end;
     display: block;
     width: 100%;
-    width: clamp(101%, 99svh, 119%);
     height: auto;
 }
-@media (min-width: 71.01rem) {
+@media (min-width: 63rem) and (min-height: 42rem) {
     /* Das linke Dorf ragt unter den Text. Auch bei breiteren Schriften Platz dafür lassen. */
-    .copy { padding-bottom: 12.5cqw; }
-    .journey { align-self: end; }
+    .copy { padding-bottom: 12cqw; }
+    .journey { width: min(118%, 98svh); align-self: end; }
 }
-@media (min-width: 53.01rem) and (max-width: 71rem) {
-    .journey { width: 101%; }
-}
-@media (min-width: 53.01rem) and (max-height: 45rem) {
-    /* Auf flachen Bildschirmen die Orte vollständig rechts vom Text halten. */
+@media (min-width: 40rem) and (max-height: 41.99rem) {
     main { padding-block: 1rem; }
     h1 { margin-block: .62em .4em; }
-    .copy { padding-bottom: 0; }
-    .journey { width: min(100%, 99svh); align-self: center; }
+    .journey { width: min(100%, 96svh); }
 }
-@media (max-width: 39.99rem), (max-width: 53rem) and (min-height: 32.01rem) {
+@media (max-width: 39.99rem), (max-width: 52.99rem) and (orientation: portrait) {
+    /* Die Grafik gibt bei knapper Höhe nach. Großer Text darf das Dokument verlängern. */
     main {
-        display: flex;
-        flex-direction: column;
-        width: min(88vw, 34rem);
-        max-height: 100svh;
-        padding-block: clamp(.875rem, 2.5svh, 2rem);
+        width: min(90vw, 34rem);
+        height: min(100svh, 58rem);
+        min-height: min-content;
+        padding-block: clamp(.875rem, 3.5svh, 2.5rem);
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "brand" "title" "art" "copy";
+        grid-template-rows: auto auto minmax(7rem, 1fr) auto;
     }
-    .brand, h1, .copy { flex-shrink: 0; }
     .brand { font-size: 1.65rem; }
-    h1 { font-size: clamp(2.5rem, 12.5vw, 5rem); margin: .5em 0 0; }
-    /* Die Grafik gibt bei knapper Höhe nach. Der Text bleibt vollständig lesbar. */
+    h1 { font-size: clamp(2rem, min(12.5vw, 7.5svh), 5rem); margin: .5em 0 0; }
     .journey {
-        width: auto;
-        height: min(78vw, 37svh, 21rem);
-        min-height: 7rem;
-        max-width: 96%;
-        margin: clamp(.625rem, 1.8svh, 1.25rem) auto;
+        height: 100%;
+        min-height: 0;
+        max-height: 24rem;
+        padding-block: clamp(.625rem, 1.8svh, 1.25rem);
     }
-    .copy { order: 1; max-width: none; font-size: clamp(1.0625rem, 3.5vw, 1.25rem); }
+    .copy { max-width: none; font-size: clamp(1.0625rem, 3.5vw, 1.25rem); }
 }
-@media (max-width: 53rem) and (max-height: 45rem) {
+@media (max-width: 52.99rem) and (max-height: 45rem) {
+    main { padding-block: .875rem; }
     .copy { font-size: 1rem; line-height: 1.4; }
     p + p { margin-top: .75em; }
 }
-@media (min-width: 40rem) and (max-height: 32rem) {
-    main { width: min(94vw, 65rem); padding-block: .5rem; grid-template-columns: 58% 42%; }
-    .brand { font-size: 1.25rem; }
-    h1 { font-size: clamp(2rem, 5.5cqw, 3rem); margin-block: .3em .35em; }
-    .copy { max-width: 96%; font-size: 1rem; line-height: 1.375; }
-    .journey { width: min(100%, 99svh); }
+@media (min-width: 40rem) and (max-width: 52.99rem) and (orientation: landscape),
+       (min-width: 40rem) and (max-height: 34rem) {
+    main { width: min(94vw, 65rem); padding-block: .5rem; grid-template-columns: 56% 44%; }
+    .brand { font-size: clamp(1.25rem, 5svh, 1.75rem); }
+    h1 { font-size: clamp(2rem, min(7cqw, 9.5svh), 3.5rem); margin-block: .3em .35em; }
+    .copy { max-width: 96%; font-size: clamp(1rem, 3svh, 1.125rem); line-height: 1.375; }
+    .journey { width: min(100%, 94svh); }
 }
-@media (max-width: 39.99rem) and (max-height: 32rem) {
+@media (max-width: 39.99rem) and (max-height: 34rem),
+       (max-width: 45rem) and (max-height: 21rem) {
     main {
-        display: grid;
         width: 93vw;
+        height: auto;
         padding-block: .75rem;
         grid-template-columns: 63% 37%;
         grid-template-areas: "brand art" "title art" "copy copy";
+        grid-template-rows: auto auto auto;
     }
     .brand { font-size: 1.25rem; }
-    h1 { font-size: min(8.5vw, 2.5rem); margin-block: .25em; }
-    .journey { min-height: 0; max-height: 6.5rem; margin: 0; }
+    h1 { font-size: clamp(1.5rem, 8.5vw, 2.5rem); margin-block: .25em; }
+    .journey { width: 100%; padding: 0; max-height: 6.5rem; }
     .copy { margin-top: .5rem; }
 }
 @media (prefers-color-scheme: dark) {
@@ -146,7 +143,7 @@ p + p { margin-top: 1em; }
 </head>
 <body>
 <main>
-<a class="brand" href="/" aria-label="BMS – Zur Startseite" title="Zur Startseite">
+<div class="brand">
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
         <rect width="36" height="36" rx="10" fill="currentColor"/>
         <g fill="none" stroke="white" stroke-width="2.2">
@@ -156,7 +153,7 @@ p + p { margin-top: 1em; }
         </g>
     </svg>
     <strong>BMS</strong>
-</a>
+</div>
 <h1>Gemeinsam <span>zum Lehrgang.</span></h1>
 <div class="copy">
     <p>Du startest zu Hause, im Nachbarort steigt jemand zu und schon geht’s gemeinsam zur Feuerwehrschule. BMS vermittelt solche Fahrgemeinschaften im ganzen Landkreis.</p>
