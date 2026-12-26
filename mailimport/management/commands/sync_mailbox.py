@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 from django.utils import timezone
 
-from bookings.ride_mail import deliver_ride_mail
+from bookings.ride_mail import deliver_ride_mail, invitations_waiting_for_import
 from bookings.ride_participation import run_automatic_ride_inquiries
 from bookings.ride_reminders import queue_due_reminders
 from bookings.rides_matching import sync_ride_cases
@@ -18,7 +18,7 @@ from mailimport.imap_sync import (
     sync_mailbox,
 )
 from mailimport.mail_approval import process_mail_approvals
-from mailimport.models import MailApproval, MailboxConfiguration, WorkerStatus
+from mailimport.models import MailboxConfiguration, WorkerStatus
 
 
 class Command(BaseCommand):
@@ -44,35 +44,33 @@ class Command(BaseCommand):
                 issues = [f"imap:{slot.value}" for slot in failed_slots]
                 try:
                     process_mail_approvals()
-                    import_pending = import_pending or MailApproval.objects.filter(status=MailApproval.Status.QUEUED).exists()
                 except DatabaseError:
                     issues.append("approval")
                     self.stderr.write("Die ausgewählten Mail-Eingänge konnten gerade nicht ausgewertet werden.")
-                matched = False
-                try:
-                    sync_ride_cases()
-                    matched = True
-                    run_automatic_ride_inquiries()
-                except DatabaseError:
-                    issues.append("inquiries" if matched else "matching")
-                    self.stderr.write("Der Abgleich der Fahrgemeinschaften ist fehlgeschlagen.")
                 try:
                     process_contact_replay()
                 except DatabaseError:
                     issues.append("contacts")
                     self.stderr.write("Der Adressabgleich konnte nicht fortgesetzt werden.")
-                # A pending cancellation can still change who needs a reminder.
-                defer_reminders = import_pending or bool(issues)
-                if not defer_reminders:
-                    try:
-                        queue_due_reminders()
-                    except DatabaseError:
-                        defer_reminders = True
-                        issues.append("inquiries")
-                        self.stderr.write("Die Erinnerungen konnten nicht vorbereitet werden.")
                 try:
-                    if defer_reminders:
-                        deliver_ride_mail(defer_reminders=True)
+                    sync_ride_cases()
+                except DatabaseError:
+                    issues.append("matching")
+                    self.stderr.write("Der Abgleich der Fahrgemeinschaften ist fehlgeschlagen.")
+                # A later message in this import can cancel an otherwise valid match.
+                # Keep the queue intact until all inputs and the match refresh succeeded.
+                if not import_pending and not issues:
+                    try:
+                        import_pending = invitations_waiting_for_import()
+                        if not import_pending:
+                            run_automatic_ride_inquiries()
+                            queue_due_reminders()
+                    except DatabaseError:
+                        issues.append("inquiries")
+                        self.stderr.write("Die Einladungen und Erinnerungen konnten nicht vorbereitet werden.")
+                try:
+                    if import_pending or issues:
+                        deliver_ride_mail(defer_invitations=True)
                     else:
                         deliver_ride_mail()
                 except DatabaseError:
@@ -112,7 +110,7 @@ class Command(BaseCommand):
             except Exception:
                 errors[slot] = f"{slot.label}: Der IMAP-Abruf wurde wegen eines unerwarteten Fehlers abgebrochen."
             else:
-                if result.has_more and config.automatic_import_allowed:
+                if result.has_more:
                     import_pending = True
                 if not watch or result.processed or result.skipped or result.unverified or result.has_more:
                     self.stdout.write(

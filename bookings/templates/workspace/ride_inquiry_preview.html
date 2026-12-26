@@ -1,0 +1,81 @@
+{% extends "workspace/base.html" %}
+{% block title %}Einladungen prüfen{% endblock %}
+{% block page_styles %}
+    .invitation-review { max-inline-size: 46rem; margin-inline: auto; overflow-wrap: anywhere; }
+    .invitation-review h1 { font-size: clamp(1.45rem, 3vw, 2rem); margin-block-end: .3rem; }
+    .invitation-review h2 { font-size: 1.1rem; margin: 0; }
+    .invitation-review ul { list-style: none; padding: 0; margin: .55rem 0 0; }
+    .invitation-review li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: .15rem 1rem; padding-block: .7rem; }
+    .invitation-review li + li { border-block-start: 1px solid var(--rule); }
+    .invitation-review small { display: block; color: var(--muted); font-size: .88rem; }
+    .invitation-review .invitation-recipient { font-size: .95rem; }
+    .invitation-review .invitation-skip { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
+    .invitation-review footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; margin-block-start: 1rem; }
+    .invitation-review button { width: auto; margin: 0; }
+    @media (max-width: 35rem) {
+        .invitation-review li { grid-template-columns: minmax(0, 1fr); }
+        .invitation-review footer > *, .invitation-review button { inline-size: 100%; }
+    }
+{% endblock %}
+{% block content %}
+    <article class="invitation-review">
+        <h1>Einladungen prüfen</h1>
+        <p class="intro">{{ case.get_school_display }} · {{ case.travel_date|date:"d.m.Y" }}{% if case.return_date != case.travel_date %} – {{ case.return_date|date:"d.m.Y" }}{% endif %}</p>
+        {% if refresh_required %}
+            <p class="errorlist" role="alert">Die Vorschau ist nicht mehr aktuell. Es wurden keine neuen Einladungen vorgemerkt. Bitte prüfe die Liste erneut.</p>
+        {% endif %}
+        {% if blocked_reason %}
+            <p class="errorlist" role="alert">{{ blocked_reason }}</p>
+        {% elif not recipients %}
+            <p class="notice" role="status">Für diese Fahrt gibt es keine neuen Empfänger.</p>
+        {% endif %}
+        <div class="panel">
+            {% if recipients %}
+                <section aria-labelledby="invitation-recipients">
+                    <h2 id="invitation-recipients">{% if confirmation %}Neue Einladungen{% else %}Versand gesperrt{% endif %} · {{ recipients|length }}</h2>
+                    <ul role="list">
+                        {% for row in recipients %}
+                            <li>
+                                <div>
+                                    <strong>{{ row.seat.participant.name }}</strong>
+                                    <small>Buchungs-ID {{ row.seat.pk|stringformat:"d" }} · {{ row.seat.session.course.name }}</small>
+                                </div>
+                                <div class="invitation-recipient">
+                                    {% if workspace_view.bookings and confirmation %}{{ row.seat.participant.email }}{% endif %}
+                                    {% if row.reinvitation %}<small>Neue Einladung nach Stornierung</small>{% endif %}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endif %}
+            {% if excluded %}
+                <section aria-labelledby="invitation-excluded"{% if recipients %} class="invitation-skip"{% endif %}>
+                    <h2 id="invitation-excluded">Keine neue Einladung · {{ excluded|length }}</h2>
+                    <ul role="list">
+                        {% for row in excluded %}
+                            <li>
+                                <div>
+                                    <strong>{{ row.seat.participant.name|default:"Ohne Zuordnung" }}</strong>
+                                    <small>Buchungs-ID {{ row.seat.pk|stringformat:"d" }} · {{ row.seat.session.course.name }}</small>
+                                </div>
+                                <span class="quiet">{{ row.reason }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endif %}
+            {% if waiting_for_import %}<p class="notice" role="status">Vorgemerkte Einladungen warten auf den nächsten vollständigen Postfachabgleich.</p>{% endif %}
+            <footer>
+                <a class="button-link" href="{{ back_url }}">{% if confirmation %}Abbrechen{% else %}Zurück{% endif %}</a>
+                {% if confirmation %}
+                    <form method="post" action="{{ submit_url }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="confirmation" value="{{ confirmation }}">
+                        <button type="submit">{{ recipients|length }} {{ recipients|length|pluralize:"Einladung,Einladungen" }} vormerken</button>
+                    </form>
+                {% endif %}
+            </footer>
+        </div>
+    </article>
+{% endblock %}

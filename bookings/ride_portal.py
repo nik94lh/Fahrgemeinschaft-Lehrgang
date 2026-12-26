@@ -20,6 +20,7 @@ from accounts.login_throttle import reserve_login_attempt
 from mailimport.email_address import normalize_contact_email
 
 from .models import RideNotice, RideParticipation
+from .ride_calendar_export import ride_calendar
 from .ride_mail import queue_ride_access_request
 from .ride_participation import (
     CONTACT_CHANNELS,
@@ -156,6 +157,7 @@ def _overview_context(participation):
         "possible_peer_count": possible_peer_count,
         "contacts": contacts,
         "contact_note": latest_contact_note(participation),
+        "calendar_available": not participation.case.is_test,
     }
 
 
@@ -200,7 +202,22 @@ def _request_access_code(request):
     return redirect(reverse("ride_portal", query={"zugang": "angefordert"}))
 
 
-@sensitive_post_parameters("code", "email")
+@sensitive_variables()
+def _calendar_download(request):
+    grant = _grant(request)
+    participation = active_participation(*grant) if grant[0] is not None else None
+    if (
+        participation is None or participation.case.is_test
+        or not constant_time_compare(request.POST.get("portal_scope", ""), _portal_scope(request))
+    ):
+        return _render_portal(request, access_error=SESSION_ERROR, status=403)
+    day = participation.case.travel_date
+    response = HttpResponse(ride_calendar(participation), content_type="text/calendar; charset=utf-8")
+    response.headers["Content-Disposition"] = f'attachment; filename="BMS-Lehrgang-{day:%Y-%m-%d}.ics"'
+    return response
+
+
+@sensitive_post_parameters("code", "email", "portal_scope")
 @sensitive_variables("form", "participation", "code")
 @_private_response
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -208,6 +225,8 @@ def _request_access_code(request):
 def ride_portal(request):
     if request.method == "POST":
         action = request.POST.get("action", "code")
+        if action == "calendar":
+            return _calendar_download(request)
         if action == "logout":
             request.session.flush()
             rotate_token(request)

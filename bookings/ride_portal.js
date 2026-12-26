@@ -147,6 +147,10 @@
         }
     });
     document.addEventListener("submit", (event) => {
+        // A calendar attachment leaves the page open. Keep checking contact permissions.
+        if (event.target.id === "ride-calendar-export") {
+            return;
+        }
         suspended = true;
         cancel();
         queueMicrotask(() => {

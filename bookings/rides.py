@@ -51,8 +51,7 @@ INQUIRY_MESSAGES = {
 LIVE_INQUIRY_MESSAGES = {
     "vorbereitet": "Die Einladungen sind für den Versand vorgemerkt.",
     "unveraendert": "Für die passenden Personen gibt es bereits Einladungen.",
-    "nicht-moeglich": "Für den Start müssen die Automatik aus, das Versandkonto aktiv und mindestens zwei passende persönliche Adressen vorhanden sein.",
-    "pilot-nicht-moeglich": "Für den Mailtest sind nicht alle Empfänger dieses Vorschlags freigegeben.",
+    "nicht-moeglich": "Die Abfrage ist nicht mehr verfügbar. Prüfe, ob die Fahrt noch aktuell und die Automatik ausgeschaltet ist.",
     "erneut-vorgemerkt": "Die Nachricht ist für den erneuten Versand vorgemerkt.",
     "erneut-nicht-moeglich": "Die Nachricht kann derzeit nicht erneut gesendet werden.",
 }
@@ -475,6 +474,12 @@ def ride_detail(request, case_id):
         mediation and mediation.can_inspect and inquiry_controls_available(request)
         and can_action(request.user, "inspect_rides")
     )
+    live_mail = show_inquiries and not case.is_test and outbound.outbound_enabled()
+    show_preview = (
+        live_mail and mediation.state in {"ready", "standby"}
+        and can_action(request.user, "start_ride_inquiry") and can_action(request.user, "send_ride_mail")
+        and not get_ride_automation() and RideCase.objects.filter(uninvited_participants(), pk=case.pk).exists()
+    )
     inquiry_result = request.GET.get("testabfrage" if case.is_test else "abfrage") if show_inquiries else None
     inquiry_messages = INQUIRY_MESSAGES if case.is_test else LIVE_INQUIRY_MESSAGES
     return render(request, "workspace/ride_detail.html", {
@@ -491,11 +496,12 @@ def ride_detail(request, case_id):
         "form": form,
         "conflict": conflict,
         "saved": request.method == "GET" and request.GET.get("gespeichert") == "1",
-        "show_inquiries": show_inquiries and (case.is_test or bool(participations) or outbound.outbound_enabled()),
+        "show_inquiries": show_inquiries and (case.is_test or bool(participations) or live_mail),
+        "show_inquiry_preview": show_preview,
         "inquiry_rows": inquiry_rows,
         "inquiry_summary": _inquiry_summary(participations, active_ids) if participations else None,
         "inquiry_message": inquiry_messages.get(inquiry_result),
-        "inquiry_failed": inquiry_result in {"nicht-moeglich", "pilot-nicht-moeglich", "erneut-nicht-moeglich"},
+        "inquiry_failed": inquiry_result in {"nicht-moeglich", "erneut-nicht-moeglich"},
         "can_confirm_ride": round_trip and case.removed_at is None and case.return_latest <= now,
         "action_failed": request.GET.get("aktion") == "nicht-moeglich",
         "restored": request.GET.get("wiederhergestellt") == "1",

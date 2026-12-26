@@ -208,6 +208,7 @@ class EmailEvent(models.Model):
         ADDRESS_KEPT = "address_kept", "Gespeicherte Adresse beibehalten"
         BOOKING_DELETED = "booking_deleted", "Zugeordnete Buchung gelöscht"
         CANCELLED = "cancelled", "Stornierung in BMS übernommen"
+        RECONFIRMED = "reconfirmed", "Buchung erneut bestätigt"
         REASSIGNED = "reassigned", "Ummeldung in BMS übernommen"
         DUPLICATE = "duplicate", "Doppelter Vorgang"
         INCOMPLETE = "incomplete", "Angaben reichen für die Zuordnung nicht aus"
@@ -390,6 +391,7 @@ class RideParticipation(models.Model):
         NO = "no", "Negativ"
 
     case = models.ForeignKey(RideCase, on_delete=models.CASCADE, related_name="participation_requests")
+    retired_at = models.DateTimeField(null=True, editable=False)
     seat = models.ForeignKey(CourseSeat, on_delete=models.SET_NULL, null=True, blank=True)
     session = models.ForeignKey(CourseSession, on_delete=models.SET_NULL, null=True, blank=True)
     participant = models.ForeignKey(Participant, on_delete=models.CASCADE)
@@ -409,7 +411,10 @@ class RideParticipation(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["case", "participant"], name="bookings_one_ride_reply_per_person"),
+            models.UniqueConstraint(
+                fields=["case", "participant"], condition=Q(retired_at__isnull=True),
+                name="bookings_one_current_ride_reply",
+            ),
         ]
 
 

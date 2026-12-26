@@ -113,7 +113,9 @@ class ProductionRideTests(WorkspaceTestCase):
         self.assertFalse(self.test_case.participation_requests.exists())
         set_ride_automation(False)
 
-        start = self.client.post(reverse("ride_live_inquiry_start", args=[self.regular.pk]), secure=True)
+        url = reverse("ride_live_inquiry_start", args=[self.regular.pk])
+        preview = self.client.post(url, secure=True)
+        start = self.client.post(url, {"confirmation": preview.context["confirmation"]}, secure=True)
         self.assertEqual(start.status_code, 302)
         self.assertEqual(self.regular.participation_requests.count(), 2)
         self.assertTrue(self.regular.participation_requests.filter(notices__deliveries__status="pending").exists())
@@ -130,14 +132,15 @@ class ProductionRideTests(WorkspaceTestCase):
     def test_pilot_rejects_entire_group_until_all_recipients_are_approved(self, smtp):
         url = reverse("ride_live_inquiry_start", args=[self.regular.pk])
         with override_settings(BMS_SMTP_PILOT_RECIPIENTS="live-1@example.com"):
-            response = self.client.post(url, secure=True)
-            mixed = self.client.get(response.url, secure=True)
-        self.assertContains(mixed, "Für den Mailtest sind nicht alle Empfänger dieses Vorschlags freigegeben.")
+            mixed = self.client.post(url, secure=True)
+        self.assertFalse(mixed.context["confirmation"])
+        self.assertContains(mixed, "Für den Pilotversand müssen alle beteiligten Adressen freigegeben sein.")
         self.assertNotContains(mixed, "live-2@example.com")
         self.assertFalse(self.regular.participation_requests.exists())
 
         with override_settings(BMS_SMTP_PILOT_RECIPIENTS="live-1@example.com,live-2@example.com"):
-            approved = self.client.post(url, secure=True)
+            preview = self.client.post(url, secure=True)
+            approved = self.client.post(url, {"confirmation": preview.context["confirmation"]}, secure=True)
         self.assertEqual(approved.status_code, 302)
         self.assertEqual(self.regular.participation_requests.count(), 2)
 
