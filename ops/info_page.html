@@ -9,6 +9,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAA0fAAANHwG8sFrnAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAA4tJREFUWIW1l01MnEUYx3/PvPuuC6sVqlYXjEiMpNpAFSOCrUljGk/lIxXYgzWmxjQSmqCU4sEe7MVEoIk0YTXGNjFN1H5Y0ZbGaJQDBGKpSgFTQ7TlIJCih1Z2gezHOx7WxV0+CizT/20mM/P7ZzLP88wjWmuSJYcPK6avV4BUgy4FcoAM0tMsMIHQD+oMbR1f6wVASR5L8/5iHOdj4Mk0gSvpJ5S8pls6BhcZkIP15Tj6c4TM2wRPKITg162BrnkD0ry/mJjTYxpuWxZaa6KOs9iEku26pWNQAKHx9UuIFJsCF/lyaa+qoTQvH4D+sWs0fHWK4cmJ5GWD3HX/U8KBuirgS5PwHxua8bhsQuEwAF63m7lohJL291JNaCoVmhpTcID2qho8Lpv2nm6yDjWSdaiRo73d8bnK2tTFQrVCeMYU3LYsSvPyCYXDHDx/lqjjEHUcms6dJRQOU/ZwPrZlJW8pU2h8pgysWZocZfLlR2Ix+seu4XW7aSvfjW1Z2JZFW/luvG43fWNXicRi/28QMoUDdXr5I9euQl8OFxvewuOymY1EcLRe/hECyiQcYHhygn2nPwXA43JhKaH799El4QAu0wYAarfGU8o733bx7vffLJWI5mX8Bpp27GTX44VMBad5v+eHW8LBwA1k2m7yNm5kq+9B9paU8ULBY0Qdh70nT/DP3NyK+9dkYIPHw0vFJex8dDMF920i9+4ssjNSg2gqOM2rJ09w4crIqs5ctYHKLUUc87/MPZnelPm/Q0H+vHmD0b+u893ob3z2y8B8CjZmoGJLEV+8sg9LKbqujHD8Yh9Dk+OM37zBbCSyalhaBrIyMjhWuwdLKRo6T3O0t3tdwIW6ZRTYlsUbzz3Pvd476Ry5bBwOy9xAcj2/w4ovOXX5Z+NwWOIGEvV8xyMFxBzNXDQKwHH/Hgp9ObffwMJ6vuHtN5ev50YMaGYSgzTq+fqkmVEIk+ZOXKOEcRVvGuJacz1fv/qEpvpKtNOZmEmu5yt+KtcrkQqLvoFRnn16F/EWjKngNOd+HWbzpgd4KDsbJULP1T948ZOPzMJhgCMfNP/XmNQ/gaN7gZRE71LxIFmppKahIMI23RoYUgC6pWMQwQ+EklclosA4XDt+3RoYgqQ8oFsDXSjZjsgl08QkDSBs00c+vJCYkEXtuYjQWFeOUA2UoslN++esmUEYj0eanKEtcH5he/4vbCN+yx2zHPYAAAAASUVORK5CYII=">
 <style>
 :root {
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
     --paper: #fbf9f4;
     --ink: #051e16;
     --text: #1b2421;
@@ -17,8 +20,13 @@
 * { box-sizing: border-box; }
 body {
     display: grid;
-    min-height: 100vh;
-    min-height: 100svh;
+    height: 100vh;
+    height: 100dvh;
+    /* Bei ein- und ausgeblendeten Browserleisten zählt die tatsächlich sichtbare Fläche. */
+    container: page / size;
+    /* Vergrößerter Text bleibt auch in sehr kleinen Fenstern erreichbar. */
+    overflow: auto;
+    overscroll-behavior: none;
     margin: 0;
     background: var(--paper);
     color: var(--text);
@@ -27,10 +35,10 @@ body {
 main {
     display: grid;
     width: min(93vw, 94rem);
-    width: min(93vw, max(58rem, 149svh), 94rem);
+    width: min(93vw, max(58rem, 149dvh), 94rem);
     container-type: inline-size;
     margin: auto;
-    padding-block: clamp(1.25rem, 3.2svh, 4rem);
+    padding-block: clamp(1.25rem, 3.2dvh, 4rem);
     grid-template-columns: 44% 56%;
     grid-template-areas: "brand art" "title art" "copy art";
     grid-template-rows: auto auto 1fr;
@@ -74,56 +82,56 @@ p + p { margin-top: 1em; }
     width: 100%;
     height: auto;
 }
-@media (min-width: 63rem) and (min-height: 42rem) {
+@container page (width >= 63rem) and (height >= 42rem) {
     /* Das linke Dorf ragt unter den Text. Auch bei breiteren Schriften Platz dafür lassen. */
     .copy { padding-bottom: 12cqw; }
-    .journey { width: min(118%, 98svh); align-self: end; }
+    .journey { width: min(118%, 98dvh); align-self: end; }
 }
-@media (min-width: 40rem) and (max-height: 41.99rem) {
+@container page (width >= 40rem) and (height < 42rem) {
     main { padding-block: 1rem; }
     h1 { margin-block: .62em .4em; }
-    .journey { width: min(100%, 96svh); }
+    .journey { width: min(100%, 96dvh); }
 }
-@media (max-width: 39.99rem), (max-width: 52.99rem) and (orientation: portrait) {
-    /* Die Grafik gibt bei knapper Höhe nach. Großer Text darf das Dokument verlängern. */
+@container page (width < 40rem) or ((width < 53rem) and (orientation: portrait)) {
+    /* Bei knapper Höhe verkleinert sich zuerst die Grafik. */
     main {
         width: min(90vw, 34rem);
-        height: min(100svh, 58rem);
+        height: min(100dvh, 58rem);
         min-height: min-content;
-        padding-block: clamp(.875rem, 3.5svh, 2.5rem);
+        padding-block: clamp(.875rem, 3.5dvh, 2.5rem);
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "brand" "title" "art" "copy";
         grid-template-rows: auto auto minmax(7rem, 1fr) auto;
     }
     .brand { font-size: 1.65rem; }
-    h1 { font-size: clamp(2rem, min(12.5vw, 7.5svh), 5rem); margin: .5em 0 0; }
+    h1 { font-size: clamp(2rem, min(12.5vw, 7.5dvh), 5rem); margin: .5em 0 0; }
     .journey {
         height: 100%;
         min-height: 0;
         max-height: 24rem;
-        padding-block: clamp(.625rem, 1.8svh, 1.25rem);
+        padding-block: clamp(.625rem, 1.8dvh, 1.25rem);
     }
     .copy { max-width: none; font-size: clamp(1.0625rem, 3.5vw, 1.25rem); }
 }
-@media (max-width: 52.99rem) and (max-height: 45rem) {
+@container page (width < 53rem) and (height <= 45rem) {
     main { padding-block: .875rem; }
     .copy { font-size: 1rem; line-height: 1.4; }
     p + p { margin-top: .75em; }
 }
-@media (min-width: 40rem) and (max-width: 52.99rem) and (orientation: landscape),
-       (min-width: 40rem) and (max-height: 34rem) {
+@container page ((40rem <= width < 53rem) and (orientation: landscape)) or
+                ((width >= 40rem) and (height <= 36rem)) {
     main { width: min(94vw, 65rem); padding-block: .5rem; grid-template-columns: 56% 44%; }
-    .brand { font-size: clamp(1.25rem, 5svh, 1.75rem); }
-    h1 { font-size: clamp(2rem, min(7cqw, 9.5svh), 3.5rem); margin-block: .3em .35em; }
-    .copy { max-width: 96%; font-size: clamp(1rem, 3svh, 1.125rem); line-height: 1.375; }
-    .journey { width: min(100%, 94svh); }
+    .brand { font-size: clamp(1.25rem, 5dvh, 1.75rem); }
+    h1 { font-size: clamp(1.625rem, min(7cqw, 9.5dvh), 3.5rem); margin-block: .3em .35em; }
+    .copy { max-width: 96%; font-size: clamp(1rem, 3dvh, 1.125rem); line-height: 1.35; }
+    .journey { width: min(100%, 94dvh); }
 }
-@media (max-width: 39.99rem) and (max-height: 34rem),
-       (max-width: 45rem) and (max-height: 21rem) {
+@container page ((width < 40rem) and (height <= 35rem)) or
+                ((width <= 45rem) and (height <= 24rem)) or (height <= 19rem) {
     main {
-        width: 93vw;
+        width: min(93vw, 65rem);
         height: auto;
-        padding-block: .75rem;
+        padding-block: .5rem;
         grid-template-columns: 63% 37%;
         grid-template-areas: "brand art" "title art" "copy copy";
         grid-template-rows: auto auto auto;
@@ -132,6 +140,20 @@ p + p { margin-top: 1em; }
     h1 { font-size: clamp(1.5rem, 8.5vw, 2.5rem); margin-block: .25em; }
     .journey { width: 100%; padding: 0; max-height: 6.5rem; }
     .copy { margin-top: .5rem; }
+}
+@container page (height <= 21rem) {
+    .copy { font-size: .9375rem; line-height: 1.3; }
+}
+@container page (height <= 19rem) {
+    h1 { font-size: clamp(1.5rem, 11dvh, 2rem); margin-block: .15em; }
+    .journey { max-height: 30dvh; }
+}
+@supports not (container-type: size) {
+    @media (max-width: 53rem) {
+        main { display: block; width: 90vw; }
+        h1 { font-size: 12vw; }
+        .journey { margin: 1rem auto; max-width: 18rem; }
+    }
 }
 @media (prefers-color-scheme: dark) {
     :root { --paper: #102620; --ink: #fffdf6; --text: #eff5f1; --teal: #78dfc7; }

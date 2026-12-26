@@ -42,6 +42,7 @@ PREVIOUS_COPY = (
 )
 # SHA-256 der ausgelieferten Vorlagen einschließlich SVG und abschließendem LF.
 PREVIOUS_PAGE_HASHES = {
+    "cab74c32df3ca64756e9b3c7c9ab0ea4bb1b3f84834a33b810d9d6f1a1862bfb",  # BMS 0.46.1
     "3a11da4f683444ec06dc7ecf54d57c185ee13e5f1888af4e437297dbfce4f838",  # BMS 0.44.1
     "e5788b25adbf6dbfbf28ac799936909ec97e3eedbab71ea86273fcfb3f0f701d",  # Logo ohne Link
     "a7fac6b1f36ea86b11dcb54ae0bf70f9e001eb9bbe5426aa3458ab5a6fed2f8a",  # BMS 0.39.0
