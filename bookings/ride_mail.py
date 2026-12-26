@@ -37,7 +37,7 @@ def queue_ride_notices(notices):
 
 
 def can_resend_ride_notice(notice, *, now=None):
-    if not outbound.outbound_enabled():
+    if notice.kind == RideNotice.Kind.REMINDER or not outbound.outbound_enabled():
         return False
     pilot = outbound.pilot_ride_recipients()
     if pilot is not None and normalize_contact_email(notice.participation.email) not in pilot:
@@ -154,7 +154,7 @@ def _send_claimed_delivery(delivery_id, code):
 
 
 @sensitive_variables("code")
-def deliver_ride_mail(*, limit=25):
+def deliver_ride_mail(*, limit=25, defer_reminders=False):
     """Process a batch of pending attempts and return the number accepted by SMTP."""
     if not outbound.outbound_enabled():
         return 0
@@ -163,6 +163,8 @@ def deliver_ride_mail(*, limit=25):
         status=Status.UNCERTAIN, finished_at=now,
     )
     pending = RideMailDelivery.objects.filter(status=Status.PENDING)
+    if defer_reminders:
+        pending = pending.exclude(notice__kind=RideNotice.Kind.REMINDER)
     pilot = outbound.pilot_ride_recipients()
     if pilot is not None:
         pending = pending.alias(recipient=Lower(Trim("notice__participation__email"))).filter(recipient__in=pilot)

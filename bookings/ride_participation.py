@@ -25,6 +25,7 @@ from .models import (
     RideMailDelivery,
     RideNotice,
     RideParticipation,
+    RideReplyEvent,
 )
 from .ride_codes import code_digest, compact_code_v1, display_code, group_short_code, legacy_code, normalize_code
 from .ride_segments import ride_segments
@@ -456,9 +457,13 @@ def record_ride_reply(participation_id, token_digest, *, answer, brigade="", pho
         return entry
 
     before = _consenting_entries(case)
+    now = timezone.now()
+    if entry.answer != answer:
+        if entry.answer != RideParticipation.Answer.PENDING and entry.answered_at:
+            RideReplyEvent.objects.create(participation=entry, answer=entry.answer, answered_at=entry.answered_at)
+        entry.answered_at = now
     entry.answer, entry.brigade, entry.phone, entry.channels = answer, brigade, phone, channels
-    entry.answered_at = timezone.now()
-    entry.consented_at = entry.answered_at if answer == RideParticipation.Answer.YES else None
+    entry.consented_at = now if answer == RideParticipation.Answer.YES else None
     entry.save(update_fields=["answer", "brigade", "phone", "channels", "answered_at", "consented_at"])
     after = _consenting_entries(case)
     shared_before = set(before) if len(before) >= 2 else set()
@@ -515,6 +520,10 @@ def ride_notice_can_deliver(notice, *, now):
         return False
     if notice.kind == RideNotice.Kind.ACCESS:
         return entry.invitation_issued
+    if notice.kind == RideNotice.Kind.REMINDER:
+        from .ride_reminders import reminder_still_due
+
+        return not period.legacy_whole_course and reminder_still_due(entry, now)
     if notice.kind == RideNotice.Kind.INVITATION:
         if (period.legacy_whole_course or now >= min(case.earliest, period.starts_at)) and not any(
             delivery.status == RideMailDelivery.Status.SENT
@@ -529,7 +538,7 @@ def ride_notice_can_deliver(notice, *, now):
             return False
         if notice.kind != RideNotice.Kind.CONTACTS:
             latest = next((item for item in reversed(list(entry.notices.all()))
-                           if item.kind not in (RideNotice.Kind.INVITATION, RideNotice.Kind.ACCESS)), None)
+                           if item.kind not in (RideNotice.Kind.INVITATION, RideNotice.Kind.ACCESS, RideNotice.Kind.REMINDER)), None)
             if latest is None or latest.pk != notice.pk:
                 return False
         if notice.kind != RideNotice.Kind.WITHDRAWAL and len(consenting) < 2:

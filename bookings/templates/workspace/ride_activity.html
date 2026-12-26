@@ -1,0 +1,21 @@
+{% if activity %}
+    <details class="panel ride-case-panel ride-activity" id="ride-activity" data-live-preserve>
+        <summary>
+            Aktivitätsverlauf
+            {% if activity.events %}<span class="quiet">{{ activity.events.0.at|date:"d.m.Y · H:i" }}</span>{% endif %}
+        </summary>
+        {% if activity.events %}
+            <ol role="list">
+                {% for event in activity.events %}
+                    <li>
+                        <time datetime="{{ event.at|date:'c' }}">{{ event.at|date:"d.m.Y · H:i" }}</time>
+                        <span>{{ event.label }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+            {% if activity.limited %}<p class="quiet">Die letzten {{ activity.limit }} Ereignisse sind zusammengefasst.</p>{% endif %}
+        {% else %}
+            <p class="quiet">Noch keine Aktivitäten erfasst.</p>
+        {% endif %}
+    </details>
+{% endif %}

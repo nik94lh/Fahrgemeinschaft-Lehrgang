@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
+from .calendar_rides import calendar_ride_markers
 from .models import BookingStatus, School
 from .visibility import visible_seat_condition, visible_sessions
 
@@ -313,6 +314,7 @@ def calendar(request):
             "timeline_days": days,
             "timeline_day_count": len(days),
             "timeline_groups": groups,
+            "ride_legend": calendar_ride_markers(request, (bar for group in groups for bar in group["bars"]), period),
             "timeline_has_continuations": any(
                 bar["starts_before"] or bar["ends_after"] for group in groups for bar in group["bars"]
             ),
@@ -324,10 +326,12 @@ def calendar(request):
         ticks = _ticks(period.start, period.stop, today)
         for tick in ticks:
             tick["day_query"] = _query_string("day", tick["date"], school)
+        groups = _timeline_rows(sessions, period, starts, ends)
         context.update({
             "ticks": ticks,
             "day_count": len(ticks),
-            "school_groups": _timeline_rows(sessions, period, starts, ends),
+            "school_groups": groups,
+            "ride_legend": calendar_ride_markers(request, (row for group in groups for row in group["rows"]), period),
             "sessions": sessions,
         })
     return render(request, "workspace/calendar.html", context)

@@ -20,6 +20,10 @@ Unter **Fahrgemeinschaften → Einsicht** wählst du auf einer aktuellen Kachel 
 
 Administratoren können die Einsicht direkt nutzen. Andere Konten benötigen für **Fahrgemeinschaften** mindestens **Ansehen** und das Zusatzrecht **Teilnehmeransicht einsehen**. Das Zusatzrecht ist in keiner Benutzer-Vorlage enthalten. Die Einsicht erfolgt im internen HTTPS-Portal und verbraucht keinen Zugangscode.
 
+## Handlungsbedarf
+
+Auf der **Übersicht** erscheinen nur offene Aufgaben, die du mit deinen Rechten einsehen darfst. Die Zähler führen direkt zu Klärungsfällen, ungeprüften Eingängen, Postfach- und Versandproblemen, ausstehenden Antworten oder fehlenden Fahrtergebnissen. **Antworten offen** zählt Personen mit einer versandten Einladung und gültiger Teilnahme. Der Filter zeigt die zugehörigen Fahrgemeinschaften. Eine Fahrt kann mehrere offene Antworten haben.
+
 ## Suche und Systemstatus
 
 Mit **Strg + K** oder **⌘ + K** springst du in die Portalsuche. Gib einen Namen, eine E-Mail-Adresse, einen Lehrgang, eine Schule oder eine Nummer ein. `Buchungs-ID 13` und `Fahrt 13` grenzen eine Nummer auf den gewünschten Bereich ein. Die Vorschau zeigt bis zu vier Treffer pro Bereich. Mit den Pfeiltasten wechselst du zwischen den Treffern. Drücke die Eingabetaste im Suchfeld für bis zu 20 Treffer je Bereich. Die Suche verwendet die bestehenden Rechte für Buchungen, Personen, Kalender und Fahrgemeinschaften. Der Suchtext wird per POST übertragen.
@@ -121,7 +125,19 @@ Nach der Rückfahrt beantwortest du unter **Vergangene Fahrgemeinschaften** die 
 
 Jeder Vorschlag erscheint als Kachel mit Schule, Anzahl der Personen und den Daten für Hin- und Rückfahrt. **Standby** zeigt das Datum, ab dem der Vorschlag **Bereit zur Vermittlung** ist. Wer das Bearbeitungsrecht für **Vermittlung** hat, kann unter **Verwaltung → Vermittlung** den Vorlauf festlegen. BMS zählt standardmäßig 14 Kalendertage ab dem Tag der Hinfahrt zurück. Nach dem Abfragestart zeigen Farbe und Text den Stand der Rückmeldungen. Grün kennzeichnet mindestens zwei gültige Kontaktfreigaben.
 
+Im **Kalender** zeigt ein kleiner grüner Punkt eine gefundene Fahrgemeinschaft, eine gelbe Raute eine laufende Abfrage und ein rotes Zeichen eine erfolglose Vermittlung. Ein erfasstes Fahrtergebnis hat Vorrang. Pro Fahrtwoche erscheint höchstens ein Symbol auf dem Lehrgangsbalken. Ohne Abfrage oder passende Berechtigung bleibt der Balken neutral.
+
+Unter **Fahrgemeinschaften → Details → Aktivitätsverlauf** stehen bis zu 100 aktuelle Ereignisse, die neuesten zuerst. Gleichartige aufeinanderfolgende Ereignisse derselben Minute fasst BMS zusammen. Je nach Berechtigung sind neben Vorschlag und Ergebnis auch Einladungen, Erinnerungen, Antwortwechsel und Kontaktfreigaben sichtbar. Für ältere Fahrten ergänzt BMS keine geschätzten Zeitpunkte.
+
 Bei ausgeschalteter **Automatik** steht **Abfrage starten** direkt auf der Kachel, solange Personen eingeladen werden können. Ist der E-Mail-Versand ausgeschaltet oder das Teilnahmeportal fehlt, steht der Grund unter der ausgegrauten Schaltfläche.
+
+### Einmalige Erinnerung
+
+Administratoren können unter **Verwaltung → Vermittlung** über HTTPS den Schalter **Erinnerungen aktivieren** setzen und die Frist speichern. Sie beträgt zunächst drei Tage und lässt sich zwischen einem und 365 Tagen einstellen. Die Vorlage **Erinnerung** ist unter **Teilnahmetexte** bearbeitbar. Bei der Installation bleibt der Schalter aus.
+
+Die Frist beginnt mit dem letzten vom Mailserver bestätigten Einladungsversand, auch für schon verschickte Einladungen. Ein manueller Neuversand der Einladung startet die Wartezeit neu. Wer schon eine Erinnerung bekommen hat, erhält für dieselbe Teilnahme keine zweite. Bei ausgeschalteter Automatik, im Pilotversand oder ohne Freigabe für automatische Teilnahmeabfragen pausieren Erinnerungen.
+
+Nur der Hintergrunddienst `sync_mailbox --watch` verschickt Erinnerungen. Bei Abruffehlern, Rückstand im automatischen Import oder noch wartenden Sammelfreigaben wartet er auf einen erfolgreichen Durchlauf. Vor dem Versand prüft er die Buchung und Antwort erneut. Die Hinfahrt muss noch bevorstehen und mindestens eine weitere eingeladene Person muss für die Vermittlung infrage kommen. Bei unklarem Versandstatus gibt es keinen automatischen Wiederholungsversuch.
 
 Lokal steht für die Entwicklung eine Simulation mit fiktiven Personen und lokalen Mailvorschauen zur Verfügung. [Teilnehmerabfrage lokal testen](docs/TEILNAHME-TEST.md)
 

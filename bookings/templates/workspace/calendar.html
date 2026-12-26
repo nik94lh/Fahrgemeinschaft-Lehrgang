@@ -109,9 +109,12 @@
                                         <a class="calendar-bar{% if row.starts_before %} continues-before{% endif %}{% if row.ends_after %} continues-after{% endif %}"
                                            style="grid-column: {{ row.start_column }} / {{ row.end_column }};"
                                            href="{% url 'calendar_detail' row.session.pk %}?{{ current_query }}"
-                                           aria-label="{{ row.session.course.name }}{% if row.session.participant_count > 1 %}, {{ row.session.participant_count }} Personen{% endif %}, {{ row.session.get_venue_display }}, {{ row.session.starts_at|date:'d.m.Y, H:i' }} bis {{ row.session.ends_at|date:'d.m.Y, H:i' }}"
-                                           title="{{ row.session.course.name }} · {{ row.session.starts_at|date:'d.m.Y, H:i' }} – {{ row.session.ends_at|date:'d.m.Y, H:i' }}">
+                                           aria-label="{{ row.session.course.name }}{% if row.session.participant_count > 1 %}, {{ row.session.participant_count }} Personen{% endif %}, {{ row.session.get_venue_display }}, {{ row.session.starts_at|date:'d.m.Y, H:i' }} bis {{ row.session.ends_at|date:'d.m.Y, H:i' }}{% if row.session.ride_description %} · {{ row.session.ride_description }}{% endif %}"
+                                           title="{{ row.session.course.name }} · {{ row.session.starts_at|date:'d.m.Y, H:i' }} – {{ row.session.ends_at|date:'d.m.Y, H:i' }}{% if row.session.ride_description %} · {{ row.session.ride_description }}{% endif %}">
                                             {% if row.starts_before %}<span class="continuation" aria-hidden="true">‹</span>{% endif %}
+                                            {% for marker in row.session.ride_marks %}
+                                                <span class="calendar-ride-sign ride-{{ marker.state }}" data-ride="{{ marker.state }}" style="left: {{ marker.position }}%;" aria-hidden="true"></span>
+                                            {% endfor %}
                                             <span class="calendar-bar-text" aria-hidden="true">
                                                 {% if row.session.participant_count > 1 %}<span class="calendar-participant-count">{{ row.session.participant_count }}x</span>{% endif %}
                                                 <span class="calendar-bar-name">{{ row.session.course.name }}</span>
@@ -127,6 +130,13 @@
             </div>
         {% endif %}
 
+        {% if ride_legend %}
+            <p class="calendar-ride-key">
+                {% for state, label in ride_legend %}
+                    <span><i class="calendar-ride-sign ride-{{ state }}" aria-hidden="true"></i>{{ label }}</span>
+                {% endfor %}
+            </p>
+        {% endif %}
         {% if sessions %}
             <details id="calendar-course-list" data-live-preserve class="calendar-list">
                 <summary>Terminliste mit Uhrzeiten <span>({{ sessions|length }})</span></summary>
@@ -136,7 +146,7 @@
                         <tbody role="rowgroup">
                             {% for session in sessions %}
                                 <tr role="row">
-                                    <td role="cell" data-label="Lehrgang"><a href="{% url 'calendar_detail' session.pk %}?{{ current_query }}">{{ session.course.name }}</a></td>
+                                    <td role="cell" data-label="Lehrgang"><a href="{% url 'calendar_detail' session.pk %}?{{ current_query }}">{{ session.course.name }}</a>{% if session.ride_description %}<small class="calendar-time">{{ session.ride_description }}</small>{% endif %}</td>
                                     <td role="cell" data-label="Schulungsort">{{ session.get_venue_display }}</td>
                                     <td role="cell" data-label="Beginn"><time datetime="{{ session.starts_at|date:'c' }}">{{ session.starts_at|date:"d.m.Y, H:i" }}</time></td>
                                     <td role="cell" data-label="Ende"><time datetime="{{ session.ends_at|date:'c' }}">{{ session.ends_at|date:"d.m.Y, H:i" }}</time></td>

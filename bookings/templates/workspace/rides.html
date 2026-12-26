@@ -58,6 +58,7 @@
         <div class="panel ride-toolbar">
             <form id="ride-list-filters" class="filters ride-filter" method="get">
                 {% if archived %}<input type="hidden" name="archiv" value="1">{% endif %}
+                {% if all_outcomes_url %}<input type="hidden" name="ergebnisse" value="offen">{% endif %}
                 {% if not archived and metric_period != "gesamt" %}<input type="hidden" name="zeitraum" value="{{ metric_period }}">{% endif %}
                 {% if history_page.number > 1 %}<input type="hidden" name="verlauf_seite" value="{{ history_page.number }}">{% endif %}
                 <div>
@@ -87,6 +88,7 @@
                     {% csrf_token %}
                     {% if selected_status %}<input type="hidden" name="status" value="{{ selected_status }}">{% endif %}
                     {% if selected_phase %}<input type="hidden" name="phase" value="{{ selected_phase }}">{% endif %}
+                    {% if all_outcomes_url %}<input type="hidden" name="ergebnisse" value="offen">{% endif %}
                     {% if metric_period != "gesamt" %}<input type="hidden" name="zeitraum" value="{{ metric_period }}">{% endif %}
                     {% if page_obj.number > 1 %}<input type="hidden" name="page" value="{{ page_obj.number }}">{% endif %}
                     {% if history_page.number > 1 %}<input type="hidden" name="verlauf_seite" value="{{ history_page.number }}">{% endif %}
@@ -161,7 +163,12 @@
     </section>
     {% if not archived %}
         <section id="vergangene-fahrgemeinschaften" class="ride-history-section" aria-labelledby="ride-history-title">
-            <h2 id="ride-history-title">Vergangene Fahrgemeinschaften</h2>
+            {% if all_outcomes_url %}
+                <h2 id="ride-history-title">Offene Fahrtergebnisse</h2>
+                <p><a class="button-link button-link--compact" href="{{ all_outcomes_url }}">Alle vergangenen Fahrgemeinschaften</a></p>
+            {% else %}
+                <h2 id="ride-history-title">Vergangene Fahrgemeinschaften</h2>
+            {% endif %}
             {% if card_conflict %}<p class="errorlist" role="alert">Das Fahrtergebnis konnte nicht gespeichert werden. Prüfe den aktuellen Stand der Fahrt.</p>{% endif %}
             {% if history_page %}
                 <ul class="ride-grid" role="list">
@@ -171,7 +178,7 @@
                 </ul>
                 {% include "workspace/pagination.html" with page_obj=history_page querystring=history_querystring page_parameter="verlauf_seite" page_fragment="#vergangene-fahrgemeinschaften" pagination_label="Seiten im Fahrtenverlauf" only %}
             {% else %}
-                <p class="quiet">Noch keine vergangenen Fahrgemeinschaften.</p>
+                <p class="quiet">{% if all_outcomes_url %}Keine offenen Fahrtergebnisse.{% else %}Noch keine vergangenen Fahrgemeinschaften.{% endif %}</p>
             {% endif %}
         </section>
     {% endif %}

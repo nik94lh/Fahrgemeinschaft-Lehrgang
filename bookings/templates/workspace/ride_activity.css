@@ -1,0 +1,33 @@
+.ride-activity { padding-block: 0; }
+.ride-activity summary { padding-block: .8rem; color: var(--accent); font-weight: 650; }
+.ride-activity summary span { display: inline-block; margin-inline-start: .55rem; font-size: .9rem; font-weight: 500; }
+.ride-activity[open] summary span { display: none; }
+.ride-activity ol {
+    margin: 0 0 1rem .35rem;
+    padding: 0 0 0 1rem;
+    list-style: none;
+    border-inline-start: 2px solid var(--line);
+}
+.ride-activity li {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .1rem 1rem;
+    align-items: baseline;
+    padding-block: .35rem;
+    font-size: .95rem;
+}
+.ride-activity li::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(-1.25rem - 1px);
+    inset-block-start: .8rem;
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: var(--muted);
+    box-shadow: 0 0 0 3px var(--surface);
+}
+.ride-activity li:first-child::before { background: var(--accent); }
+.ride-activity li:first-child span { font-weight: 650; }
+.ride-activity time { font-size: .875rem; font-variant-numeric: tabular-nums; color: var(--muted); }

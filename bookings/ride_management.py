@@ -102,5 +102,6 @@ def ride_confirm(request, case_id):
             ))
         return redirect(_detail_url(case_id, _origin(request.POST), aktion="nicht-moeglich"))
     if card_filters is not None:
-        return redirect(reverse("rides", query=card_filters, fragment=f"fahrt-{case_id}"))
+        fragment = "vergangene-fahrgemeinschaften" if "ergebnisse" in card_filters else f"fahrt-{case_id}"
+        return redirect(reverse("rides", query=card_filters, fragment=fragment))
     return redirect(_detail_url(case_id, _origin(request.POST), fahrt=state))

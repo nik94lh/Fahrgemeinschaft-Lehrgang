@@ -21,7 +21,8 @@ class Command(BaseCommand):
         try:
             while True:
                 try:
-                    sent = deliver_ride_mail(limit=limit)
+                    # Only the sync worker has verified that imports have caught up.
+                    sent = deliver_ride_mail(limit=limit, defer_reminders=True)
                 except DatabaseError:
                     message = "Der Versandlauf konnte wegen eines Datenbankfehlers nicht abgeschlossen werden."
                     if not watch:

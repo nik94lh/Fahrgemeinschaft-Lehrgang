@@ -20,6 +20,7 @@ class School(models.TextChoices):
 IN_PERSON_SCHOOL_CHOICES = [choice for choice in School.choices if choice[0] != School.ONLINE]
 DEFAULT_RIDE_LEAD_DAYS = 14
 MAX_RIDE_LEAD_DAYS = 365
+DEFAULT_REMINDER_DAYS = 3
 
 
 class BookingStatus(models.TextChoices):
@@ -293,11 +294,18 @@ class RideConfiguration(models.Model):
         default=DEFAULT_RIDE_LEAD_DAYS, validators=[MaxValueValidator(MAX_RIDE_LEAD_DAYS)],
     )
     automatic_inquiries = models.BooleanField(default=False, db_default=False)
+    reminders_enabled = models.BooleanField(default=False, db_default=False)
+    reminder_after_days = models.PositiveSmallIntegerField(
+        default=DEFAULT_REMINDER_DAYS, db_default=DEFAULT_REMINDER_DAYS,
+    )
     text_overrides = models.JSONField(default=dict, db_default={}, blank=True)
 
     class Meta:
         constraints = [
             models.CheckConstraint(condition=Q(id=1), name="bookings_single_ride_configuration"),
+            models.CheckConstraint(
+                condition=Q(reminder_after_days__range=(1, MAX_RIDE_LEAD_DAYS)), name="bookings_valid_reminder_days",
+            ),
             models.CheckConstraint(
                 condition=Q(lead_days__lte=MAX_RIDE_LEAD_DAYS), name="bookings_ride_lead_days_within_limit",
             ),
@@ -317,6 +325,8 @@ class RideCase(models.Model):
         IN_REVIEW = "in_review", "In Prüfung"
         CLOSED = "closed", "Abgeschlossen"
 
+    # The creation time of proposals predating the activity history is unknown.
+    created_at = models.DateTimeField(default=timezone.now, null=True, editable=False)
     match_key = models.CharField(max_length=96, unique=True)
     school = models.CharField(max_length=16, choices=IN_PERSON_SCHOOL_CHOICES)
     direction = models.CharField(max_length=9, choices=[*Carpool.Direction.choices, (ROUND_TRIP, "Hin- und Rückfahrt")])
@@ -403,9 +413,18 @@ class RideParticipation(models.Model):
         ]
 
 
+class RideReplyEvent(models.Model):
+    """Previous answers only. The current reply remains on the participation."""
+
+    participation = models.ForeignKey(RideParticipation, related_name="reply_events", on_delete=models.CASCADE)
+    answer = models.CharField(max_length=7, choices=RideParticipation.Answer.choices)
+    answered_at = models.DateTimeField()
+
+
 class RideNotice(models.Model):
     class Kind(models.TextChoices):
         INVITATION = "invitation", "Einladung zur Fahrgemeinschaft"
+        REMINDER = "reminder", "Erinnerung an die Fahrgemeinschaft"
         CONTACTS = "contacts", "Kontakte zur Fahrgemeinschaft verfügbar"
         NEW_PEER = "new_peer", "Weitere Zusage zur Fahrgemeinschaft"
         WITHDRAWAL = "withdrawal", "Zusage zur Fahrgemeinschaft zurückgezogen"
@@ -418,6 +437,9 @@ class RideNotice(models.Model):
     class Meta:
         ordering = ["created_at", "pk"]
         constraints = [
+            models.UniqueConstraint(
+                fields=["participation"], condition=Q(kind="reminder"), name="bookings_one_ride_reminder",
+            ),
             models.UniqueConstraint(
                 fields=["participation"], condition=Q(kind="access"), name="bookings_one_ride_access_notice",
             ),

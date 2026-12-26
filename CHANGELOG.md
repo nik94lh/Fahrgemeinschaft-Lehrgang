@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.45.0
+
+- Die Übersicht bündelt offene Aufgaben unter **Handlungsbedarf**. Ein Klick führt zur passenden Liste oder Fahrt. Wenn alles erledigt ist, verschwindet das Feld.
+- Unter **Verwaltung → Vermittlung** können Administratoren eine einmalige Erinnerung an Personen ohne Antwort einschalten und die Frist ändern. Die Voreinstellung ist **Aus** mit drei Tagen Wartezeit. Die Vorlage lässt sich in den Teilnahmetexten bearbeiten.
+- Die Fahrtdetails enthalten einen aufklappbaren **Aktivitätsverlauf** mit Einladungen, Rückmeldungen, Kontaktfreigaben und Fahrtergebnis. Frühere Fahrten zeigen nur belegte Zeitpunkte.
+- Kleine Symbole markieren die Vermittlung in der Monats- und Wochenansicht des Kalenders. Bei mehrwöchigen Lehrgängen bleibt der Balken durchgehend.
+- Die Migration `bookings.0028_ride_reminders_and_history` ergänzt die Einstellungen, Antwortwechsel und Erstellungszeiten neuer Vorschläge. Webanwendung und Hintergrunddienst gemeinsam aktualisieren.
+
 ## 0.44.1
 
 - Das BMS-Logo führt auch in der Fahrgemeinschaftseinsicht, bei Mitfahren und auf den Rechtstextseiten zur jeweiligen Startseite. Im Verwaltungsportal bleibt die erste freigegebene Seite das Ziel. Bei Mitfahren bleibt eine aktive Teilnahme geöffnet.
