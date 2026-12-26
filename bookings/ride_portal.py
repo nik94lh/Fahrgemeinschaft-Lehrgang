@@ -80,7 +80,7 @@ class RideReplyForm(forms.Form):
         widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "off"}),
     )
     consent = forms.BooleanField(
-        label="Ich willige ein, dass BMS meinen Namen, meine angegebene Feuerwehr und die gewählten Kontaktdaten mit den zustimmenden Personen dieser Fahrgemeinschaft teilt.",
+        label="Ich gebe meinen Namen, meine Feuerwehr und die gewählten Kontaktdaten für alle frei, die dieser Fahrt zugesagt haben.",
         required=False,
     )
 

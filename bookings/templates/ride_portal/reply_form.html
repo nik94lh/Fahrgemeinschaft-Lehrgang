@@ -19,7 +19,7 @@
                 {{ reply_form.consent }} <span>{{ reply_form.consent.label }}</span>
             </label>
             {{ reply_form.consent.errors }}
-            <p class="portal-note">Bei Problemen können BMS-Admins die geteilten Kontaktdaten einsehen. Mit „Nein“ widerrufst du die Freigabe.{% if legal_links_available %} <a href="{% url 'privacy_notice' %}">Datenschutzhinweise</a>{% endif %}</p>
+            <p class="portal-note">BMS-Admins sehen diese Daten zur Fehlersuche. Mit „Nein“ widerrufst du die Freigabe.{% if legal_links_available %} <a href="{% url 'privacy_notice' %}">Datenschutzhinweise</a>{% endif %}</p>
         </div>
     </fieldset>
     <button type="submit">Rückmeldung speichern</button>
