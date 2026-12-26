@@ -394,7 +394,7 @@ def current_portal_entries(case, *, now, masked=False):
         "token_seed", "token_digest", "short_token_digest",
     ).order_by("participant__name", "pk")
     if masked:
-        entries = entries.defer("phone", "brigade")
+        entries = entries.defer("phone", "brigade", "legacy_code_redeemed_at")
     excluded = () if case.is_test else get_functional_addresses()
     return {
         entry.pk: entry for entry in entries

@@ -46,6 +46,15 @@
 .inspection-status[data-answer="no"] { color: var(--portal-error); }
 #ansicht { scroll-margin-block: .75rem; }
 #selected-person { margin-bottom: 1rem; font-size: 1.375rem; }
+.inspection-access {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .125rem .625rem;
+    margin-block: -.65rem 1rem;
+}
+.inspection-access span { color: var(--portal-ink); }
+.inspection-access time { color: var(--portal-accent); font-weight: 650; font-variant-numeric: tabular-nums; }
 #ansicht > .portal-panel, .inspection-privacy { margin-block-start: 1rem; }
 @media (min-width: 52rem) {
     .inspection-layout { grid-template-columns: minmax(19rem, .95fr) minmax(0, 1.8fr); }

@@ -49,6 +49,16 @@
             </nav>
             <section data-live-region="view" id="ansicht" aria-labelledby="selected-person" tabindex="-1">
                 <h2 id="selected-person">Ansicht von {{ selected.name }}</h2>
+                {% if inspection_admin %}
+                    {% if last_code_redemption %}
+                        <p class="inspection-access portal-note">
+                            <span>Zugangscode zuletzt eingelöst</span>
+                            <time datetime="{{ last_code_redemption|date:'c' }}">{{ last_code_redemption|date:"d.m.Y, H:i" }} Uhr</time>
+                        </p>
+                    {% elif selected.answer %}
+                        <p class="inspection-access portal-note"><span>Zugangscode</span>Keine Einlösung erfasst</p>
+                    {% endif %}
+                {% endif %}
                 {% include "ride_portal/overview.html" %}
                 {% if selected.answer == "pending" %}
                     <section class="portal-panel">
@@ -58,7 +68,7 @@
                 {% endif %}
                 <p class="portal-note inspection-privacy">
                     {% if contacts %}
-                        {% if inspection_contact_details %}Als Admin siehst du die für {{ selected.name }} freigegebenen Kontaktdaten.
+                        {% if inspection_admin %}Als Admin siehst du die für {{ selected.name }} freigegebenen Kontaktdaten.
                         {% else %}Kontaktdaten sind ausgeblendet.{% endif %}
                     {% endif %}
                     Die Einsicht verändert keine Rückmeldung und löst keine E-Mail aus.
