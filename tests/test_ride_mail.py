@@ -248,6 +248,62 @@ class RideMailTests(TestCase):
             self.assertEqual(participation_for_code(original), invitation.participation)
         self.assertEqual(renewal.deliveries.count(), 2)
 
+    def test_access_request_counts_multiple_courses_as_one_wave_across_minute_boundaries(self):
+        first = make_notice(days_until_start=4)
+        second = make_notice(sequence=2, days_until_start=7)
+        person = first.participation.participant
+        CourseSeat.objects.filter(pk=second.participation.seat_id).update(participant=person)
+        RideParticipation.objects.filter(pk=second.participation_id).update(participant=person, email=person.email)
+        for notice in (first, second):
+            RideMailDelivery.objects.create(notice=notice, status=RideMailDelivery.Status.SENT)
+
+        requests = RideMailDelivery.objects.filter(notice__kind=RideNotice.Kind.ACCESS)
+        start = timezone.now().replace(second=59)
+        for index, minute in enumerate((0, 6, 12)):
+            with patch("django.utils.timezone.now", return_value=start + timedelta(minutes=minute)):
+                ride_mail.queue_ride_access_request(person.email.upper())
+            self.assertEqual(requests.filter(status=RideMailDelivery.Status.PENDING).count(), 2)
+            if not index:
+                # The first wave wrote its second row just over the minute boundary.
+                requests.filter(notice__participation=second.participation).update(created_at=start + timedelta(seconds=2))
+            requests.update(status=RideMailDelivery.Status.SENT)
+
+        with patch("django.utils.timezone.now", return_value=start + timedelta(minutes=18)):
+            ride_mail.queue_ride_access_request(person.email)
+            self.assertEqual(requests.count(), 6)
+            # Staff can still explicitly resend a notice.
+            self.assertIsNotNone(ride_mail.queue_ride_resend(first.pk))
+        with patch("django.utils.timezone.now", return_value=start + timedelta(hours=1, seconds=3)):
+            ride_mail.queue_ride_access_request(person.email)
+        self.assertEqual(requests.count(), 8)
+
+    def test_access_limit_follows_normalized_recipient_across_retired_rides_for_24_hours(self):
+        first = make_notice(days_until_start=4)
+        second = make_notice(sequence=2, days_until_start=7)
+        other = make_notice(sequence=3, days_until_start=8)
+        person = first.participation.participant
+        for notice in (first, second, other):
+            RideMailDelivery.objects.create(notice=notice, status=RideMailDelivery.Status.SENT)
+        requests = RideMailDelivery.objects.filter(notice__kind=RideNotice.Kind.ACCESS)
+        start = timezone.now()
+        for minute in (0, 6, 12, 60, 66, 72):
+            with patch("django.utils.timezone.now", return_value=start + timedelta(minutes=minute)):
+                ride_mail.queue_ride_access_request(person.email)
+            requests.update(status=RideMailDelivery.Status.SENT)
+        self.assertEqual(requests.count(), 6)
+
+        RideParticipation.objects.filter(pk=first.participation_id).update(retired_at=start + timedelta(hours=2))
+        CourseSeat.objects.filter(pk=second.participation.seat_id).update(participant=person)
+        RideParticipation.objects.filter(pk=second.participation_id).update(participant=person, email=person.email)
+        with patch("django.utils.timezone.now", return_value=start + timedelta(hours=23, minutes=59)):
+            ride_mail.queue_ride_access_request(f" {person.email.upper()} ")
+            self.assertFalse(requests.filter(notice__participation=second.participation).exists())
+            ride_mail.queue_ride_access_request(other.participation.email)
+            self.assertTrue(requests.filter(notice__participation=other.participation).exists())
+        with patch("django.utils.timezone.now", return_value=start + timedelta(hours=24)):
+            ride_mail.queue_ride_access_request(person.email)
+        self.assertTrue(requests.filter(notice__participation=second.participation).exists())
+
     @override_settings(ALLOWED_HOSTS=["mitfahren.example.test"])
     def test_delivery_link_needs_a_csrf_checked_post_and_establishes_an_expiring_session(self):
         notice = make_notice()

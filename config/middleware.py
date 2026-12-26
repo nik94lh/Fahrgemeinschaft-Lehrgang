@@ -9,6 +9,20 @@ from django.http.multipartparser import MultiPartParserError
 from django.http.request import split_domain_port
 from django.utils.cache import add_never_cache_headers, patch_vary_headers
 
+from .portal_limits import PORTAL_BODY_LIMIT, PortalLimits
+
+
+def _size_error(request, limit):
+    try:
+        declared_size = int(request.META.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        return HttpResponseBadRequest()
+    if declared_size < 0:
+        return HttpResponseBadRequest()
+    if declared_size > limit:
+        return HttpResponse("Die Anfrage ist zu groß.", status=413, content_type="text/plain")
+    return None
+
 
 class _NoFileUploadHandler(FileUploadHandler):
     def new_file(self, *args, **kwargs):
@@ -32,14 +46,9 @@ class RequestSecurityMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        try:
-            declared_size = int(request.META.get("CONTENT_LENGTH") or 0)
-        except ValueError:
-            return HttpResponseBadRequest()
-        if declared_size < 0:
-            return HttpResponseBadRequest()
-        if declared_size > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
-            return HttpResponse("Die Anfrage ist zu groß.", status=413, content_type="text/plain")
+        error = _size_error(request, settings.DATA_UPLOAD_MAX_MEMORY_SIZE)
+        if error is not None:
+            return error
         if request.content_type == "multipart/form-data" and request.resolver_match.view_name not in {
             "preview", "manual_import",
         }:
@@ -56,10 +65,27 @@ def is_ride_portal_host(request):
 class ContentPolicyMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
+        self.portal_limits = PortalLimits()
 
     def __call__(self, request):
-        response = self.get_response(request)
-        if is_ride_portal_host(request):
+        participant = is_ride_portal_host(request)
+        response = None
+        if participant:
+            if not self.portal_limits.accept(request):
+                response = HttpResponse(
+                    "Zu viele Anfragen. Bitte versuche es gleich erneut.",
+                    status=429, content_type="text/plain", headers={"Retry-After": "1"},
+                )
+            elif request.META.get("HTTP_TRANSFER_ENCODING") or (
+                request.method in {"POST", "PUT", "PATCH"} and not request.META.get("CONTENT_LENGTH")
+            ):
+                # The portal only accepts short forms of known length, never streamed uploads.
+                response = HttpResponse(status=411, content_type="text/plain")
+            else:
+                response = _size_error(request, PORTAL_BODY_LIMIT)
+        if response is None:
+            response = self.get_response(request)
+        if participant:
             response.headers.setdefault("Referrer-Policy", "no-referrer")
             response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
             add_never_cache_headers(response)

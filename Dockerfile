@@ -14,6 +14,7 @@ COPY --chown=bms:bms accounts accounts
 COPY --chown=bms:bms bookings bookings
 COPY --chown=bms:bms mailimport mailimport
 COPY --chown=bms:bms tests tests
+COPY --chmod=0644 ops/info_page.html /opt/bms-info-page.html
 USER bms
 
 CMD ["gunicorn", "--no-control-socket", "--bind", "0.0.0.0:8000", "config.wsgi:application"]

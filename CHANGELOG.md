@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.47.0
+
+- Nach einmaliger Einrichtung übernimmt Caddy die öffentliche Startseite beim BMS-Update automatisch. Bei einer fehlerhaften Vorlage bleibt die bisherige Datei erhalten.
+- „Neuen Code anfordern“ lässt pro E-Mail-Adresse maximal drei Versandvorgänge in einer Stunde und sechs in 24 Stunden zu. Zwischen zwei Vorgängen liegen mindestens fünf Minuten. Codes für mehrere passende Fahrten aus einer Anfrage zählen zusammen.
+- Das Teilnahmeportal begrenzt Anfragen bereits vor der Formularverarbeitung. Für Rückmeldungen ist eigene Kapazität reserviert.
+
 ## 0.46.2
 
 - Startseite und Mitfahren-Anmeldung passen sich der sichtbaren Browserfläche an. Im Querformat steht die gesamte Höhe für das Formular zur Verfügung. Beim Vergrößern bleiben alle Inhalte erreichbar.

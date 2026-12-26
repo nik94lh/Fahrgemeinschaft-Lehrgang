@@ -26,13 +26,16 @@ def _canonical_address(value):
     return address.packed.hex()
 
 
-def _client_address(request):
+def client_address(request, *, group_ipv6=False):
+    # RequestSecurityMiddleware has already removed untrusted forwarding headers.
+    address = None
     if settings.HTTPS:
-        # Caddy is the only ingress in this mode and supplies the last hop.
         forwarded = request.headers.get("X-Forwarded-For", "").rsplit(",", 1)[-1]
-        if address := _canonical_address(forwarded):
-            return address
-    return _canonical_address(request.META.get("REMOTE_ADDR", "")) or "unknown"
+        address = _canonical_address(forwarded)
+    if not address:
+        address = _canonical_address(request.META.get("REMOTE_ADDR", "")) or "unknown"
+    # A rotating IPv6 interface identifier should not create fresh mail budgets.
+    return address[:16] if group_ipv6 and len(address) == 32 else address
 
 
 def _clean_expired_buckets(window_start):
@@ -45,26 +48,33 @@ def _clean_expired_buckets(window_start):
         LoginAttemptBucket.objects.filter(pk__in=expired_keys).delete()
 
 
-def _reserve_bucket(scope, subject, window_start):
+def _reserve_bucket(scope, subject, window_start, limit=ATTEMPT_LIMIT):
     key = salted_hmac(
         scope, f"{window_start.isoformat()}:{subject}", algorithm="sha256",
     ).hexdigest()
-    _, created = LoginAttemptBucket.objects.get_or_create(
+    bucket, created = LoginAttemptBucket.objects.get_or_create(
         pk=key, defaults={"window_start": window_start, "attempts": 1},
     )
     # The database tests the cap and increments in the same write across workers.
-    return created or LoginAttemptBucket.objects.filter(pk=key, attempts__lt=ATTEMPT_LIMIT).update(
+    if created or bucket.attempts >= limit:
+        return created
+    return LoginAttemptBucket.objects.filter(pk=key, attempts__lt=limit).update(
         attempts=F("attempts") + 1,
     )
 
 
-def reserve_login_attempt(request, *, scope, account_identifier=None):
-    """Reserve per-address and optional per-account attempts for a login surface."""
+def reserve_login_attempt(request, *, scope, account_identifier=None, group_ipv6=False, shared_limit=None):
+    """Reserve attempts across all workers, with separate budgets for each login surface."""
     now = timezone.now()
     window_start = now.replace(second=0, microsecond=0)
-    if not _reserve_bucket(scope, _client_address(request), window_start):
-        return ceil((window_start + WINDOW - now).total_seconds())
-    if account_identifier and not _reserve_bucket(f"{scope}.account", account_identifier, window_start):
+    address = client_address(request, group_ipv6=group_ipv6)
+    # An exhausted network cannot consume the shared pool. Once that pool is
+    # empty, do not create more address-specific e-mail buckets or queue work.
+    if (
+        not _reserve_bucket(scope, address, window_start)
+        or (shared_limit and not _reserve_bucket(f"{scope}.shared", "all", window_start, shared_limit))
+        or (account_identifier and not _reserve_bucket(f"{scope}.account", account_identifier, window_start))
+    ):
         return ceil((window_start + WINDOW - now).total_seconds())
     _clean_expired_buckets(window_start)
     return None
