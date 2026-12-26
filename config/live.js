@@ -128,7 +128,8 @@
             if (comparableContent(target) === comparableContent(incoming)) {
                 continue;
             }
-            if (hasActiveEditing(target)) {
+            // Text selection must not keep withdrawn contacts visible in the read-only view.
+            if (!(inspection && target.dataset.liveRegion === "view") && hasActiveEditing(target)) {
                 pending = true;
                 continue;
             }

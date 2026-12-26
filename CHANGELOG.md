@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.47.1
+
+- In **Fahrgemeinschaften → Einsicht** sehen Admins die für die ausgewählte Person freigegebenen Kontakte mit Feuerwehr, E-Mail oder Telefonnummer. Die übrigen berechtigten Konten sehen weiterhin nur Namen und Kontaktwege.
+- Bei einem Widerruf oder dem Entzug des Adminrechts entfernt die nächste Aktualisierung die betroffenen Kontaktdaten auch bei markiertem Text. Ein Hinweis im Teilnahmeformular erklärt den Zugriff zur Fehlersuche.
+
 ## 0.47.0
 
 - Nach einmaliger Einrichtung übernimmt Caddy die öffentliche Startseite beim BMS-Update automatisch. Bei einer fehlerhaften Vorlage bleibt die bisherige Datei erhalten.

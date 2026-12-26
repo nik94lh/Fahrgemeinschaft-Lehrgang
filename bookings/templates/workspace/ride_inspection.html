@@ -56,7 +56,13 @@
                         <p class="portal-note">Die Antwort steht noch aus.</p>
                     </section>
                 {% endif %}
-                <p class="portal-note inspection-privacy">Kontaktdaten sind ausgeblendet. Die Einsicht verändert keine Rückmeldung und löst keine E-Mail aus.</p>
+                <p class="portal-note inspection-privacy">
+                    {% if contacts %}
+                        {% if inspection_contact_details %}Als Admin siehst du die für {{ selected.name }} freigegebenen Kontaktdaten.
+                        {% else %}Kontaktdaten sind ausgeblendet.{% endif %}
+                    {% endif %}
+                    Die Einsicht verändert keine Rückmeldung und löst keine E-Mail aus.
+                </p>
             </section>
         </div>
     </main>

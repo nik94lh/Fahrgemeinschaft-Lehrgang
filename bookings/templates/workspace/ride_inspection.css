@@ -13,6 +13,11 @@
     background: var(--portal-selection);
 }
 .inspection-info { margin-block: .4rem 1.5rem; color: var(--portal-muted); }
+.inspection-email {
+    font-size: clamp(.875rem, 4.3vw, 1rem);
+    word-break: break-all;
+    text-wrap: balance;
+}
 .inspection-layout { display: grid; gap: clamp(1.25rem, 3.5vw, 3rem); margin-block-end: 2rem; }
 .inspection-layout ul { margin: 0; padding: 0; list-style: none; }
 .inspection-layout nav ul { display: grid; gap: .375rem; }

@@ -1,4 +1,4 @@
-"""Read-only, masked participant perspective on the authenticated workspace host."""
+"""Read-only participant perspective on the authenticated workspace host."""
 
 from django.conf import settings
 from django.http import Http404
@@ -8,10 +8,13 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
+from accounts.access import is_workspace_admin
+
 from .booking_search import positive_integer
 from .models import RideCase, RideParticipation
 from .ride_participation import (
-    CONTACT_CHANNELS, current_portal_entries, portal_enabled, portal_peers, visible_ride_participation_condition,
+    CONTACT_CHANNELS, current_portal_entries, portal_enabled, portal_peers, shared_contact,
+    visible_ride_participation_condition,
 )
 from .ride_portal import latest_contact_note
 from .ride_texts import PORTAL_TEXT_KEY, ride_texts
@@ -36,7 +39,7 @@ def _status(entry, previous_invitation):
     return _ANSWERS[entry.answer]
 
 
-def _perspective(current, entry, previous_invitation):
+def _perspective(current, entry, previous_invitation, *, show_contact_details):
     if not portal_enabled():
         return {"inspection_message": "Das Teilnahmeportal ist nicht eingerichtet."}
     if not entry:
@@ -51,7 +54,7 @@ def _perspective(current, entry, previous_invitation):
         "possible_peer_count": possible_count,
         "contact_note": latest_contact_note(entry),
         "contacts": [
-            {
+            shared_contact(peer) if show_contact_details else {
                 "name": peer.participant.name,
                 "channel_labels": [label for key, label in CONTACT_CHANNELS if key in peer.channels],
             }
@@ -75,7 +78,8 @@ def ride_inspection(request, case_id):
     else:
         back_url = reverse("rides", query=filters)
 
-    current = current_portal_entries(case, now=now, masked=True) if portal_enabled() else {}
+    show_contact_details = is_workspace_admin(request.user)
+    current = current_portal_entries(case, now=now, masked=not show_contact_details) if portal_enabled() else {}
     active = {(entry.seat_id, entry.participant_id): entry for entry in current.values()}
     invited = set(case.participation_requests.filter(
         visible_ride_participation_condition(),
@@ -102,13 +106,16 @@ def ride_inspection(request, case_id):
     if selection not in people:
         raise Http404
     selected = people[selection]
-    perspective = _perspective(current, seat_entries[selection], selected["invited"])
+    perspective = _perspective(
+        current, seat_entries[selection], selected["invited"], show_contact_details=show_contact_details,
+    )
 
     response = render(request, "workspace/ride_inspection.html", {
         "back_url": back_url,
         "from_details": filters.get("von") == "details",
         "people": list(people.values()),
         "selected": selected,
+        "inspection_contact_details": show_contact_details,
         "participation": {
             "answer": selected["answer"],
             "case": {

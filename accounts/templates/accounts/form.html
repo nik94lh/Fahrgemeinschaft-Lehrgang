@@ -71,7 +71,7 @@
                         {% for field in form.action_fields %}
                             <div>
                                 <label>{{ field }}<span>{{ field.label }}
-                                    {% if field.name == "action_inspect_rides" %}<small>Nur lesend. Erfordert „Fahrgemeinschaften ansehen“.</small>
+                                    {% if field.name == "action_inspect_rides" %}<small>Nur lesend. Erfordert „Fahrgemeinschaften ansehen“. Kontaktdaten sehen nur Admins.</small>
                                     {% elif field.name == "action_start_ride_inquiry" %}<small>Echte Abfragen erfordern den Mailversand.</small>
                                     {% elif field.name == "action_send_ride_mail" %}<small>Erlaubt auch den erneuten Versand.</small>
                                     {% elif field.name == "action_view_system_status" %}<small>Details folgen den Bereichsrechten. SMTP nur für Admins.</small>{% endif %}

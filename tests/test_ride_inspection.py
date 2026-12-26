@@ -85,7 +85,7 @@ class RideInspectionTests(WorkspaceTestCase):
         self.assertFalse(self.case.participation_requests.exists())
         self.assertFalse(RideMailDelivery.objects.exists())
 
-    def test_no_writes_no_code_redemption_and_no_contact_values_in_full_or_live_response(self):
+    def test_admin_sees_shared_details_without_writes_code_redemption_or_contact_actions(self):
         first, second, pending = self.invite()
         self.agree(first)
         self.agree(second)
@@ -98,13 +98,15 @@ class RideInspectionTests(WorkspaceTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("no-store", response.headers["Cache-Control"])
                 self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
-                self.assertEqual(response.context["contacts"], [
-                    {"name": second.participant.name, "channel_labels": ["E-Mail", "WhatsApp"]},
-                ])
-                self.assertContains(response, "E-Mail · WhatsApp")
+                self.assertContains(response, second.email)
+                self.assertContains(response, "000 654 321")
+                self.assertContains(response, "Fiktive Feuerwehr")
+                self.assertContains(response, "WhatsApp")
+                self.assertContains(response, "Als Admin")
+                self.assertNotContains(response, "Kontaktdaten sind ausgeblendet")
                 for private in (
-                    code, first.token_digest, second.token_digest, str(first.token_seed), "@example.invalid",
-                    "000 654 321", "Fiktive Feuerwehr", "mailto:", "tel:", "<form", "<button", "<input", "/teilnahme/",
+                    code, first.token_digest, second.token_digest, str(first.token_seed), first.email, pending.email,
+                    "mailto:", "tel:", "<form", "<button", "<input", "/teilnahme/",
                 ):
                     self.assertNotContains(response, private)
             self.assertEqual(self.client.head(self.url, secure=True).status_code, 200)
@@ -117,6 +119,51 @@ class RideInspectionTests(WorkspaceTestCase):
         self.assertTrue(participation_for_code(code))
         for method in ("post", "put", "delete"):
             self.assertEqual(getattr(self.client, method)(self.url, secure=True).status_code, 405)
+
+    def test_staff_with_inspection_and_edit_permissions_stays_masked_after_admin_revocation(self):
+        first, second, _ = self.invite()
+        self.agree(first)
+        self.agree(second)
+        params = {"buchung": first.seat_id, "inspection_contact_details": "1", "admin": "1"}
+        self.assertContains(self.client.get(self.url, params, secure=True), second.email)
+        self.workspace_admin.user_permissions.set(Permission.objects.filter(
+            content_type__app_label="accounts", codename__in=["edit_rides", "inspect_rides"],
+        ))
+        self.workspace_admin.is_superuser = False
+        self.workspace_admin.save(update_fields=["is_superuser"])
+        for headers in ({"HTTP_X_BMS_LIVE": "1"}, {}):
+            response = self.client.get(self.url, params, secure=True, **headers)
+            self.assertEqual(response.context["contacts"], [
+                {"name": second.participant.name, "channel_labels": ["E-Mail", "WhatsApp"]},
+            ])
+            self.assertContains(response, "E-Mail · WhatsApp")
+            self.assertContains(response, "Kontaktdaten sind ausgeblendet")
+            for value in ("@example.invalid", "000 654 321", "Fiktive Feuerwehr", "Als Admin", "mailto:", "tel:"):
+                self.assertNotContains(response, value)
+
+    def test_admin_only_sees_mutually_shared_values_for_selected_contact_channels(self):
+        first, mail, phone = self.invite()
+        self.agree(first)
+        record_ride_reply(mail.pk, mail.token_digest, answer="yes", brigade="Feuerwehr <Test>",
+                          channels=["email"], consent=True)
+        record_ride_reply(phone.pk, phone.token_digest, answer="yes", phone="000 222 333",
+                          channels=["whatsapp", "call"], consent=True)
+        for headers in ({}, {"HTTP_X_BMS_LIVE": "1"}):
+            response = self.client.get(self.url, {"buchung": first.seat_id}, secure=True, **headers)
+            self.assertContains(response, mail.email)
+            self.assertContains(response, "Feuerwehr &lt;Test&gt;")
+            self.assertContains(response, "000 222 333")
+            self.assertContains(response, "WhatsApp · Anruf")
+            for value in (phone.email, first.email, "000 654 321", "Feuerwehr <Test>", "mailto:", "tel:"):
+                self.assertNotContains(response, value)
+        record_ride_reply(mail.pk, mail.token_digest, answer="no")
+        response = self.client.get(self.url, {"buchung": first.seat_id}, secure=True, HTTP_X_BMS_LIVE="1")
+        self.assertNotContains(response, mail.email)
+        self.assertNotContains(response, "Feuerwehr &lt;Test&gt;")
+        self.assertContains(response, "000 222 333")
+        declined = self.client.get(self.url, {"buchung": mail.seat_id}, secure=True)
+        self.assertNotContains(declined, "000 222 333")
+        self.assertNotContains(declined, "@example.invalid")
 
     @override_settings(BMS_PRODUCTION=True)
     @patch("mailimport.outbound.outbound_enabled", return_value=True)
@@ -149,7 +196,10 @@ class RideInspectionTests(WorkspaceTestCase):
             self.assertEqual(response.context["possible_peer_count"], count)
             self.assertEqual([p["name"] for p in response.context["contacts"]], [p["name"] for p in peers])
         other_week = reverse("ride_inspection", args=[self.following.pk])
-        self.assertContains(self.client.get(other_week, {"buchung": first.seat_id}, secure=True), "noch keine Einladung")
+        other = self.client.get(other_week, {"buchung": first.seat_id}, secure=True)
+        self.assertContains(other, "noch keine Einladung")
+        self.assertNotContains(other, "@example.invalid")
+        self.assertNotContains(other, "000 654 321")
         record_ride_reply(second.pk, second.token_digest, answer="no")
         response = self.client.get(self.url, {"buchung": first.seat_id}, secure=True, HTTP_X_BMS_LIVE="1")
         self.assertContains(response, "nachträglich zurückgezogen")
