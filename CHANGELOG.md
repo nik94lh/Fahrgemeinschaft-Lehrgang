@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.46.2
+
+- Startseite und Mitfahren-Anmeldung passen sich der sichtbaren Browserfläche an. Im Querformat steht die gesamte Höhe für das Formular zur Verfügung. Beim Vergrößern bleiben alle Inhalte erreichbar.
+- Die statische Startseite wird separat mit `ops/install_info_page.py` aktualisiert. Nach der Anmeldung bleibt das Scrollverhalten unverändert.
+
 ## 0.46.1
 
 - Die öffentliche Startseite passt Text und Illustration an die verfügbare Breite und Höhe an. Das Logo bleibt ohne Link. Die statische Seite benötigt ein separates Update mit `ops/install_info_page.py`.
