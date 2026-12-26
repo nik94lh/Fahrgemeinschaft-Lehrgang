@@ -1,6 +1,7 @@
 """Read-only participant perspective on the authenticated workspace host."""
 
 from django.conf import settings
+from django.db.models import Max
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -37,6 +38,12 @@ def _status(entry, previous_invitation):
     if not entry.invitation_issued:
         return "Versand ausstehend"
     return _ANSWERS[entry.answer]
+
+
+def _last_redemption(entry):
+    # A newer message does not invalidate a previous successful redemption.
+    latest = entry.notices.aggregate(last=Max("deliveries__access_code_redeemed_at"))["last"]
+    return max((stamp for stamp in (entry.legacy_code_redeemed_at, latest) if stamp is not None), default=None)
 
 
 def _perspective(current, entry, previous_invitation, *, show_contact_details):
@@ -78,8 +85,8 @@ def ride_inspection(request, case_id):
     else:
         back_url = reverse("rides", query=filters)
 
-    show_contact_details = is_workspace_admin(request.user)
-    current = current_portal_entries(case, now=now, masked=not show_contact_details) if portal_enabled() else {}
+    admin = is_workspace_admin(request.user)
+    current = current_portal_entries(case, now=now, masked=not admin) if portal_enabled() else {}
     active = {(entry.seat_id, entry.participant_id): entry for entry in current.values()}
     invited = set(case.participation_requests.filter(
         visible_ride_participation_condition(),
@@ -106,16 +113,17 @@ def ride_inspection(request, case_id):
     if selection not in people:
         raise Http404
     selected = people[selection]
-    perspective = _perspective(
-        current, seat_entries[selection], selected["invited"], show_contact_details=show_contact_details,
-    )
+    entry = seat_entries[selection]
+    perspective = _perspective(current, entry, selected["invited"], show_contact_details=admin)
+    if admin and entry is not None:
+        perspective["last_code_redemption"] = _last_redemption(entry)
 
     response = render(request, "workspace/ride_inspection.html", {
         "back_url": back_url,
         "from_details": filters.get("von") == "details",
         "people": list(people.values()),
         "selected": selected,
-        "inspection_contact_details": show_contact_details,
+        "inspection_admin": admin,
         "participation": {
             "answer": selected["answer"],
             "case": {

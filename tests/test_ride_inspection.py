@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from bookings.models import (
-    BookingStatus, Course, CourseSeat, CourseSession, Participant, RideCase, RideMailDelivery, School,
+    BookingStatus, Course, CourseSeat, CourseSession, Participant, RideCase, RideMailDelivery, RideNotice, School,
 )
 from bookings.ride_mail import deliver_ride_mail
 from bookings.ride_participation import (
@@ -18,6 +18,7 @@ from bookings.ride_participation import (
 )
 from bookings.ride_portal import PORTAL_GRANT
 from bookings.rides_matching import sync_ride_cases
+from tests.test_ride_mail import sent_code
 from tests.workspace_client import WorkspaceTestCase
 
 
@@ -78,6 +79,7 @@ class RideInspectionTests(WorkspaceTestCase):
         response = self.client.get(self.url, {"phase": "ready", "page": 2, "next": "https://example.invalid"}, secure=True)
         self.assertContains(response, '<a class="portal-brand" href="/"', count=1)
         self.assertContains(response, "noch keine Einladung")
+        self.assertNotContains(response, "Keine Einlösung erfasst")
         self.assertNotContains(response, "example.invalid")
         self.assertEqual(response.context["back_url"], reverse("rides") + "?phase=ready&page=2")
         detail = self.client.get(self.url, {"von": "details", "zeitraum": "monat"}, secure=True)
@@ -120,12 +122,69 @@ class RideInspectionTests(WorkspaceTestCase):
         for method in ("post", "put", "delete"):
             self.assertEqual(getattr(self.client, method)(self.url, secure=True).status_code, 405)
 
+    def test_legacy_redemption_is_independent_of_reply_and_scoped_to_the_booking_and_week(self):
+        first, second, _ = self.invite()
+        self.agree(second)
+        params = {"buchung": first.seat_id}
+        self.assertContains(self.client.get(self.url, params, secure=True), "Keine Einlösung erfasst")
+        code = invite_code(first)
+        participant = Client()
+        result = participant.post(reverse("ride_portal"), {"code": code}, secure=True, HTTP_HOST=PORTAL)
+        self.assertEqual(result.status_code, 302)
+        first.refresh_from_db()
+        stamp = timezone.localtime(first.legacy_code_redeemed_at)
+        for headers in ({}, {"HTTP_X_BMS_LIVE": "1"}):
+            response = self.client.get(self.url, params, secure=True, **headers)
+            self.assertContains(response, "Zugangscode zuletzt eingelöst")
+            self.assertContains(response, stamp.strftime("%d.%m.%Y, %H:%M Uhr"))
+            self.assertContains(response, "Die Antwort steht noch aus.")
+            self.assertNotContains(response, code)
+            self.assertNotContains(response, "Keine Einlösung erfasst")
+        self.assertNotContains(participant.get(reverse("ride_portal"), secure=True, HTTP_HOST=PORTAL),
+                               "Zugangscode zuletzt eingelöst")
+        self.assertEqual(start_ride_inquiry(self.following.pk), 3)
+        following_url = reverse("ride_inspection", args=[self.following.pk])
+        for url, seat_id in ((self.url, second.seat_id), (following_url, first.seat_id)):
+            other = self.client.get(url, {"buchung": seat_id}, secure=True)
+            self.assertContains(other, "Keine Einlösung erfasst")
+            self.assertNotContains(other, "Zugangscode zuletzt eingelöst")
+        first.retired_at = timezone.now()
+        first.save(update_fields=["retired_at"])
+        retired = self.client.get(self.url, params, secure=True, HTTP_X_BMS_LIVE="1")
+        self.assertNotIn("last_code_redemption", retired.context)
+        self.assertNotContains(retired, "Zugangscode zuletzt eingelöst")
+
+    def test_last_success_across_messages_survives_unused_reissue_and_uses_berlin_time(self):
+        first, _, _ = self.invite()
+        params = {"buchung": first.seat_id}
+        older = datetime(2025, 1, 6, 12, 45, tzinfo=UTC)
+        latest = datetime(2025, 6, 8, 23, 15, tzinfo=UTC)
+        first.legacy_code_redeemed_at = older
+        first.save(update_fields=["legacy_code_redeemed_at"])
+        self.assertContains(self.client.get(self.url, params, secure=True), "06.01.2025, 13:45 Uhr")
+        replacement = first.notices.create(kind=RideNotice.Kind.ACCESS)
+        replacement.deliveries.create(status=RideMailDelivery.Status.UNCERTAIN, access_code_redeemed_at=latest)
+        first.notices.get(kind=RideNotice.Kind.INVITATION).deliveries.create(
+            status=RideMailDelivery.Status.SENT, access_code_redeemed_at=older,
+        )
+        replacement.deliveries.create(status=RideMailDelivery.Status.SENT)
+        response = self.client.get(self.url, params, secure=True, HTTP_X_BMS_LIVE="1")
+        self.assertContains(response, "09.06.2025, 01:15 Uhr")
+        self.assertNotContains(response, "06.01.2025, 13:45 Uhr")
+        first.legacy_code_redeemed_at = latest + timedelta(hours=1)
+        first.save(update_fields=["legacy_code_redeemed_at"])
+        self.assertContains(self.client.get(self.url, params, secure=True), "09.06.2025, 02:15 Uhr")
+
     def test_staff_with_inspection_and_edit_permissions_stays_masked_after_admin_revocation(self):
         first, second, _ = self.invite()
         self.agree(first)
         self.agree(second)
-        params = {"buchung": first.seat_id, "inspection_contact_details": "1", "admin": "1"}
-        self.assertContains(self.client.get(self.url, params, secure=True), second.email)
+        first.legacy_code_redeemed_at = datetime(2025, 1, 6, 12, 45, tzinfo=UTC)
+        first.save(update_fields=["legacy_code_redeemed_at"])
+        params = {"buchung": first.seat_id, "inspection_admin": "1", "admin": "1"}
+        admin = self.client.get(self.url, params, secure=True)
+        self.assertContains(admin, second.email)
+        self.assertContains(admin, "06.01.2025, 13:45 Uhr")
         self.workspace_admin.user_permissions.set(Permission.objects.filter(
             content_type__app_label="accounts", codename__in=["edit_rides", "inspect_rides"],
         ))
@@ -138,6 +197,10 @@ class RideInspectionTests(WorkspaceTestCase):
             ])
             self.assertContains(response, "E-Mail · WhatsApp")
             self.assertContains(response, "Kontaktdaten sind ausgeblendet")
+            self.assertNotIn("last_code_redemption", response.context)
+            self.assertNotContains(response, "06.01.2025")
+            self.assertNotContains(response, "Zugangscode")
+            self.assertNotContains(response, "Keine Einlösung erfasst")
             for value in ("@example.invalid", "000 654 321", "Fiktive Feuerwehr", "Als Admin", "mailto:", "tel:"):
                 self.assertNotContains(response, value)
 
@@ -178,13 +241,30 @@ class RideInspectionTests(WorkspaceTestCase):
         case = RideCase.objects.filter(is_test=False).order_by("travel_date").first()
         self.assertEqual(start_ride_inquiry(case.pk), 3)
         url = reverse("ride_inspection", args=[case.pk])
-        self.assertContains(self.client.get(url, secure=True), "Versand ausstehend")
+        unsent = self.client.get(url, secure=True)
+        self.assertContains(unsent, "Versand ausstehend")
+        self.assertNotContains(unsent, "Keine Einlösung erfasst")
         self.assertFalse(send.called)
         self.assertEqual(deliver_ride_mail(), 3)
         self.assertEqual(send.call_count, 3)
         self.assertContains(self.client.get(url, secure=True), "Antwort offen")
         self.assertEqual(send.call_count, 3)
         self.assertFalse(RideMailDelivery.objects.filter(access_code_redeemed_at__isnull=False).exists())
+        delivery = RideMailDelivery.objects.get(
+            notice__participation__case=case, notice__participation__email=send.call_args.kwargs["recipient"],
+        )
+        params = {"buchung": delivery.notice.participation.seat_id}
+        code = sent_code(send)
+        login = Client().post(reverse("ride_portal"), {"code": code}, secure=True, HTTP_HOST=PORTAL)
+        self.assertEqual(login.status_code, 302)
+        delivery.refresh_from_db()
+        self.assertIsNotNone(delivery.access_code_redeemed_at)
+        response = self.client.get(url, params, secure=True, HTTP_X_BMS_LIVE="1")
+        self.assertEqual(response.context["last_code_redemption"], delivery.access_code_redeemed_at)
+        self.assertContains(response, "Zugangscode zuletzt eingelöst")
+        self.assertNotContains(response, code)
+        self.assertNotContains(response, delivery.access_code_digest)
+        self.assertEqual(send.call_count, 3)
 
     def test_same_consent_rules_withdrawal_and_week_boundaries_as_portal(self):
         first, second, pending = self.invite()

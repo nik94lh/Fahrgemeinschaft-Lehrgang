@@ -28,7 +28,7 @@
                         </div>
                         <div class="portal-methods">
                             {% if contact.channel_labels %}<span class="portal-note">{{ contact.channel_labels|join:" · " }}</span>{% endif %}
-                            {% if contact.email and inspection_contact_details %}
+                            {% if contact.email and inspection_admin %}
                                 <p class="inspection-email"><span class="visually-hidden">E-Mail </span><strong>{{ contact.email }}</strong></p>
                             {% elif contact.email %}
                                 <a href="mailto:{{ contact.email|urlencode:'@' }}">

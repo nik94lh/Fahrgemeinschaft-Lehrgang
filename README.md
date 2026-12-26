@@ -18,6 +18,8 @@ Im Kopfbereich öffnet **Seiten** das Teilnahmeportal **Mitfahren** und bei der 
 
 Unter **Fahrgemeinschaften → Einsicht** wählst du auf einer aktuellen Kachel eine Person aus. Die Ansicht zeigt die Rückmeldung und die Fahrtwoche. Bei gegenseitiger Zustimmung siehst du die Namen und Kontaktwege der anderen Personen. **Nur Admins** sehen dazu die für die ausgewählte Person freigegebenen E-Mail-Adressen, Telefonnummern und Feuerwehrangaben. Um die Gegenrichtung zu prüfen, wähle den anderen Namen aus. Die Einsicht bleibt schreibgeschützt und löst keine Nachricht aus.
 
+Als Admin siehst du unter dem Namen, ob für diese Buchung und Fahrtwoche ein Zugangscode eingelöst wurde. Bei mehreren Codes zählt die letzte erfolgreiche Einlösung. Ein späterer Versand ohne Einlösung ändert den Zeitpunkt nicht. Die Uhrzeit gilt für Deutschland. Auch bei einer offenen Antwort kann bereits ein Code eingelöst sein.
+
 Vor der ersten Einladung steht dort der Stand der Abfrage. Du kannst die Einsicht auch über **Teilnehmeransicht einsehen** in den Details öffnen. Die Rückkehr zur Liste behält deine Filter bei.
 
 Administratoren können die Einsicht direkt nutzen. Andere Konten benötigen für **Fahrgemeinschaften** mindestens **Ansehen** und das Zusatzrecht **Teilnehmeransicht einsehen**. Das Zusatzrecht ist in keiner Benutzer-Vorlage enthalten. Die Einsicht erfolgt im internen HTTPS-Portal und verbraucht keinen Zugangscode.

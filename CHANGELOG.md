@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.47.2
+
+- Unter **Fahrgemeinschaften → Einsicht** sehen Admins die letzte erfolgreiche Einlösung eines Zugangscodes für die ausgewählte Buchung und Fahrtwoche. Die Anzeige aktualisiert sich auch bei offener Rückmeldung.
+
 ## 0.47.1
 
 - In **Fahrgemeinschaften → Einsicht** sehen Admins die für die ausgewählte Person freigegebenen Kontakte mit Feuerwehr, E-Mail oder Telefonnummer. Die übrigen berechtigten Konten sehen weiterhin nur Namen und Kontaktwege.
