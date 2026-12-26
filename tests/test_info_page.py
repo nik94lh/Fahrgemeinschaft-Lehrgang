@@ -60,9 +60,9 @@ class InfoPageTests(TestCase):
                         with self.assertRaises(SystemExit):
                             installer.updated_config(changed, PAGE)
 
-    def test_static_logo_links_to_its_own_home_only(self):
-        self.assertEqual(PAGE.count("<a "), 1)
-        self.assertIn('<a class="brand" href="/" aria-label="BMS – Zur Startseite"', PAGE)
+    def test_static_page_has_its_own_logo_without_navigation(self):
+        self.assertIn('<div class="brand">', PAGE)
+        self.assertNotRegex(PAGE, r"(?i)<(?:a|form)\b")
         self.assertNotIn("portal.bms-ab.de", PAGE)
 
     def test_public_page_embeds_the_same_favicon_as_portal_and_participants(self):

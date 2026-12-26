@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.46.1
+
+- Die öffentliche Startseite passt Text und Illustration an die verfügbare Breite und Höhe an. Das Logo bleibt ohne Link. Die statische Seite benötigt ein separates Update mit `ops/install_info_page.py`.
+- Auf „Mitfahren“ bleiben Codeeingabe und Rückmeldung auf Handy und PC im Blick. Im Querformat stehen Überschrift und Zugang nebeneinander. Bei großer Schrift oder vielen Kontakten lässt sich die Seite weiter nach unten scrollen.
+
 ## 0.46.0
 
 - Einladungen und Erinnerungen warten bei Abruffehlern, Importstau und offenen Sammelfreigaben. Der Postfachdienst prüft vor dem Versand erneut, wer noch für eine gemeinsame Fahrt infrage kommt.
