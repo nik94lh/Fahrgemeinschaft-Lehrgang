@@ -390,9 +390,11 @@ def _call_number(entry):
 
 def current_portal_entries(case, *, now, masked=False):
     """Use the same booking, date and membership checks for both read-only views."""
-    entries = _entries().filter(case_id=case.pk, expires_at__gt=now).order_by("participant__name", "pk")
+    entries = _entries().filter(case_id=case.pk, expires_at__gt=now).defer(
+        "token_seed", "token_digest", "short_token_digest",
+    ).order_by("participant__name", "pk")
     if masked:
-        entries = entries.defer("phone", "brigade", "token_seed", "token_digest", "short_token_digest")
+        entries = entries.defer("phone", "brigade")
     excluded = () if case.is_test else get_functional_addresses()
     return {
         entry.pk: entry for entry in entries
@@ -416,20 +418,21 @@ def portal_peers(current, participation_id):
     ]
 
 
+def shared_contact(entry):
+    """Only the values shared by a consenting peer returned by portal_peers."""
+    return {
+        "name": entry.participant.name,
+        "brigade": entry.brigade,
+        "email": entry.email if "email" in entry.channels else "",
+        "phone": entry.phone if _PHONE_CHANNELS.intersection(entry.channels) else "",
+        "phone_channels": [_CHANNEL_LABELS[channel] for channel in entry.channels if channel in _PHONE_CHANNELS],
+    }
+
+
 def portal_overview(participation):
     current = current_portal_entries(participation.case, now=timezone.now())
     possible_peer_count, peers = portal_peers(current, participation.pk)
-    contacts = [
-        {
-            "name": entry.participant.name,
-            "brigade": entry.brigade,
-            "email": entry.email if "email" in entry.channels else "",
-            "phone": entry.phone if _PHONE_CHANNELS.intersection(entry.channels) else "",
-            "call_number": _call_number(entry),
-            "phone_channels": [_CHANNEL_LABELS[channel] for channel in entry.channels if channel in _PHONE_CHANNELS],
-        }
-        for entry in peers
-    ]
+    contacts = [{**shared_contact(entry), "call_number": _call_number(entry)} for entry in peers]
     return possible_peer_count, contacts
 
 

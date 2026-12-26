@@ -16,7 +16,9 @@ Unter **Zusatzrechte** vergibst du Löschrechte für Buchungen und Fahrgemeinsch
 
 Im Kopfbereich öffnet **Seiten** das Teilnahmeportal **Mitfahren** und bei der Standarddomain auch die öffentliche Startseite. Veröffentlichte Rechtstexte sind im selben Menü erreichbar. Jede Seite öffnet sich in einem eigenen Tab. Auf kleinen Bildschirmen erkennst du das Menü am Globus.
 
-Unter **Fahrgemeinschaften → Einsicht** wählst du auf einer aktuellen Kachel eine Person aus. Die Ansicht zeigt die Rückmeldung, die zugehörige Fahrtwoche und bei gegenseitiger Zustimmung die sichtbaren Kontakte mit ihren Kontaktwegen. Adressen, Telefonnummern und Feuerwehrangaben bleiben ausgeblendet. Vor der ersten Einladung steht dort der Stand der Abfrage. Du kannst die Einsicht auch über **Teilnehmeransicht einsehen** in den Details öffnen. Die Rückkehr zur Liste behält deine Filter bei.
+Unter **Fahrgemeinschaften → Einsicht** wählst du auf einer aktuellen Kachel eine Person aus. Die Ansicht zeigt die Rückmeldung und die Fahrtwoche. Bei gegenseitiger Zustimmung siehst du die Namen und Kontaktwege der anderen Personen. **Nur Admins** sehen dazu die für die ausgewählte Person freigegebenen E-Mail-Adressen, Telefonnummern und Feuerwehrangaben. Um die Gegenrichtung zu prüfen, wähle den anderen Namen aus. Die Einsicht bleibt schreibgeschützt und löst keine Nachricht aus.
+
+Vor der ersten Einladung steht dort der Stand der Abfrage. Du kannst die Einsicht auch über **Teilnehmeransicht einsehen** in den Details öffnen. Die Rückkehr zur Liste behält deine Filter bei.
 
 Administratoren können die Einsicht direkt nutzen. Andere Konten benötigen für **Fahrgemeinschaften** mindestens **Ansehen** und das Zusatzrecht **Teilnehmeransicht einsehen**. Das Zusatzrecht ist in keiner Benutzer-Vorlage enthalten. Die Einsicht erfolgt im internen HTTPS-Portal und verbraucht keinen Zugangscode.
 
